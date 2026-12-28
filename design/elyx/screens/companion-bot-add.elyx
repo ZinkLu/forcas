@@ -56,9 +56,9 @@ export companionBotCreated = frame : main.companionMainChatOnly {
 
     conversationStream {
       overrides: [
-        remove(main.companionChat.msgUser),
+        remove(main.companionMainChat.plan),
         remove(main.companionChat.trail),
-        remove(main.companionMainChat.plan)
+        remove(main.companionChat.msgUser)
       ]
     }
 

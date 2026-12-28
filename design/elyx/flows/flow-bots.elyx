@@ -1,7 +1,7 @@
 import "screens/companion-bot-avatar.elyx" as botAvatarScreens
-import "screens/companion-header.elyx" as headerScreens
 import "screens/companion-main.elyx" as mainScreens
 import "blocks/bot-delete.elyx" as botDeleteBlocks
+import "screens/companion-header.elyx" as headerScreens
 
 file {
   draw-connections: .true
@@ -18,27 +18,19 @@ sideChat = frame : mainScreens.companionMain {
   leftSidebar {
     navScroll {
       botForcass {
-        botRow {
-          avatarBox {
-            connections: [
-              {
-                target: avatarHover,
-                label: "Hover avatar",
-                route: [{x: -859px}, {y: -250px}, {x: 153px}]
-              }
-            ]
+        chatsRailWrap {
+          railCol {
+            connections[0].target: folded,
+            connections[0].label: "Click name",
+            connections[0].route: [{x: -239px}, {y: 61px}]
           }
         }
 
-        chatsRailWrap {
-          railCol {
-            connections: [
-              {
-                target: folded,
-                label: "Click name",
-                route: [{x: -239px}, {y: 61px}]
-              }
-            ]
+        botRow {
+          avatarBox {
+            connections[0].target: avatarHover,
+            connections[0].label: "Hover avatar",
+            connections[0].route: [{x: -859px}, {y: -250px}, {x: 153px}]
           }
         }
       }
@@ -55,13 +47,9 @@ avatarHover = frame : mainScreens.companionBotAvatarHover {
       botForcass {
         botRow {
           avatarBox {
-            connections: [
-              {
-                target: mainChat,
-                label: "Click avatar",
-                route: [{x: -859px}, {y: -250px}, {x: 153px}]
-              }
-            ]
+            connections[0].target: mainChat,
+            connections[0].label: "Click avatar",
+            connections[0].route: [{x: -859px}, {y: -250px}, {x: 153px}]
           }
         }
       }
@@ -78,13 +66,9 @@ mainChat = frame : mainScreens.companionMainChat {
       botForcass {
         chatsRailWrap {
           railCol {
-            connections: [
-              {
-                target: mainChatFolded,
-                label: "Click name",
-                route: [{x: -239px}, {y: 61px}]
-              }
-            ]
+            connections[0].target: mainChatFolded,
+            connections[0].label: "Click name",
+            connections[0].route: [{x: -239px}, {y: 61px}]
           }
         }
       }
@@ -109,13 +93,9 @@ folded = frame : mainScreens.companionBotCollapsed {
       botForcass {
         botRow {
           avatarBox {
-            connections: [
-              {
-                target: foldedHover,
-                label: "Hover avatar",
-                route: [{x: -859px}, {y: -250px}, {x: 153px}]
-              }
-            ]
+            connections[0].target: foldedHover,
+            connections[0].label: "Hover avatar",
+            connections[0].route: [{x: -859px}, {y: -250px}, {x: 153px}]
           }
         }
       }
@@ -132,13 +112,9 @@ foldedHover = frame : mainScreens.companionBotAvatarHoverCollapsed {
       botForcass {
         botRow {
           avatarBox {
-            connections: [
-              {
-                target: mainChatFolded,
-                label: "Click avatar",
-                route: [{x: -859px}, {y: -250px}, {x: 153px}]
-              }
-            ]
+            connections[0].target: mainChatFolded,
+            connections[0].label: "Click avatar",
+            connections[0].route: [{x: -859px}, {y: -250px}, {x: 153px}]
           }
         }
       }
@@ -161,9 +137,9 @@ chatSwitcher = frame : headerScreens.companionChatSwitcher {
     sheetTopBar {
       actionCluster {
         moreBtn {
-          connections: [
-            {target: moreMenu, label: "More", route: [{y: -209px}, {x: -248px}]}
-          ]
+          connections[0].target: moreMenu,
+          connections[0].label: "More",
+          connections[0].route: [{y: -209px}, {x: -248px}]
         }
       }
     }
@@ -176,9 +152,9 @@ moreMenu = frame : headerScreens.companionMoreMenu {
 
   menu {
     close {
-      connections: [
-        {target: chatClosed, label: "Close ⌘W", route: [{x: -244px}]}
-      ]
+      connections[0].target: chatClosed,
+      connections[0].label: "Close ⌘W",
+      connections[0].route: [{x: -244px}]
     }
   }
 }
@@ -196,13 +172,9 @@ chatMenu = frame : headerScreens.companionChatMenu {
 
   rowMenu {
     closeSession {
-      connections: [
-        {
-          target: chatClosed,
-          label: "Close Chat",
-          route: [{y: -15px, near: 538px}, {x: -6px}]
-        }
-      ]
+      connections[0].target: chatClosed,
+      connections[0].label: "Close Chat",
+      connections[0].route: [{y: -15px, near: 538px}, {x: -6px}]
     }
   }
 }
@@ -219,17 +191,13 @@ rowMore = frame : botAvatarScreens.botRowMore {
         botRow {
           trailingSlot {
             moreBtn {
-              connections: [
-                {
-                  target: rowMenu,
-                  label: "Click More",
-                  route: [
-                    {y: -126px, near: -744px},
-                    {x: -936px},
-                    {y: -250px},
-                    {x: 76px}
-                  ]
-                }
+              connections[0].target: rowMenu,
+              connections[0].label: "Click More",
+              connections[0].route: [
+                {y: -126px, near: -744px},
+                {x: -936px},
+                {y: -250px},
+                {x: 76px}
               ]
             }
           }
@@ -246,12 +214,13 @@ rowMenu = frame : botAvatarScreens.botRowContextEditDelete {
 
   rowMenu {
     deleteBot {
-      connections: [
-        {
-          target: deleteBot,
-          label: "Delete Bot…",
-          route: [{y: -19px, near: -710px}, {x: -970px}, {y: 393px}, {x: 42px}]
-        }
+      connections[0].target: deleteBot,
+      connections[0].label: "Delete Bot…",
+      connections[0].route: [
+        {y: -19px, near: -710px},
+        {x: -970px},
+        {y: 393px},
+        {x: 42px}
       ]
     }
   }
@@ -264,14 +233,10 @@ deleteBot = frame : botAvatarScreens.botDeleteConfirm {
   modal {
     actions {
       deleteBtn {
-        connections: [
-          {
-            target: deleting,
-            label: "Delete Bot",
-            label-position: 0.525,
-            route: [{x: 32.5px}]
-          }
-        ]
+        connections[0].target: deleting,
+        connections[0].label: "Delete Bot",
+        connections[0].label-position: 0.525,
+        connections[0].route: [{x: 32.5px}]
       }
     }
   }

@@ -3,11 +3,16 @@ import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "blocks/new-task-panel.elyx" as add
+import "controls/glass.elyx" as glass
 import "resources/assets/bot.svg" as botIcon
+import "controls/text.elyx" as t
 import "controls/action-button.elyx" as buttons
+import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/laptop.svg" as laptopIcon
-import "resources/assets/sparkles.svg" as sparkles
+import "resources/mascots/f1-scientist.png" as f1Scientist
 import "resources/mascots/mascot-f1.png" as mF1
+import "controls/menu.elyx" as menus
+import "resources/assets/sparkles.svg" as sparkles
 import "resources/assets/image.svg" as photoIcon
 import "resources/assets/shuffle.svg" as shuffleIcon
 import "resources/mascots/outfit-artist.png" as examplePicture
@@ -43,14 +48,9 @@ import "resources/mascots/f1-hard-hat.png" as f1HardHat
 import "resources/mascots/f1-reviewer.png" as f1Reviewer
 import "resources/mascots/f1-night-shift.png" as f1NightShift
 import "resources/mascots/f1-artist.png" as f1Artist
-import "resources/mascots/f1-scientist.png" as f1Scientist
 import "resources/mascots/f1-party.png" as f1Party
 import "resources/mascots/f1-security.png" as f1Security
 import "resources/assets/hanger.svg" as hangerIcon
-import "resources/assets/plus.svg" as plusIcon
-import "controls/glass.elyx" as glass
-import "controls/text.elyx" as t
-import "controls/menu.elyx" as menus
 
 // BotAvatarDialog.swift#mascots. OrcaBotMascot.choices in product order, with 40 pt hit areas.
 @variants(mascotCellOn)
@@ -73,7 +73,8 @@ mascotCell = frame {
 mascotCellOn = frame : mascotCell {
   left: 40px,
   top: 108px,
-  border: {color: c.accent.primary, width: 2px}
+  border[0].color: c.accent.primary,
+  border[0].width: 2px
 }
 
 avatarAction = frame {
@@ -281,8 +282,8 @@ colorSwatchesCustom = frame : colorSwatches {
   left: 1064px,
   top: 44px,
   overrides: [
-    remove(colorSwatches.sCustomAdd),
-    insert(sCustomDot, after = colorSwatches.sInk)
+    insert(sCustomDot, after = colorSwatches.sInk),
+    remove(colorSwatches.sCustomAdd)
   ],
 
   sCustomDot = frame : colorSwatchOn {}
@@ -294,7 +295,10 @@ export avatarColorPopover = frame : menus.floatingPanel {
   left: 744px,
   top: 2480px,
   width: 224px,
-  padding: 10px,
+  padding-top: 10px,
+  padding-left: 10px,
+  padding-bottom: 10px,
+  padding-right: 10px,
   overrides: [
     insert(spectrum, after = menus.floatingPanel.panel),
     insert(hueTrack, after = spectrum),
@@ -413,8 +417,8 @@ export avatarColorPopover = frame : menus.floatingPanel {
       children: val,
 
       val = text : t.microMono {
-        fill: c.ink.primary,
-        contents: "#5B6EE1"
+        contents: "#5B6EE1",
+        fill[0].color: c.ink.primary
       }
     }
 
@@ -455,9 +459,9 @@ outfitOption = frame {
   }
 
   label = text : t.captionMedium {
-    fill: c.ink.secondary,
     contents: "No outfit",
-    align: .center
+    align: .center,
+    fill[0].color: c.ink.secondary
   }
 }
 
@@ -1116,11 +1120,16 @@ export chooseAvatarSelected = frame : chooseAvatar {
   }
 
   avatarBody {
+    grid {
+      @with-variant(mascotCellOn)
+      pickF1 {}
+    }
+
     identity {
       overrides: [
-        remove(chooseAvatar.avatarBody.identity.fallback),
         insert(preview, after = .nil),
-        insert(outfitBadge, after = chooseAvatar.avatarBody.identity.info)
+        insert(outfitBadge, after = chooseAvatar.avatarBody.identity.info),
+        remove(chooseAvatar.avatarBody.identity.fallback)
       ],
 
       info {
@@ -1128,11 +1137,6 @@ export chooseAvatarSelected = frame : chooseAvatar {
           insert(colors, after = chooseAvatar.avatarBody.identity.info.nameRow)
         ]
       }
-    }
-
-    grid {
-      @with-variant(mascotCellOn)
-      pickF1 {}
     }
   }
 
@@ -1204,12 +1208,12 @@ export chooseAvatarPrompt = frame : chooseAvatarCodex {
 
   avatarBody {
     generation {
-      @with-variant(promptField)
-      prompt {}
-
       generate {
         opacity: 1
       }
+
+      @with-variant(promptField)
+      prompt {}
     }
   }
 }
@@ -1222,16 +1226,16 @@ export chooseAvatarGenerating = frame : chooseAvatarPrompt {
   avatarBody {
     overrides: [insert(progress, after = chooseAvatarCodex.generation)],
 
-    toolbar {
+    grid {
       opacity: 0.45
     }
 
     generation {
-      layout.grid.columns: [1fr, 76px],
       overrides: [
-        remove(chooseAvatarCodex.generation.generate),
-        insert(stop, after = chooseAvatarCodex.generation.prompt)
+        insert(stop, after = chooseAvatarCodex.generation.prompt),
+        remove(chooseAvatarCodex.generation.generate)
       ],
+      layout.grid.columns: [1fr, 76px],
 
       @with-variant(promptFieldRest)
       prompt {
@@ -1239,7 +1243,7 @@ export chooseAvatarGenerating = frame : chooseAvatarPrompt {
       }
     }
 
-    grid {
+    toolbar {
       opacity: 0.45
     }
   }
@@ -1283,16 +1287,16 @@ export chooseAvatarResult = frame : chooseAvatarPrompt {
   }
 
   avatarBody {
-    identity {
-      overrides: [
-        remove(chooseAvatar.avatarBody.identity.fallback),
-        insert(preview, after = .nil)
-      ]
-    }
-
     generation {
       @with-variant(promptFieldRest)
       prompt {}
+    }
+
+    identity {
+      overrides: [
+        insert(preview, after = .nil),
+        remove(chooseAvatar.avatarBody.identity.fallback)
+      ]
     }
   }
 
@@ -1389,11 +1393,11 @@ export changeAvatarSelected = frame : chooseAvatarSelected {
 
   avatarBody {
     grid {
-      @with-variant(mascotCellOn)
-      pickA1 {}
-
       @with-variant(mascotCell)
       pickF1 {}
+
+      @with-variant(mascotCellOn)
+      pickA1 {}
     }
 
     identity {
@@ -1421,11 +1425,21 @@ export chooseOutfit = frame : chooseAvatarSelected {
   left: 40px,
   top: 1320px,
 
+  actions {
+    createBtn {
+      width: 76px,
+
+      label {
+        contents: "Done"
+      }
+    }
+  }
+
   avatarBody {
     overrides: [
+      insert(outfits, after = chooseAvatar.avatarBody.identity),
       remove(chooseAvatar.avatarBody.toolbar),
-      remove(chooseAvatar.avatarBody.grid),
-      insert(outfits, after = chooseAvatar.avatarBody.identity)
+      remove(chooseAvatar.avatarBody.grid)
     ],
 
     identity {
@@ -1433,10 +1447,16 @@ export chooseOutfit = frame : chooseAvatarSelected {
 
       info {
         overrides: [
-          remove(chooseAvatarSelected.colors),
-          insert(worn, after = chooseAvatar.avatarBody.identity.info.nameRow)
+          insert(worn, after = chooseAvatar.avatarBody.identity.info.nameRow),
+          remove(chooseAvatarSelected.colors)
         ]
       }
+    }
+  }
+
+  heading {
+    title {
+      contents: "Outfit"
     }
   }
 
@@ -1448,22 +1468,6 @@ export chooseOutfit = frame : chooseAvatarSelected {
     @with-variant(outfitOptionOn)
     oNone {}
   }
-
-  heading {
-    title {
-      contents: "Outfit"
-    }
-  }
-
-  actions {
-    createBtn {
-      width: 76px,
-
-      label {
-        contents: "Done"
-      }
-    }
-  }
 }
 
 @variants(tryPenguinScientist)
@@ -1474,11 +1478,11 @@ export tryScientist = frame : chooseOutfit {
 
   avatarBody {
     outfits {
-      @with-variant(outfitOption)
-      oNone {}
-
       @with-variant(outfitOptionOn)
       oScientist {}
+
+      @with-variant(outfitOption)
+      oNone {}
     }
 
     identity {

@@ -3,14 +3,14 @@ import "tokens/lengths.elyx" as l
 import "controls/glass.elyx" as glass
 import "controls/status-dot.elyx" as dots
 import "controls/badge.elyx" as badges
-import "resources/assets/port-globe.svg" as portIcon
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/bot.svg" as botIcon
+import "controls/text.elyx" as t
+import "resources/assets/port-globe.svg" as portIcon
 import "resources/assets/repo.svg" as repoIcon
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/activity.svg" as activityIcon
-import "controls/text.elyx" as t
 import "controls/menu.elyx" as menus
 
 @variants(commandPaletteHosts, commandPaletteEmpty)
@@ -20,8 +20,11 @@ export commandPalette = frame : menus.floatingPanel {
   left: 304px,
   top: 56px,
   width: 528px,
-  layout.stack.item-gap: 0px,
-  padding: 0px,
+  padding-top: 0px,
+  padding-left: 0px,
+  padding-bottom: 0px,
+  padding-right: 0px,
+  layout.stack.item-gap: 0,
   overrides: [
     insert(searchHeader, after = menus.floatingPanel.panel),
     insert(resultsList, after = searchHeader),
@@ -346,12 +349,12 @@ export commandPaletteHosts = frame : commandPalette {
 
   resultsList {
     overrides: [
-      remove(commandPalette.resultsList.secBotsProjects),
-      remove(commandPalette.resultsList.itemBotSelected),
-      remove(commandPalette.resultsList.itemAgent),
+      insert(itemNewSshTerm, after = commandPalette.resultsList.itemWildTerm),
       remove(commandPalette.resultsList.itemWorktree),
+      remove(commandPalette.resultsList.itemAgent),
+      remove(commandPalette.resultsList.itemBotSelected),
       remove(commandPalette.resultsList.itemPortForward),
-      insert(itemNewSshTerm, after = commandPalette.resultsList.itemWildTerm)
+      remove(commandPalette.resultsList.secBotsProjects)
     ],
 
     itemWildTerm {
@@ -424,13 +427,13 @@ export commandPaletteEmpty = frame : commandPalette {
 
   resultsList {
     overrides: [
-      remove(commandPalette.resultsList.secBotsProjects),
-      remove(commandPalette.resultsList.itemBotSelected),
-      remove(commandPalette.resultsList.itemAgent),
-      remove(commandPalette.resultsList.itemWorktree),
-      remove(commandPalette.resultsList.secTermsPorts),
       remove(commandPalette.resultsList.itemWildTerm),
-      remove(commandPalette.resultsList.itemPortForward)
+      remove(commandPalette.resultsList.secTermsPorts),
+      remove(commandPalette.resultsList.itemWorktree),
+      remove(commandPalette.resultsList.itemAgent),
+      remove(commandPalette.resultsList.itemBotSelected),
+      remove(commandPalette.resultsList.itemPortForward),
+      remove(commandPalette.resultsList.secBotsProjects)
     ]
   }
 

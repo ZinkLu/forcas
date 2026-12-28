@@ -40,12 +40,14 @@ export terminalPrompt = frame {
   children: [promptHost, promptCmd, blockCursor],
 
   promptHost = text : t.terminal {
-    subrange: [
-      {range: [0, 9], font-style: "Bold", fill: c.terminal.green-text},
-      {range: [10, 18], fill: c.terminal.blue},
-      {range: [19, 20], fill: c.terminal.muted}
-    ],
-    contents: "dev@lab-1 ~/Forcas ❯"
+    contents: "dev@lab-1 ~/Forcas ❯",
+    subrange[0].fill[0].color: c.terminal.green-text,
+    subrange[0].font-style: "Bold",
+    subrange[0].range: [0, 9],
+    subrange[1].fill[0].color: c.terminal.blue,
+    subrange[1].range: [10, 18],
+    subrange[2].fill[0].color: c.terminal.muted,
+    subrange[2].range: [19, 20]
   }
 
   promptCmd = text : t.terminal {
@@ -109,9 +111,9 @@ export terminalPromptWide = frame : terminalPrompt {
   }
 
   wideCharacter = text : t.terminal {
-    fill: c.terminal.cursor-ink,
     contents: "Ｗ",
-    align: .center
+    align: .center,
+    fill[0].color: c.terminal.cursor-ink
   }
 }
 
@@ -228,84 +230,101 @@ export liveWildTerminalPanel = frame {
     ],
 
     l1 = text : t.terminal {
-      subrange: [
-        {range: [0, 9], font-style: "Bold", fill: c.terminal.green-text},
-        {range: [10, 18], fill: c.terminal.blue},
-        {range: [19, 20], fill: c.terminal.muted},
-        {range: [21, 31], fill: c.terminal.cyan}
-      ],
-      contents: "dev@lab-1 ~/Forcas ❯ nvidia-smi"
+      contents: "dev@lab-1 ~/Forcas ❯ nvidia-smi",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [0, 9],
+      subrange[1].fill[0].color: c.terminal.blue,
+      subrange[1].range: [10, 18],
+      subrange[2].fill[0].color: c.terminal.muted,
+      subrange[2].range: [19, 20],
+      subrange[3].fill[0].color: c.terminal.cyan,
+      subrange[3].range: [21, 31]
     }
 
     l2 = text : t.terminal {
-      fill: c.terminal.muted,
-      contents: "Thu Jun 18 21:24:12 2026 · 13 pt / 16 pt geometric grid"
+      contents: "Thu Jun 18 21:24:12 2026 · 13 pt / 16 pt geometric grid",
+      fill[0].color: c.terminal.muted
     }
 
     l3 = text : t.terminal {
-      fill: c.terminal.muted,
-      contents: "┌──────────────────────────────────────────────────────────────────┐"
+      contents: "┌──────────────────────────────────────────────────────────────────┐",
+      fill[0].color: c.terminal.muted
     }
 
     l4 = text : t.terminal {
-      subrange: [
-        {range: [2, 12], font-style: "Bold", fill: c.terminal.green-text},
-        {range: [25, 42], fill: c.terminal.blue},
-        {range: [49, 60], fill: c.terminal.blue}
-      ],
-      contents: "│ NVIDIA-SMI 535.183    Driver: 535.183.01      CUDA: 12.2         │"
+      contents: "│ NVIDIA-SMI 535.183    Driver: 535.183.01      CUDA: 12.2         │",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [2, 12],
+      subrange[1].fill[0].color: c.terminal.blue,
+      subrange[1].range: [25, 42],
+      subrange[2].fill[0].color: c.terminal.blue,
+      subrange[2].range: [49, 60]
     }
 
     l5 = text : t.terminal {
-      fill: c.terminal.muted,
-      contents: "├───────────────────────────┬─────────────────────┬────────────────┤"
+      contents: "├───────────────────────────┬─────────────────────┬────────────────┤",
+      fill[0].color: c.terminal.muted
     }
 
     l6 = text : t.terminal {
-      fill: c.terminal.cyan,
-      contents: "│ GPU  Device          Temp │ Memory-Usage        │ Load           │"
+      contents: "│ GPU  Device          Temp │ Memory-Usage        │ Load           │",
+      fill[0].color: c.terminal.cyan
     }
 
     l7 = text : t.terminal {
-      fill: c.terminal.muted,
-      contents: "├───────────────────────────┼─────────────────────┼────────────────┤"
+      contents: "├───────────────────────────┼─────────────────────┼────────────────┤",
+      fill[0].color: c.terminal.muted
     }
 
     l8 = text : t.terminal {
-      subrange: [
-        {range: [7, 20], font-style: "Bold", fill: c.terminal.green-text},
-        {range: [23, 26], fill: c.terminal.green-text},
-        {range: [30, 48], font-style: "Bold", fill: c.terminal.yellow-text},
-        {range: [52, 60], fill: c.terminal.green-text}
-      ],
-      contents: "│   0  RTX 4090        62°C │ 14.8 / 24.5 GiB     │ ██████░░  64%  │"
+      contents: "│   0  RTX 4090        62°C │ 14.8 / 24.5 GiB     │ ██████░░  64%  │",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [7, 20],
+      subrange[1].fill[0].color: c.terminal.green-text,
+      subrange[1].range: [23, 26],
+      subrange[2].fill[0].color: c.terminal.yellow-text,
+      subrange[2].font-style: "Bold",
+      subrange[2].range: [30, 48],
+      subrange[3].fill[0].color: c.terminal.green-text,
+      subrange[3].range: [52, 60]
     }
 
     l9 = text : t.terminal {
-      subrange: [
-        {range: [7, 20], font-style: "Bold", fill: c.terminal.green-text},
-        {range: [23, 26], fill: c.terminal.green-text},
-        {range: [30, 48], fill: c.terminal.cyan},
-        {range: [52, 60], fill: c.terminal.cyan}
-      ],
-      contents: "│   1  RTX 4090        48°C │  4.2 / 24.5 GiB     │ ██░░░░░░  18%  │"
+      contents: "│   1  RTX 4090        48°C │  4.2 / 24.5 GiB     │ ██░░░░░░  18%  │",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [7, 20],
+      subrange[1].fill[0].color: c.terminal.green-text,
+      subrange[1].range: [23, 26],
+      subrange[2].fill[0].color: c.terminal.cyan,
+      subrange[2].range: [30, 48],
+      subrange[3].fill[0].color: c.terminal.cyan,
+      subrange[3].range: [52, 60]
     }
 
     l10 = text : t.terminal {
-      fill: c.terminal.muted,
-      contents: "└───────────────────────────┴─────────────────────┴────────────────┘\n"
+      contents: "└───────────────────────────┴─────────────────────┴────────────────┘\n",
+      fill[0].color: c.terminal.muted
     }
 
     l11 = text : t.terminal {
-      subrange: [
-        {range: [0, 9], font-style: "Bold", fill: c.terminal.green-text},
-        {range: [10, 18], fill: c.terminal.blue},
-        {range: [19, 20], fill: c.terminal.muted},
-        {range: [21, 23], fill: c.terminal.cyan},
-        {range: [56, 57], fill: c.terminal.magenta},
-        {range: [58, 62], fill: c.terminal.cyan}
-      ],
-      contents: "dev@lab-1 ~/Forcas ❯ ps -eo pid,user,%cpu,%mem,comm     | head -5"
+      contents: "dev@lab-1 ~/Forcas ❯ ps -eo pid,user,%cpu,%mem,comm     | head -5",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [0, 9],
+      subrange[1].fill[0].color: c.terminal.blue,
+      subrange[1].range: [10, 18],
+      subrange[2].fill[0].color: c.terminal.muted,
+      subrange[2].range: [19, 20],
+      subrange[3].fill[0].color: c.terminal.cyan,
+      subrange[3].range: [21, 23],
+      subrange[4].fill[0].color: c.terminal.magenta,
+      subrange[4].range: [56, 57],
+      subrange[5].fill[0].color: c.terminal.cyan,
+      subrange[5].range: [58, 62]
     }
 
     l12 = frame {
@@ -316,26 +335,26 @@ export liveWildTerminalPanel = frame {
       children: run,
 
       run = text : t.terminal {
-        fill: c.terminal.cyan,
         contents: "    PID USER       %CPU  %MEM      ELAPSED COMMAND",
-        font-style: "Bold"
+        font-style: "Bold",
+        fill[0].color: c.terminal.cyan
       }
     }
 
     l13 = text : t.terminal {
-      subrange: [
-        {range: [19, 23], fill: c.terminal.yellow-text},
-        {range: [43, 50], fill: c.terminal.green-text}
-      ],
-      contents: "  24011 dev        38.4   9.6     02:16:52 python3"
+      contents: "  24011 dev        38.4   9.6     02:16:52 python3",
+      subrange[0].fill[0].color: c.terminal.yellow-text,
+      subrange[0].range: [19, 23],
+      subrange[1].fill[0].color: c.terminal.green-text,
+      subrange[1].range: [43, 50]
     }
 
     l14 = text : t.terminal {
-      subrange: [
-        {range: [19, 23], fill: c.terminal.green-text},
-        {range: [43, 47], fill: c.terminal.green-text}
-      ],
-      contents: "  19304 dev        12.7   1.8        24:08 node"
+      contents: "  19304 dev        12.7   1.8        24:08 node",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].range: [19, 23],
+      subrange[1].fill[0].color: c.terminal.green-text,
+      subrange[1].range: [43, 47]
     }
 
     l15 = text : t.terminal {
@@ -343,60 +362,73 @@ export liveWildTerminalPanel = frame {
     }
 
     l16 = text : t.terminal {
-      subrange: [
-        {range: [0, 9], font-style: "Bold", fill: c.terminal.green-text},
-        {range: [10, 18], fill: c.terminal.blue},
-        {range: [19, 20], fill: c.terminal.muted},
-        {range: [21, 23], fill: c.terminal.cyan},
-        {range: [30, 31], fill: c.terminal.magenta},
-        {range: [32, 36], fill: c.terminal.cyan},
-        {range: [40, 51], fill: c.terminal.yellow-text}
-      ],
-      contents: "dev@lab-1 ~/Forcas ❯ ss -tlpn | grep -E \"4187|8080\""
+      contents: "dev@lab-1 ~/Forcas ❯ ss -tlpn | grep -E \"4187|8080\"",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [0, 9],
+      subrange[1].fill[0].color: c.terminal.blue,
+      subrange[1].range: [10, 18],
+      subrange[2].fill[0].color: c.terminal.muted,
+      subrange[2].range: [19, 20],
+      subrange[3].fill[0].color: c.terminal.cyan,
+      subrange[3].range: [21, 23],
+      subrange[4].fill[0].color: c.terminal.magenta,
+      subrange[4].range: [30, 31],
+      subrange[5].fill[0].color: c.terminal.cyan,
+      subrange[5].range: [32, 36],
+      subrange[6].fill[0].color: c.terminal.yellow-text,
+      subrange[6].range: [40, 51]
     }
 
     l17 = text : t.terminal {
-      subrange: [
-        {range: [0, 6], fill: c.terminal.green-text},
-        {range: [26, 30], font-style: "Bold", fill: c.terminal.yellow-text}
-      ],
-      contents: "LISTEN  0  511  127.0.0.1:4187  0.0.0.0:*  (\"node\",pid=19304)"
+      contents: "LISTEN  0  511  127.0.0.1:4187  0.0.0.0:*  (\"node\",pid=19304)",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].range: [0, 6],
+      subrange[1].fill[0].color: c.terminal.yellow-text,
+      subrange[1].font-style: "Bold",
+      subrange[1].range: [26, 30]
     }
 
     l18 = text : t.terminal {
-      subrange: [
-        {range: [0, 6], fill: c.terminal.green-text},
-        {range: [26, 30], font-style: "Bold", fill: c.terminal.yellow-text}
-      ],
-      contents: "LISTEN  0  128  127.0.0.1:8080  0.0.0.0:*  (\"python3\",pid=24011)\n"
+      contents: "LISTEN  0  128  127.0.0.1:8080  0.0.0.0:*  (\"python3\",pid=24011)\n",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].range: [0, 6],
+      subrange[1].fill[0].color: c.terminal.yellow-text,
+      subrange[1].font-style: "Bold",
+      subrange[1].range: [26, 30]
     }
 
     l19 = text : t.terminal {
-      subrange: [
-        {range: [0, 9], font-style: "Bold", fill: c.terminal.green-text},
-        {range: [10, 18], fill: c.terminal.blue},
-        {range: [19, 20], fill: c.terminal.muted},
-        {range: [21, 25], fill: c.terminal.cyan}
-      ],
-      contents: "dev@lab-1 ~/Forcas ❯ tail -n 2 preview.log"
+      contents: "dev@lab-1 ~/Forcas ❯ tail -n 2 preview.log",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [0, 9],
+      subrange[1].fill[0].color: c.terminal.blue,
+      subrange[1].range: [10, 18],
+      subrange[2].fill[0].color: c.terminal.muted,
+      subrange[2].range: [19, 20],
+      subrange[3].fill[0].color: c.terminal.cyan,
+      subrange[3].range: [21, 25]
     }
 
     l20 = text : t.terminal {
-      subrange: [
-        {range: [0, 10], fill: c.terminal.muted},
-        {range: [12, 15], fill: c.terminal.green-text},
-        {range: [17, 20], fill: c.terminal.blue}
-      ],
-      contents: "[21:24:12]  200  GET  /api/devices       8 ms"
+      contents: "[21:24:12]  200  GET  /api/devices       8 ms",
+      subrange[0].fill[0].color: c.terminal.muted,
+      subrange[0].range: [0, 10],
+      subrange[1].fill[0].color: c.terminal.green-text,
+      subrange[1].range: [12, 15],
+      subrange[2].fill[0].color: c.terminal.blue,
+      subrange[2].range: [17, 20]
     }
 
     l21 = text : t.terminal {
-      subrange: [
-        {range: [0, 10], fill: c.terminal.muted},
-        {range: [12, 15], fill: c.terminal.green-text},
-        {range: [17, 20], fill: c.terminal.blue}
-      ],
-      contents: "[21:24:12]  200  GET  /api/metrics      14 ms\n"
+      contents: "[21:24:12]  200  GET  /api/metrics      14 ms\n",
+      subrange[0].fill[0].color: c.terminal.muted,
+      subrange[0].range: [0, 10],
+      subrange[1].fill[0].color: c.terminal.green-text,
+      subrange[1].range: [12, 15],
+      subrange[2].fill[0].color: c.terminal.blue,
+      subrange[2].range: [17, 20]
     }
 
     promptLine = frame : terminalPrompt {
@@ -453,34 +485,40 @@ export liveWorktreeTerminalPanel = frame {
     ],
 
     l1 = text : t.terminal {
-      subrange: [
-        {range: [0, 6], font-style: "Bold", fill: c.terminal.blue},
-        {range: [7, 17], fill: c.terminal.green-text},
-        {range: [20, 25], fill: c.terminal.cyan},
-        {range: [31, 41], fill: c.terminal.yellow-text}
-      ],
-      contents: "Forcas git:(main) ❯ swift test --parallel"
+      contents: "Forcas git:(main) ❯ swift test --parallel",
+      subrange[0].fill[0].color: c.terminal.blue,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [0, 6],
+      subrange[1].fill[0].color: c.terminal.green-text,
+      subrange[1].range: [7, 17],
+      subrange[2].fill[0].color: c.terminal.cyan,
+      subrange[2].range: [20, 25],
+      subrange[3].fill[0].color: c.terminal.yellow-text,
+      subrange[3].range: [31, 41]
     }
 
     l2 = text : t.terminal {
-      fill: c.terminal.muted,
-      contents: "Building for debugging..."
+      contents: "Building for debugging...",
+      fill[0].color: c.terminal.muted
     }
 
     l3 = text : t.terminal {
-      subrange: [
-        {range: [0, 5], fill: c.terminal.blue},
-        {range: [50, 55], fill: c.terminal.blue},
-        {range: [83, 88], fill: c.terminal.blue},
-        {range: [127, 132], fill: c.terminal.blue},
-        {range: [156, 161], fill: c.terminal.blue}
-      ],
-      contents: "[1/5] Compiling ForcasCore ReconnectBackoff.swift\n[2/5] Emitting module ForcasCore\n[3/5] Compiling Forcas TerminalCanvas.swift\n[4/5] Emitting module Forcas\n[5/5] Linking ForcasPackageTests"
+      contents: "[1/5] Compiling ForcasCore ReconnectBackoff.swift\n[2/5] Emitting module ForcasCore\n[3/5] Compiling Forcas TerminalCanvas.swift\n[4/5] Emitting module Forcas\n[5/5] Linking ForcasPackageTests",
+      subrange[0].fill[0].color: c.terminal.blue,
+      subrange[0].range: [0, 5],
+      subrange[1].fill[0].color: c.terminal.blue,
+      subrange[1].range: [50, 55],
+      subrange[2].fill[0].color: c.terminal.blue,
+      subrange[2].range: [83, 88],
+      subrange[3].fill[0].color: c.terminal.blue,
+      subrange[3].range: [127, 132],
+      subrange[4].fill[0].color: c.terminal.blue,
+      subrange[4].range: [156, 161]
     }
 
     l4 = text : t.terminal {
-      fill: c.terminal.green-text,
-      contents: "Build complete! (1.28s)\n"
+      contents: "Build complete! (1.28s)\n",
+      fill[0].color: c.terminal.green-text
     }
 
     l5 = frame {
@@ -491,74 +529,87 @@ export liveWorktreeTerminalPanel = frame {
       children: run,
 
       run = text : t.terminal {
-        fill: c.terminal.cyan,
         contents: "Test Suite   ForcasPackageTests",
-        font-style: "Bold"
+        font-style: "Bold",
+        fill[0].color: c.terminal.cyan
       }
     }
 
     l6 = text : t.terminal {
-      subrange: {range: [13, 28], fill: c.terminal.blue},
-      contents: "Test Suite   ForcasCoreTests started at 21:24:12.102"
+      contents: "Test Suite   ForcasCoreTests started at 21:24:12.102",
+      subrange[0].fill[0].color: c.terminal.blue,
+      subrange[0].range: [13, 28]
     }
 
     l7 = text : t.terminal {
-      subrange: {range: [2, 8], font-style: "Bold", fill: c.terminal.green-text},
-      contents: "  Passed     ReconnectBackoffTests (4 tests, 0.012 s)"
+      contents: "  Passed     ReconnectBackoffTests (4 tests, 0.012 s)",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [2, 8]
     }
 
     l8 = text : t.terminal {
-      subrange: {range: [2, 8], font-style: "Bold", fill: c.terminal.green-text},
-      contents: "  Passed     WorkspaceExplorerTests (6 tests, 0.021 s)"
+      contents: "  Passed     WorkspaceExplorerTests (6 tests, 0.021 s)",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [2, 8]
     }
 
     l9 = text : t.terminal {
-      subrange: {range: [13, 24], fill: c.terminal.blue},
-      contents: "Test Suite   ForcasTests started at 21:24:12.135"
+      contents: "Test Suite   ForcasTests started at 21:24:12.135",
+      subrange[0].fill[0].color: c.terminal.blue,
+      subrange[0].range: [13, 24]
     }
 
     l10 = text : t.terminal {
-      subrange: {range: [2, 8], font-style: "Bold", fill: c.terminal.green-text},
-      contents: "  Passed     TerminalLayoutTests (8 tests, 0.018 s)"
+      contents: "  Passed     TerminalLayoutTests (8 tests, 0.018 s)",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [2, 8]
     }
 
     l11 = text : t.terminal {
-      subrange: {range: [2, 8], font-style: "Bold", fill: c.terminal.green-text},
-      contents: "  Passed     FileDrawerAndPreviewPolishTests (4 tests, 0.031 s)\n"
+      contents: "  Passed     FileDrawerAndPreviewPolishTests (4 tests, 0.031 s)\n",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [2, 8]
     }
 
     l12 = text : t.terminal {
-      fill: c.terminal.green-text,
-      contents: "Executed 22 tests, with 0 failures in 0.082 seconds\n"
+      contents: "Executed 22 tests, with 0 failures in 0.082 seconds\n",
+      fill[0].color: c.terminal.green-text
     }
 
     l13 = text : t.terminal {
-      subrange: [
-        {range: [0, 6], font-style: "Bold", fill: c.terminal.blue},
-        {range: [7, 17], fill: c.terminal.green-text},
-        {range: [20, 23], fill: c.terminal.cyan},
-        {range: [31, 47], fill: c.terminal.yellow-text}
-      ],
-      contents: "Forcas git:(main) ❯ git status --short --branch"
+      contents: "Forcas git:(main) ❯ git status --short --branch",
+      subrange[0].fill[0].color: c.terminal.blue,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [0, 6],
+      subrange[1].fill[0].color: c.terminal.green-text,
+      subrange[1].range: [7, 17],
+      subrange[2].fill[0].color: c.terminal.cyan,
+      subrange[2].range: [20, 23],
+      subrange[3].fill[0].color: c.terminal.yellow-text,
+      subrange[3].range: [31, 47]
     }
 
     l14 = text : t.terminal {
-      fill: c.terminal.blue,
-      contents: "## main...origin/main"
+      contents: "## main...origin/main",
+      fill[0].color: c.terminal.blue
     }
 
     l15 = text : t.terminal {
-      subrange: {
-        range: [1, 2],
-        font-style: "Bold",
-        fill: c.terminal.yellow-text
-      },
-      contents: " M Sources/Forcas/Terminal/TerminalCanvas.swift"
+      contents: " M Sources/Forcas/Terminal/TerminalCanvas.swift",
+      subrange[0].fill[0].color: c.terminal.yellow-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [1, 2]
     }
 
     l16 = text : t.terminal {
-      subrange: {range: [0, 1], font-style: "Bold", fill: c.terminal.green-text},
-      contents: "A  Tests/ForcasTests/TerminalLayoutTests.swift\n"
+      contents: "A  Tests/ForcasTests/TerminalLayoutTests.swift\n",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [0, 1]
     }
 
     promptLine = frame : terminalPrompt {
@@ -622,86 +673,98 @@ export terminalAgentPanel = frame {
     ],
 
     shell = text : t.terminal {
-      subrange: [
-        {range: [0, 6], font-style: "Bold", fill: c.terminal.blue},
-        {range: [7, 25], fill: c.terminal.green-text},
-        {range: [26, 27], fill: c.terminal.muted},
-        {range: [28, 33], fill: c.terminal.cyan}
-      ],
-      contents: "Forcas git:(perf/history) ❯ codex\n"
+      contents: "Forcas git:(perf/history) ❯ codex\n",
+      subrange[0].fill[0].color: c.terminal.blue,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [0, 6],
+      subrange[1].fill[0].color: c.terminal.green-text,
+      subrange[1].range: [7, 25],
+      subrange[2].fill[0].color: c.terminal.muted,
+      subrange[2].range: [26, 27],
+      subrange[3].fill[0].color: c.terminal.cyan,
+      subrange[3].range: [28, 33]
     }
 
     ask = text : t.terminal {
-      subrange: {range: [0, 1], font-style: "Bold", fill: c.terminal.cyan},
-      contents: "› Compare five history loads with main and report the median.\n"
+      contents: "› Compare five history loads with main and report the median.\n",
+      subrange[0].fill[0].color: c.terminal.cyan,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [0, 1]
     }
 
     explored = text : t.terminal {
-      subrange: [
-        {range: [0, 1], fill: c.terminal.green-text},
-        {range: [2, 10], font-style: "Bold"}
-      ],
-      contents: "• Explored"
+      contents: "• Explored",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].range: [0, 1],
+      subrange[1].font-style: "Bold",
+      subrange[1].range: [2, 10]
     }
 
     exploredList = text : t.terminal {
-      fill: c.terminal.muted,
-      subrange: [
-        {range: [4, 8], fill: c.terminal.cyan},
-        {range: [9, 50], fill: c.terminal.ink},
-        {range: [55, 61], fill: c.terminal.cyan},
-        {range: [62, 73], fill: c.terminal.ink},
-        {range: [77, 84], fill: c.terminal.ink}
-      ],
-      contents: "  └ Read ChatTranscript.swift, HistoryLoader.swift\n    Search loadEarlier in Sources\n"
+      contents: "  └ Read ChatTranscript.swift, HistoryLoader.swift\n    Search loadEarlier in Sources\n",
+      fill[0].color: c.terminal.muted,
+      subrange[0].fill[0].color: c.terminal.cyan,
+      subrange[0].range: [4, 8],
+      subrange[1].fill[0].color: c.terminal.ink,
+      subrange[1].range: [9, 50],
+      subrange[2].fill[0].color: c.terminal.cyan,
+      subrange[2].range: [55, 61],
+      subrange[3].fill[0].color: c.terminal.ink,
+      subrange[3].range: [62, 73],
+      subrange[4].fill[0].color: c.terminal.ink,
+      subrange[4].range: [77, 84]
     }
 
     ran = text : t.terminal {
-      subrange: [
-        {range: [0, 1], fill: c.terminal.green-text},
-        {range: [2, 5], font-style: "Bold"},
-        {range: [6, 11], fill: c.terminal.cyan},
-        {range: [17, 25], fill: c.terminal.yellow-text}
-      ],
-      contents: "• Ran swift test --filter HistoryLoadTests"
+      contents: "• Ran swift test --filter HistoryLoadTests",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].range: [0, 1],
+      subrange[1].font-style: "Bold",
+      subrange[1].range: [2, 5],
+      subrange[2].fill[0].color: c.terminal.cyan,
+      subrange[2].range: [6, 11],
+      subrange[3].fill[0].color: c.terminal.yellow-text,
+      subrange[3].range: [17, 25]
     }
 
     ranOutput = text : t.terminal {
-      fill: c.terminal.muted,
-      subrange: {
-        range: [80, 86],
-        font-style: "Bold",
-        fill: c.terminal.green-text
-      },
-      contents: "  └ Executed 12 tests, with 0 failures in 0.41 seconds\n    main 338 ms   branch 171 ms\n"
+      contents: "  └ Executed 12 tests, with 0 failures in 0.41 seconds\n    main 338 ms   branch 171 ms\n",
+      fill[0].color: c.terminal.muted,
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [80, 86]
     }
 
     edited = text : t.terminal {
-      subrange: [
-        {range: [0, 1], fill: c.terminal.green-text},
-        {range: [2, 8], font-style: "Bold"},
-        {range: [31, 33], fill: c.terminal.green-text},
-        {range: [34, 36], fill: c.terminal.red}
-      ],
-      contents: "• Edited ChatTranscript.swift (+2 -1)"
+      contents: "• Edited ChatTranscript.swift (+2 -1)",
+      subrange[0].fill[0].color: c.terminal.green-text,
+      subrange[0].range: [0, 1],
+      subrange[1].font-style: "Bold",
+      subrange[1].range: [2, 8],
+      subrange[2].fill[0].color: c.terminal.green-text,
+      subrange[2].range: [31, 33],
+      subrange[3].fill[0].color: c.terminal.red,
+      subrange[3].range: [34, 36]
     }
 
     editedLines = text : t.terminal {
-      subrange: [
-        {range: [4, 7], fill: c.terminal.muted},
-        {range: [46, 71], fill: c.terminal.red},
-        {range: [76, 105], fill: c.terminal.green-text},
-        {range: [110, 131], fill: c.terminal.green-text}
-      ],
-      contents: "    212    let anchor = visibleRows.first\n    213 -  scroll.to(.bottom)\n    213 +  scroll.restore(anchor)\n    214 +  anchor.flash()\n"
+      contents: "    212    let anchor = visibleRows.first\n    213 -  scroll.to(.bottom)\n    213 +  scroll.restore(anchor)\n    214 +  anchor.flash()\n",
+      subrange[0].fill[0].color: c.terminal.muted,
+      subrange[0].range: [4, 7],
+      subrange[1].fill[0].color: c.terminal.red,
+      subrange[1].range: [46, 71],
+      subrange[2].fill[0].color: c.terminal.green-text,
+      subrange[2].range: [76, 105],
+      subrange[3].fill[0].color: c.terminal.green-text,
+      subrange[3].range: [110, 131]
     }
 
     working = text : t.terminal {
-      subrange: [
-        {range: [2, 9], font-style: "Bold"},
-        {range: [10, 34], fill: c.terminal.muted}
-      ],
-      contents: "◦ Working (31s • esc to interrupt)\n"
+      contents: "◦ Working (31s • esc to interrupt)\n",
+      subrange[0].font-style: "Bold",
+      subrange[0].range: [2, 9],
+      subrange[1].fill[0].color: c.terminal.muted,
+      subrange[1].range: [10, 34]
     }
 
     input = frame {
@@ -722,15 +785,16 @@ export terminalAgentPanel = frame {
       }
 
       hint = text : t.terminal {
-        fill: c.terminal.muted,
-        contents: "Ask Codex to do anything"
+        contents: "Ask Codex to do anything",
+        fill[0].color: c.terminal.muted
       }
     }
 
     meters = text : t.terminal {
-      fill: c.terminal.muted,
-      subrange: {range: [3, 13], fill: c.terminal.bright-magenta-text},
-      contents: "\n  gpt-5 high · 68% context left"
+      contents: "\n  gpt-5 high · 68% context left",
+      fill[0].color: c.terminal.muted,
+      subrange[0].fill[0].color: c.terminal.bright-magenta-text,
+      subrange[0].range: [3, 13]
     }
   }
 }
@@ -751,8 +815,8 @@ export terminalConnecting = frame {
   children: message,
 
   message = text : t.caption {
-    fill: opacity(c.terminal.ink, 76%),
-    contents: "Connecting…"
+    contents: "Connecting…",
+    fill[0].color: opacity(c.terminal.ink, 76%)
   }
 }
 
@@ -769,17 +833,17 @@ reconnectButton = frame {
   children: label,
 
   label = text : t.captionMedium {
-    fill: c.terminal.ink,
     contents: "Reconnect",
-    align: .center
+    align: .center,
+    fill[0].color: c.terminal.ink
   }
 }
 
 export terminalDisconnected = frame : terminalConnecting {
-  overrides: [insert(retry, after = terminalConnecting.message)],
   doc: "Reconnect after remote disconnection.",
   left: 1264px,
   top: 776px,
+  overrides: [insert(retry, after = terminalConnecting.message)],
 
   message {
     contents: "Connection lost"
@@ -795,8 +859,11 @@ export terminalContextMenu = frame : menus.floatingPanel {
   left: 1264px,
   top: 1696px,
   width: 192px,
+  padding-top: 8px,
+  padding-left: 8px,
+  padding-bottom: 8px,
+  padding-right: 8px,
   layout.stack.item-gap: 4px,
-  padding: 8px,
   overrides: [
     insert(copy, after = menus.floatingPanel.panel),
     insert(paste, after = copy),
@@ -888,12 +955,13 @@ export terminalTest = frame : liveWorktreeTerminalPanel {
 
   build = text : t.terminal {
     width: 100%,
-    subrange: [
-      {range: [0, 25], fill: c.terminal.muted},
-      {range: [26, 31], fill: c.terminal.blue},
-      {range: [70, 75], fill: c.terminal.blue}
-    ],
-    contents: "Building for debugging...\n[1/3] Compiling Forcas TerminalCanvas.swift\n[2/3] Linking ForcasPackageTests"
+    contents: "Building for debugging...\n[1/3] Compiling Forcas TerminalCanvas.swift\n[2/3] Linking ForcasPackageTests",
+    subrange[0].fill[0].color: c.terminal.muted,
+    subrange[0].range: [0, 25],
+    subrange[1].fill[0].color: c.terminal.blue,
+    subrange[1].range: [26, 31],
+    subrange[2].fill[0].color: c.terminal.blue,
+    subrange[2].range: [70, 75]
   }
 
   outputCaret = frame {
@@ -909,7 +977,7 @@ export terminalTestIdle = frame : terminalTest {
   top: 48px,
 
   ptyCanvas {
-    overrides: [remove(terminalTest.build), remove(terminalTest.outputCaret)],
+    overrides: [remove(terminalTest.outputCaret), remove(terminalTest.build)],
 
     promptLine {
       promptCmd {
@@ -929,7 +997,7 @@ export terminalTestTyped = frame : terminalTest {
   top: 48px,
 
   ptyCanvas {
-    overrides: [remove(terminalTest.build), remove(terminalTest.outputCaret)],
+    overrides: [remove(terminalTest.outputCaret), remove(terminalTest.build)],
 
     promptLine {
       blockCursor {
@@ -951,14 +1019,21 @@ export terminalTestResumed = frame : terminalTest {
 
   results = text : t.terminal {
     width: 100%,
-    subrange: [
-      {range: [0, 29], fill: c.terminal.green-text},
-      {range: [32, 38], font-style: "Bold", fill: c.terminal.green-text},
-      {range: [86, 92], font-style: "Bold", fill: c.terminal.green-text},
-      {range: [141, 147], font-style: "Bold", fill: c.terminal.green-text},
-      {range: [193, 199], font-style: "Bold", fill: c.terminal.green-text}
-    ],
-    contents: "[3/3] Build complete! (1.05s)\n  Passed     ReconnectBackoffTests (4 tests, 0.011 s)\n  Passed     WorkspaceExplorerTests (6 tests, 0.017 s)\n  Passed     TerminalLayoutTests (8 tests, 0.014 s)\n  Passed     FileDrawerAndPreviewPolishTests (4 tests, 0.028 s)"
+    contents: "[3/3] Build complete! (1.05s)\n  Passed     ReconnectBackoffTests (4 tests, 0.011 s)\n  Passed     WorkspaceExplorerTests (6 tests, 0.017 s)\n  Passed     TerminalLayoutTests (8 tests, 0.014 s)\n  Passed     FileDrawerAndPreviewPolishTests (4 tests, 0.028 s)",
+    subrange[0].fill[0].color: c.terminal.green-text,
+    subrange[0].range: [0, 29],
+    subrange[1].fill[0].color: c.terminal.green-text,
+    subrange[1].font-style: "Bold",
+    subrange[1].range: [32, 38],
+    subrange[2].fill[0].color: c.terminal.green-text,
+    subrange[2].font-style: "Bold",
+    subrange[2].range: [86, 92],
+    subrange[3].fill[0].color: c.terminal.green-text,
+    subrange[3].font-style: "Bold",
+    subrange[3].range: [141, 147],
+    subrange[4].fill[0].color: c.terminal.green-text,
+    subrange[4].font-style: "Bold",
+    subrange[4].range: [193, 199]
   }
 }
 
@@ -976,8 +1051,8 @@ export terminalTestFinished = frame : terminalTestResumed {
   }
 
   total = text : t.terminal {
-    fill: c.terminal.green-text,
-    contents: "Executed 22 tests, with 0 failures in 0.070 seconds"
+    contents: "Executed 22 tests, with 0 failures in 0.070 seconds",
+    fill[0].color: c.terminal.green-text
   }
 
   nextPrompt = frame : shellPrompt {
@@ -1063,8 +1138,8 @@ export terminalReconnecting = frame : terminalTest {
     }
 
     reason = text : t.caption {
-      fill: c.terminal.muted,
-      contents: "Input paused"
+      contents: "Input paused",
+      fill[0].color: c.terminal.muted
     }
   }
 }
@@ -1087,10 +1162,9 @@ export terminalRetryRequired = frame : terminalReconnecting {
   top: 2184px,
 
   notice {
-    padding-right: 4px,
     overrides: [
-      remove(terminalReconnecting.notice.reason),
-      insert(retry, after = terminalConnecting.message)
+      insert(retry, after = terminalConnecting.message),
+      remove(terminalReconnecting.notice.reason)
     ],
 
     symbolGlyph {
@@ -1100,6 +1174,8 @@ export terminalRetryRequired = frame : terminalReconnecting {
     message {
       contents: "Connection lost"
     }
+
+    padding-right: 4px
   }
 
   retry = frame : reconnectButton {}
@@ -1230,8 +1306,8 @@ export terminalFind = frame : terminalTestResumed {
 
       query = text : t.label {
         display: .none,
-        fill: c.terminal.ink,
-        contents: "Passed"
+        contents: "Passed",
+        fill[0].color: c.terminal.ink
       }
 
       insertion = frame {
@@ -1241,15 +1317,15 @@ export terminalFind = frame : terminalTestResumed {
       }
 
       placeholder = text : t.label {
-        fill: c.terminal.muted,
-        contents: "Find"
+        contents: "Find",
+        fill[0].color: c.terminal.muted
       }
     }
 
     counter = text : t.captionTabular {
       opacity: 0,
-      fill: c.terminal.ink,
-      contents: "2/8"
+      contents: "2/8",
+      fill[0].color: c.terminal.ink
     }
 
     previous = frame : buttons.iconButton {
@@ -1304,41 +1380,8 @@ export terminalFindMatches = frame : terminalFind {
   top: 2912px,
   overrides: [insert(highlights, after = .nil)],
 
-  ptyCanvas {
-    l7 {
-      subrange[0].fill[0].color: c.terminal.match-ink
-    }
-
-    l8 {
-      subrange[0].fill[0].color: c.terminal.match-current-ink
-    }
-
-    l10 {
-      subrange[0].fill[0].color: c.terminal.match-ink
-    }
-
-    l11 {
-      subrange[0].fill[0].color: c.terminal.match-ink
-    }
-
-    results {
-      subrange[1].fill[0].color: c.terminal.match-ink,
-      subrange[2].fill[0].color: c.terminal.match-ink,
-      subrange[3].fill[0].color: c.terminal.match-ink,
-      subrange[4].fill[0].color: c.terminal.match-ink
-    }
-  }
-
   findBar {
-    field {
-      overrides: [remove(terminalFind.findBar.field.placeholder)],
-
-      query {
-        display: .visible
-      }
-    }
-
-    counter {
+    next {
       opacity: 1
     }
 
@@ -1346,8 +1389,41 @@ export terminalFindMatches = frame : terminalFind {
       opacity: 1
     }
 
-    next {
+    counter {
       opacity: 1
+    }
+
+    field {
+      overrides: [remove(terminalFind.findBar.field.placeholder)],
+
+      query {
+        display: .visible
+      }
+    }
+  }
+
+  ptyCanvas {
+    results {
+      subrange[4].fill[0].color: c.terminal.match-ink,
+      subrange[3].fill[0].color: c.terminal.match-ink,
+      subrange[2].fill[0].color: c.terminal.match-ink,
+      subrange[1].fill[0].color: c.terminal.match-ink
+    }
+
+    l11 {
+      subrange[0].fill[0].color: c.terminal.match-ink
+    }
+
+    l10 {
+      subrange[0].fill[0].color: c.terminal.match-ink
+    }
+
+    l8 {
+      subrange[0].fill[0].color: c.terminal.match-current-ink
+    }
+
+    l7 {
+      subrange[0].fill[0].color: c.terminal.match-ink
     }
   }
 
@@ -1408,18 +1484,18 @@ export terminalFindNoMatches = frame : terminalFind {
   top: 2912px,
 
   findBar {
+    counter {
+      opacity: 1,
+      contents: "0/0"
+    }
+
     field {
       overrides: [remove(terminalFind.findBar.field.placeholder)],
 
       query {
-        contents: "Skipped",
-        display: .visible
+        display: .visible,
+        contents: "Skipped"
       }
-    }
-
-    counter {
-      contents: "0/0",
-      opacity: 1
     }
   }
 }
@@ -1473,11 +1549,11 @@ export terminalLinkText = frame : liveWorktreeTerminalPanel {
 
   report = text : t.terminal {
     width: 100%,
-    subrange: [
-      {range: [0, 9], fill: c.terminal.muted},
-      {range: [26, 32], fill: c.terminal.muted}
-    ],
-    contents: "Build 184   Forcas / main\nCommit      2ab90e0"
+    contents: "Build 184   Forcas / main\nCommit      2ab90e0",
+    subrange[0].fill[0].color: c.terminal.muted,
+    subrange[0].range: [0, 9],
+    subrange[1].fill[0].color: c.terminal.muted,
+    subrange[1].range: [26, 32]
   }
 
   linkLine = frame {
@@ -1488,13 +1564,13 @@ export terminalLinkText = frame : liveWorktreeTerminalPanel {
 
     label = text : t.terminal {
       width: 96px,
-      fill: c.terminal.muted,
-      contents: "Logs"
+      contents: "Logs",
+      fill[0].color: c.terminal.muted
     }
 
     value = text : t.terminal {
-      fill: c.terminal.blue,
-      contents: "View build log"
+      contents: "View build log",
+      fill[0].color: c.terminal.blue
     }
   }
 
@@ -1556,13 +1632,13 @@ export terminalOSC8 = frame : terminalLinkText {
     }
 
     address = text : t.captionMono {
-      fill: c.terminal.ink,
-      contents: "https://ci.example.org/forcas/runs/184"
+      contents: "https://ci.example.org/forcas/runs/184",
+      fill[0].color: c.terminal.ink
     }
 
     shortcut = text : t.caption {
-      fill: c.terminal.muted,
-      contents: "⌘-click"
+      contents: "⌘-click",
+      fill[0].color: c.terminal.muted
     }
   }
 }
@@ -1638,19 +1714,10 @@ export terminalRemotePath = frame : terminalLocalPath {
 }
 
 export terminalPathUnavailable = frame : terminalLocalPath {
-  overrides: [remove(terminalOSC8.hand)],
   doc: "The path cannot be resolved on lab-1. Keep it selectable without a link cursor, underline or local fallback.",
   left: 5040px,
   top: 3640px,
-
-  ptyCanvas {
-    linkLine {
-      value {
-        fill[0].color: c.terminal.ink,
-        underline: .none
-      }
-    }
-  }
+  overrides: [remove(terminalOSC8.hand)],
 
   destination {
     overrides: [remove(terminalOSC8.destination.shortcut)],
@@ -1664,6 +1731,15 @@ export terminalPathUnavailable = frame : terminalLocalPath {
     address {
       contents: "Path unavailable on lab-1",
       font-family: f.family.ui
+    }
+  }
+
+  ptyCanvas {
+    linkLine {
+      value {
+        fill[0].color: c.terminal.ink,
+        underline: .none
+      }
     }
   }
 }
@@ -1698,12 +1774,14 @@ export terminalCommandJump = frame : liveWorktreeTerminalPanel {
 
   failure = text : t.terminal {
     width: 100%,
-    subrange: [
-      {range: [0, 25], fill: c.terminal.muted},
-      {range: [39, 58], fill: c.terminal.blue},
-      {range: [61, 67], font-style: "Bold", fill: c.terminal.red}
-    ],
-    contents: "Building for debugging...\nTest Suite   TerminalLayoutTests\n  Failed     testWideCursor (0.009 s)\n  Expected two cells, got one\nExecuted 8 tests, with 1 failure in 0.028 seconds\n"
+    contents: "Building for debugging...\nTest Suite   TerminalLayoutTests\n  Failed     testWideCursor (0.009 s)\n  Expected two cells, got one\nExecuted 8 tests, with 1 failure in 0.028 seconds\n",
+    subrange[0].fill[0].color: c.terminal.muted,
+    subrange[0].range: [0, 25],
+    subrange[1].fill[0].color: c.terminal.blue,
+    subrange[1].range: [39, 58],
+    subrange[2].fill[0].color: c.terminal.red,
+    subrange[2].font-style: "Bold",
+    subrange[2].range: [61, 67]
   }
 
   nextPrompt = frame : shellPrompt {
@@ -1765,8 +1843,8 @@ export terminalCommandJump = frame : liveWorktreeTerminalPanel {
     right: 24px,
     height: 16px,
     ignore-stack: .true,
-    fill: c.terminal.red,
-    contents: "Exit 1"
+    contents: "Exit 1",
+    fill[0].color: c.terminal.red
   }
 }
 
@@ -1791,9 +1869,9 @@ terminalOutputMenu = frame : terminalContextMenu {
   }
 
   selectOutput = frame : headers.menuRow {
-    overrides: [remove(headers.menuRow.keys)],
     width: 100%,
     fill[0].color: c.surface.shell-hover,
+    overrides: [remove(headers.menuRow.keys)],
 
     label {
       contents: "Select Command Output"
@@ -1825,14 +1903,14 @@ export terminalCommandOutput = frame : terminalCommandJump {
   overrides: [insert(selected, after = .nil), remove(terminalCommandJump.jump)],
 
   ptyCanvas {
-    failure {
-      subrange[0].fill[0].color: c.terminal.ink,
-      subrange[1].fill[0].color: c.terminal.ink,
-      subrange[2].fill[0].color: c.terminal.ink
-    }
-
     nextPrompt {
       overrides: [remove(terminalPrompt.blockCursor)]
+    }
+
+    failure {
+      subrange[2].fill[0].color: c.terminal.ink,
+      subrange[1].fill[0].color: c.terminal.ink,
+      subrange[0].fill[0].color: c.terminal.ink
     }
   }
 

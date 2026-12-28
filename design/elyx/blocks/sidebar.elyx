@@ -6,6 +6,7 @@ import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/antigravity.svg" as antigravityIcon
 import "resources/assets/bot.svg" as botIcon
+import "controls/text.elyx" as t
 import "controls/traffic-lights.elyx" as chrome
 import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/x-close.svg" as closeIcon
@@ -28,7 +29,6 @@ import "resources/assets/vite.svg" as viteIcon
 import "resources/assets/edit.svg" as editIcon
 import "resources/assets/trash-2.svg" as trashIcon
 import "controls/menu.elyx" as menus
-import "controls/text.elyx" as t
 import "controls/icon-button.elyx" as buttons
 
 // One mode in the strip.
@@ -220,7 +220,7 @@ export sidebarFooter = frame {
       width: .auto,
       min-width: 48px,
       max-width: 144px,
-      layout: {stack: {align-items: .stretch}},
+      layout.stack.align-items: .stretch,
       overrides: [insert(maskGroup, after = .nil)],
 
       maskGroup = frame {
@@ -308,8 +308,8 @@ export sidebarFooterSingle = frame : sidebarFooter {
       maskGroup {
         usageStrip {
           overrides: [
-            remove(sidebarFooter.bar.usageViewport.maskGroup.usageStrip.second),
-            remove(sidebarFooter.bar.usageViewport.maskGroup.usageStrip.third)
+            remove(sidebarFooter.bar.usageViewport.maskGroup.usageStrip.third),
+            remove(sidebarFooter.bar.usageViewport.maskGroup.usageStrip.second)
           ]
         }
       }
@@ -526,13 +526,13 @@ export sidebarBots = frame {
       botRow = frame : rows.sidebarRowNeedsYou {
         width: 100%,
 
+        titleText {
+          contents: "firebuddy"
+        }
+
         avatarBox {
           @with-variant(badges.avatarTilePlum)
           avatarBg {}
-        }
-
-        titleText {
-          contents: "firebuddy"
         }
       }
 
@@ -567,13 +567,13 @@ export sidebarBots = frame {
     botPuzle = frame : rows.sidebarRowUnread {
       width: 100%,
 
+      titleText {
+        contents: "puzle-bot"
+      }
+
       avatarBox {
         @with-variant(badges.avatarTileTeal)
         avatarBg {}
-      }
-
-      titleText {
-        contents: "puzle-bot"
       }
     }
 
@@ -658,16 +658,16 @@ export sidebarProjects = frame {
       projRow = frame : rows.projectRowNeedsYou {
         width: 100%,
 
-        avatarBox {
-          @with-variant(badges.avatarTileIndigo)
-          avatarBg {}
-        }
-
         trailingSlot {
           wtCount {
             meta: {accessibilityLabel: "4 worktrees"},
             contents: "4"
           }
+        }
+
+        avatarBox {
+          @with-variant(badges.avatarTileIndigo)
+          avatarBg {}
         }
       }
 
@@ -681,8 +681,8 @@ export sidebarProjects = frame {
           height: 100%,
 
           railBar {
-            width: lengthTokens.size.wt-rail,
-            fill[0].color: colorTokens.accent.wt-rail-1-line
+            fill[0].color: colorTokens.accent.wt-rail-1-line,
+            width: lengthTokens.size.wt-rail
           }
         }
 
@@ -725,8 +725,8 @@ export sidebarProjects = frame {
           height: 100%,
 
           railBar {
-            width: lengthTokens.size.wt-rail,
-            fill[0].color: colorTokens.accent.wt-rail-2-line
+            fill[0].color: colorTokens.accent.wt-rail-2-line,
+            width: lengthTokens.size.wt-rail
           }
         }
 
@@ -789,11 +789,6 @@ export sidebarProjects = frame {
       projRow = frame : rows.projectRowUnread {
         width: 100%,
 
-        avatarBox {
-          @with-variant(badges.avatarTilePlum)
-          avatarBg {}
-        }
-
         trailingSlot {
           wtCount {
             meta: {accessibilityLabel: "1 worktree"},
@@ -803,6 +798,11 @@ export sidebarProjects = frame {
 
         titleText {
           contents: "Fireside"
+        }
+
+        avatarBox {
+          @with-variant(badges.avatarTilePlum)
+          avatarBg {}
         }
       }
 
@@ -816,8 +816,8 @@ export sidebarProjects = frame {
           height: 100%,
 
           railBar {
-            width: lengthTokens.size.wt-rail,
-            fill[0].color: colorTokens.accent.wt-rail-3-line
+            fill[0].color: colorTokens.accent.wt-rail-3-line,
+            width: lengthTokens.size.wt-rail
           }
         }
 
@@ -862,13 +862,13 @@ export sidebarProjects = frame {
     projOrca = frame : rows.projectRowRunning {
       width: 100%,
 
+      titleText {
+        contents: "orca-repo"
+      }
+
       avatarBox {
         @with-variant(badges.avatarTileTeal)
         avatarBg {}
-      }
-
-      titleText {
-        contents: "orca-repo"
       }
     }
 
@@ -978,15 +978,6 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
         }
       }
 
-      projRow {
-        trailingSlot {
-          wtCount {
-            meta: {accessibilityLabel: "6 worktrees"},
-            contents: "6"
-          }
-        }
-      }
-
       wtGroupMain {
         rowsCol {
           overrides: [
@@ -997,6 +988,15 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
               sidebarProjects.navScroll.projForcas.wtGroupMain.rowsCol.sessCodex
             )
           ]
+        }
+      }
+
+      projRow {
+        trailingSlot {
+          wtCount {
+            meta: {accessibilityLabel: "6 worktrees"},
+            contents: "6"
+          }
         }
       }
     }
@@ -1064,8 +1064,8 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
       height: 100%,
 
       railBar {
-        width: lengthTokens.size.wt-rail,
-        fill[0].color: colorTokens.accent.wt-rail-3-line
+        fill[0].color: colorTokens.accent.wt-rail-3-line,
+        width: lengthTokens.size.wt-rail
       }
     }
 
@@ -1111,8 +1111,8 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
       height: 100%,
 
       railBar {
-        width: lengthTokens.size.wt-rail,
-        fill[0].color: colorTokens.accent.wt-rail-1-line
+        fill[0].color: colorTokens.accent.wt-rail-1-line,
+        width: lengthTokens.size.wt-rail
       }
     }
 
@@ -1375,8 +1375,8 @@ export sidebarTerminalsSingle = frame : sidebarTerminals {
 
   navScroll {
     overrides: [
-      remove(sidebarTerminals.navScroll.hostLocal),
-      remove(sidebarTerminals.navScroll.hostJump)
+      remove(sidebarTerminals.navScroll.hostJump),
+      remove(sidebarTerminals.navScroll.hostLocal)
     ],
 
     hostRemote {
@@ -1556,8 +1556,8 @@ export sidebarBotsAvatarHover = frame : sidebarBots {
     }
 
     label = text : t.caption {
-      fill: colorTokens.ink.primary,
-      contents: "Open Main Chat"
+      contents: "Open Main Chat",
+      fill[0].color: colorTokens.ink.primary
     }
   }
 }
@@ -1572,8 +1572,8 @@ export sidebarBotsAvatarHoverCollapsed = frame : sidebarBotsAvatarHover {
       overrides: [remove(sidebarBots.navScroll.botForcass.chatsRailWrap)],
 
       botRow {
-        layout.grid.columns: [20px, .auto, 1fr, .auto],
-        overrides: [insert(chevron, after = rows.sidebarRow.titleText)]
+        overrides: [insert(chevron, after = rows.sidebarRow.titleText)],
+        layout.grid.columns: [20px, .auto, 1fr, .auto]
       }
     }
   }
@@ -1591,8 +1591,8 @@ export sidebarBotsMainCollapsed = frame : sidebarBotsMainChat {
       overrides: [remove(sidebarBots.navScroll.botForcass.chatsRailWrap)],
 
       botRow {
-        layout.grid.columns: [20px, .auto, 1fr, .auto],
-        overrides: [insert(chevron, after = rows.sidebarRow.titleText)]
+        overrides: [insert(chevron, after = rows.sidebarRow.titleText)],
+        layout.grid.columns: [20px, .auto, 1fr, .auto]
       }
     }
   }
@@ -1608,9 +1608,9 @@ export sidebarBotsReorder = frame : sidebarBots {
 
   navScroll {
     overrides: [
+      insert(slot, after = sidebarBots.navScroll.botFirebuddy),
       insert(lifted, after = sidebarBots.navScroll.botReviewer),
       insert(pointer, after = lifted),
-      insert(slot, after = sidebarBots.navScroll.botFirebuddy),
       remove(sidebarBots.navScroll.botForcass)
     ]
   }
@@ -1732,11 +1732,11 @@ export sidebarWorktreesReorder = frame : sidebarProjects {
       overrides: [insert(host, after = .nil)]
     }
 
-    host = frame : subrows.worktreeHostRemote {}
-
     wtName {
       contents: "feat/notch"
     }
+
+    host = frame : subrows.worktreeHostRemote {}
   }
 
   pointer = asset {
@@ -1759,9 +1759,9 @@ export sidebarHostsReorder = frame : sidebarTerminals {
 
   navScroll {
     overrides: [
+      insert(slot, after = sidebarTerminals.navScroll.hostLocal),
       insert(lifted, after = sidebarTerminals.navScroll.hostJump),
       insert(pointer, after = lifted),
-      insert(slot, after = sidebarTerminals.navScroll.hostLocal),
       remove(sidebarTerminals.navScroll.hostRemote)
     ]
   }
@@ -1885,13 +1885,13 @@ export rowContextPopover = frame : menus.contextMenu {
 }
 
 export botChatContext = frame : rowContextPopover {
-  overrides: [
-    remove(rowContextPopover.menuMainChat),
-    remove(rowContextPopover.menuEditAvatar),
-    remove(rowContextPopover.deleteBot)
-  ],
   left: 360px,
   top: 248px,
+  overrides: [
+    remove(rowContextPopover.deleteBot),
+    remove(rowContextPopover.menuEditAvatar),
+    remove(rowContextPopover.menuMainChat)
+  ],
 
   closeSession {
     display: .visible
@@ -1900,14 +1900,14 @@ export botChatContext = frame : rowContextPopover {
 
 @variants(worktreeContext)
 projectContext = frame : rowContextPopover {
-  overrides: [
-    remove(rowContextPopover.menuMainChat),
-    remove(rowContextPopover.menuEditAvatar),
-    remove(rowContextPopover.deleteBot),
-    insert(newWorktree, after = rowContextPopover.menuNewChat)
-  ],
   left: 624px,
   top: 40px,
+  overrides: [
+    insert(newWorktree, after = rowContextPopover.menuNewChat),
+    remove(rowContextPopover.deleteBot),
+    remove(rowContextPopover.menuEditAvatar),
+    remove(rowContextPopover.menuMainChat)
+  ],
 
   separator {
     display: .none
@@ -1974,13 +1974,13 @@ worktreeTerminalContext = frame : worktreeContext {
 
 @variants(terminalContext)
 hostContext = frame : rowContextPopover {
-  overrides: [
-    remove(rowContextPopover.menuMainChat),
-    remove(rowContextPopover.menuEditAvatar),
-    remove(rowContextPopover.deleteBot)
-  ],
   left: 1904px,
   top: 40px,
+  overrides: [
+    remove(rowContextPopover.deleteBot),
+    remove(rowContextPopover.menuEditAvatar),
+    remove(rowContextPopover.menuMainChat)
+  ],
 
   separator {
     display: .none

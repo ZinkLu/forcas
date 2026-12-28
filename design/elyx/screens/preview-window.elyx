@@ -4,6 +4,7 @@ import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
 import "controls/header-group.elyx" as hdr
+import "controls/text.elyx" as t
 import "controls/traffic-lights.elyx" as lights
 import "controls/action-button.elyx" as buttons
 import "blocks/file-drawer.elyx" as files
@@ -15,7 +16,6 @@ import "resources/assets/alert-circle.svg" as alertIcon
 import "blocks/message-cards.elyx" as messages
 import "screens/companion-notch-dock.elyx" as pills
 import "screens/companion-main.elyx" as main
-import "controls/text.elyx" as t
 
 // A separate macOS window, never a sheet or a modal of the chat. The page runs in its own nonpersistent
 // WKWebView without a bridge, so it can never reach the session, the disk or a token.
@@ -109,6 +109,7 @@ previewBar = frame {
 barGroup = frame {
   left: 320px,
   top: 3384px,
+  width: 880px,
   height: 64px,
   layout: {
     grid: {
@@ -119,7 +120,6 @@ barGroup = frame {
     }
   },
   children: [operation, pair],
-  width: 880px,
 
   operation = text : t.label {
     width: 100%,
@@ -185,13 +185,14 @@ gridLine = frame {
   left: 320px,
   top: 3576px,
   width: 1px,
-  fill: c.border.hairline,
-  height: 288px
+  height: 288px,
+  fill: c.border.hairline
 }
 
 timingRow = frame {
   left: 320px,
   top: 3920px,
+  width: 880px,
   height: 32px,
   layout: {
     grid: {
@@ -203,7 +204,6 @@ timingRow = frame {
   },
   border: {color: c.border.hairline, width: l.size.hairline, sides: .top},
   children: [operation, base, now, change],
-  width: 880px,
 
   operation = text : t.labelTabular {
     width: 100%,
@@ -212,9 +212,9 @@ timingRow = frame {
 
   base = text : t.labelTabular {
     width: 100%,
-    fill: c.ink.secondary,
     contents: "340 ms",
-    align: .right
+    align: .right,
+    fill[0].color: c.ink.secondary
   }
 
   now = text : t.labelMediumTabular {
@@ -244,8 +244,8 @@ legendKey = frame {
   }
 
   value = text : t.label {
-    fill: c.ink.secondary,
-    contents: "Baseline"
+    contents: "Baseline",
+    fill[0].color: c.ink.secondary
   }
 }
 
@@ -288,8 +288,8 @@ timingsPage = frame {
       }
 
       detail = text : t.label {
-        fill: c.ink.secondary,
-        contents: "Median of 5 runs in milliseconds. Lower is better."
+        contents: "Median of 5 runs in milliseconds. Lower is better.",
+        fill[0].color: c.ink.secondary
       }
     }
 
@@ -381,10 +381,6 @@ timingsPage = frame {
       diff = frame : barGroup {
         width: 100%,
 
-        operation {
-          contents: "Diff"
-        }
-
         pair {
           base {
             bar {
@@ -406,14 +402,14 @@ timingsPage = frame {
             }
           }
         }
+
+        operation {
+          contents: "Diff"
+        }
       }
 
       search = frame : barGroup {
         width: 100%,
-
-        operation {
-          contents: "Search"
-        }
 
         pair {
           base {
@@ -436,14 +432,14 @@ timingsPage = frame {
             }
           }
         }
+
+        operation {
+          contents: "Search"
+        }
       }
 
       paint = frame : barGroup {
         width: 100%,
-
-        operation {
-          contents: "Render"
-        }
 
         pair {
           base {
@@ -465,6 +461,10 @@ timingsPage = frame {
               contents: "92"
             }
           }
+        }
+
+        operation {
+          contents: "Render"
         }
       }
     }
@@ -550,29 +550,29 @@ timingsPage = frame {
 
       operation = text : t.labelTabular {
         width: 100%,
-        fill: c.ink.secondary,
-        contents: "Operation"
+        contents: "Operation",
+        fill[0].color: c.ink.secondary
       }
 
       base = text : t.labelTabular {
         width: 100%,
-        fill: c.ink.secondary,
         contents: "Baseline",
-        align: .right
+        align: .right,
+        fill[0].color: c.ink.secondary
       }
 
       now = text : t.labelTabular {
         width: 100%,
-        fill: c.ink.secondary,
         contents: "Current",
-        align: .right
+        align: .right,
+        fill[0].color: c.ink.secondary
       }
 
       change = text : t.labelTabular {
         width: 100%,
-        fill: c.ink.secondary,
         contents: "Change",
-        align: .right
+        align: .right,
+        fill[0].color: c.ink.secondary
       }
     }
 
@@ -737,7 +737,7 @@ export previewBesideChat = frame : pills.menuPreview {
   width: 1920px,
   height: 832px,
   overrides: [
-    insert(companion, after = pills.menuPreview.notchAnchor),
+    insert(companion, after = pills.menuPreview.bar),
     insert(preview, after = companion),
     remove(pills.menuPreview.notchAnchor)
   ],
@@ -814,14 +814,14 @@ export previewLoading = frame : previewWindow {
       }
 
       title = text : t.label {
-        fill: c.ink.secondary,
-        contents: "Loading preview"
+        contents: "Loading preview",
+        fill[0].color: c.ink.secondary
       }
 
       detail = text : t.label {
         display: .none,
-        fill: c.ink.secondary,
-        contents: "Check the connection to lab-1."
+        contents: "Check the connection to lab-1.",
+        fill[0].color: c.ink.secondary
       }
     }
 
@@ -853,11 +853,11 @@ export previewFailed = frame : previewLoading {
         font-style: "Medium"
       }
 
-      glyph {
+      detail {
         display: .visible
       }
 
-      detail {
+      glyph {
         display: .visible
       }
     }
@@ -882,12 +882,12 @@ export previewMissing = frame : previewFailed {
         contents: fileIcon
       }
 
-      title {
-        contents: "File not found"
-      }
-
       detail {
         contents: "It’s no longer in this session."
+      }
+
+      title {
+        contents: "File not found"
       }
     }
   }

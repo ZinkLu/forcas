@@ -1,6 +1,6 @@
 import "screens/chat-agent-detail.elyx" as agentDetailScreens
-import "screens/companion-needs-you.elyx" as needsYouScreens
 import "screens/companion-workers.elyx" as workersScreens
+import "screens/companion-needs-you.elyx" as needsYouScreens
 
 file {
   draw-connections: .true
@@ -17,13 +17,9 @@ parentChat = frame : workersScreens.companionWorkers {
     sheetTopBar {
       actionCluster {
         workersTrigger {
-          connections: [
-            {
-              target: workerList,
-              label: "Workers",
-              route: [{y: -209px}, {x: -197px}]
-            }
-          ]
+          connections[0].target: workerList,
+          connections[0].label: "Workers",
+          connections[0].route: [{y: -209px}, {x: -197px}]
         }
       }
     }
@@ -36,7 +32,9 @@ workerList = frame : workersScreens.companionWorkersOpen {
 
   workersList {
     atlas {
-      connections: [{target: workerLive, label: "Atlas", route: [{x: -196px}]}]
+      connections[0].target: workerLive,
+      connections[0].label: "Atlas",
+      connections[0].route: [{x: -196px}]
     }
   }
 }
@@ -45,7 +43,8 @@ workerLive = frame : workersScreens.companionWorkerView {
   doc: "The worker opens in place of the chat. Back returns to the same line.",
   left: 2800px,
   top: 80px,
-  connections: [{target: workerDone, label: "Finishes"}]
+  connections[0].label: "Finishes",
+  connections[0].target: workerDone
 }
 
 workerDone = frame : workersScreens.companionWorkerViewDone {
@@ -64,26 +63,18 @@ approval = frame : needsYouScreens.companionWorkerApprovals {
   doc: "One request at a time, for the worker named on it.",
   left: 320px,
   top: 952px,
-  connections: [
-    {
-      target: approvalSending,
-      label: "Allow for session",
-      route: [{y: 356px}, {x: 572px}]
-    }
-  ],
+  connections[0].label: "Allow for session",
+  connections[0].route: [{y: 356px}, {x: 572px}],
+  connections[0].target: approvalSending,
 
   paper {
     composerDock {
       approvals {
         queued {
           heading {
-            connections: [
-              {
-                target: approvalNext,
-                label: "Select Atlas",
-                route: [{x: -108px}]
-              }
-            ]
+            connections[0].target: approvalNext,
+            connections[0].label: "Select Atlas",
+            connections[0].route: [{x: -108px}]
           }
         }
       }
@@ -99,7 +90,8 @@ approvalNext = frame : needsYouScreens.companionWorkerSwitch {
 approvalSending = frame : needsYouScreens.companionWorkerSubmitting {
   left: 2800px,
   top: 952px,
-  connections: [{target: approvalReceipt, label: "Host confirms"}]
+  connections[0].label: "Host confirms",
+  connections[0].target: approvalReceipt
 }
 
 approvalReceipt = frame : needsYouScreens.companionWorkerReceipt {
@@ -127,9 +119,9 @@ waiting = frame : workersScreens.companionBotOwnStatus {
     conversationStream {
       mira {
         card {
-          connections: [
-            {target: workerPermission, label: "Open Mira", route: [{x: -109px}]}
-          ]
+          connections[0].target: workerPermission,
+          connections[0].label: "Open Mira",
+          connections[0].route: [{x: -109px}]
         }
       }
     }
@@ -178,9 +170,9 @@ subagent = frame : workersScreens.companionProviderOnly {
   paper {
     conversationStream {
       provider {
-        connections: [
-          {target: subagentDetail, label: "Open details", route: [{x: -101px}]}
-        ]
+        connections[0].target: subagentDetail,
+        connections[0].label: "Open details",
+        connections[0].route: [{x: -101px}]
       }
     }
   }

@@ -164,13 +164,13 @@ export headerActions = frame {
 }
 
 export headerActionsQuiet = frame : headerActions {
+  doc: "No running workers and no ports. The two permanent controls remain.",
+  left: 704px,
+  top: 288px,
   overrides: [
     remove(headerActions.workersTrigger),
     remove(headerActions.portsTrigger)
-  ],
-  doc: "No running workers and no ports. The two permanent controls remain.",
-  left: 704px,
-  top: 288px
+  ]
 }
 
 // An icon and a label on the 28 pt lens: the way back, or the file that is open.

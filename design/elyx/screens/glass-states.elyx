@@ -2,6 +2,7 @@ import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "blocks/sidebar.elyx" as side
 import "controls/glass.elyx" as glass
+import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/icon-rail.elyx" as rail
 import "blocks/sheet-header.elyx" as headers
 import "controls/header-group.elyx" as capsule
@@ -12,7 +13,6 @@ import "blocks/notch-dock.elyx" as notch
 import "blocks/subscriptions-popover.elyx" as usage
 import "./companion-notch-dock.elyx" as desktop
 import "./companion-needs-you.elyx" as review
-import "controls/sidebar-subrow.elyx" as subrows
 
 // A shared desktop under every sample. No prototype navigation or tier controls.
 export glassTierMatrix = frame {
@@ -62,10 +62,10 @@ sidebarDetail = frame {
 
     navScroll {
       overrides: [
-        remove(side.sidebarBots.navScroll.botFirebuddy),
-        remove(side.sidebarBots.navScroll.botPuzle),
+        remove(side.sidebarBots.navScroll.botReviewer),
         remove(side.sidebarBots.navScroll.botOps),
-        remove(side.sidebarBots.navScroll.botReviewer)
+        remove(side.sidebarBots.navScroll.botPuzle),
+        remove(side.sidebarBots.navScroll.botFirebuddy)
       ],
 
       botForcass {
@@ -95,14 +95,14 @@ sidebarDetail = frame {
     children: [header, thread],
 
     header = frame : headers.sheetHeaderBot {
-      overrides: [remove(headers.sheetHeader.actionCluster)],
       width: 100%,
       layout.grid.columns: 1fr,
+      overrides: [remove(headers.sheetHeader.actionCluster)],
 
       titleCluster {
         overrides: [
-          remove(headers.sheetHeaderBot.botBadge),
-          remove(headers.sheetHeader.titleCluster.rule)
+          remove(headers.sheetHeader.titleCluster.rule),
+          remove(headers.sheetHeaderBot.botBadge)
         ],
 
         sessionCluster {
@@ -148,21 +148,21 @@ sidebarDetail = frame {
 railDetail = frame : sidebarDetail {
   left: 752px,
   top: 3200px,
-  overrides: [
-    remove(sidebarDetail.sidebar),
-    insert(icons, after = sidebarDetail.backing)
-  ],
   width: 180px,
   layout.grid.columns: [36px, 1fr],
+  overrides: [
+    insert(icons, after = sidebarDetail.backing),
+    remove(sidebarDetail.sidebar)
+  ],
 
   backing {
     width: l.size.rail-w
   }
 
   icons = frame : rail.iconRailBots {
-    overrides: [remove(rail.iconRailBots.bottomActions)],
     height: 100%,
     layout.grid.rows: [44px, .auto, 1fr],
+    overrides: [remove(rail.iconRailBots.bottomActions)],
 
     level1Stack {
       overrides: [
@@ -198,8 +198,8 @@ liquid = frame {
     overrides: [
       insert(wide, after = .nil),
       insert(narrow, after = wide),
-      remove(desktop.menuPreview.bar),
-      remove(desktop.menuPreview.notchAnchor)
+      remove(desktop.menuPreview.notchAnchor),
+      remove(desktop.menuPreview.bar)
     ],
 
     wide = frame : sidebarDetail {}
@@ -217,7 +217,7 @@ liquid = frame {
       width: 100%,
       height: 68px,
       overrides: [
-        insert(edge, after = desktop.menuPreview.notchAnchor),
+        insert(edge, after = desktop.menuPreview.bar),
         remove(desktop.menuPreview.notchAnchor)
       ],
 
@@ -261,8 +261,8 @@ liquid = frame {
     overrides: [
       insert(resting, after = .nil),
       insert(focused, after = resting),
-      remove(desktop.menuPreview.bar),
-      remove(desktop.menuPreview.notchAnchor)
+      remove(desktop.menuPreview.notchAnchor),
+      remove(desktop.menuPreview.bar)
     ],
 
     resting = frame : editor.composerIdle {}
@@ -292,8 +292,8 @@ liquid = frame {
       insert(bot, after = launch),
       insert(hover, after = bot),
       insert(compact, after = hover),
-      remove(desktop.menuPreview.bar),
-      remove(desktop.menuPreview.notchAnchor)
+      remove(desktop.menuPreview.notchAnchor),
+      remove(desktop.menuPreview.bar)
     ],
 
     launch = frame : creation.launchWorktree {
@@ -330,15 +330,14 @@ liquid = frame {
   controls = frame : desktop.menuPreview {
     doc: "Floating macOS 26 Liquid Glass capsules: ModeStrip (216 × 32) with flat active segment highlight and header action capsule (28 pt). Never sample glass twice inside a capsule.",
     width: 100%,
-    height: 96px,
     layout.stack.align-items: .center,
     layout.stack.item-gap: 12px,
     layout.stack.justify-content: .center,
     overrides: [
       insert(mode, after = .nil),
       insert(capsules, after = mode),
-      remove(desktop.menuPreview.bar),
-      remove(desktop.menuPreview.notchAnchor)
+      remove(desktop.menuPreview.notchAnchor),
+      remove(desktop.menuPreview.bar)
     ],
 
     mode = frame : side.sidebarTabs {}
@@ -1165,50 +1164,53 @@ export glassWindowFocus = frame {
 export glassUnfocused = frame : normal {
   doc: "Unfocused. Use active frost, neutralize all three window controls, lower selection emphasis and release keyboard focus. Preserve the pending request and full-strength actions.",
   meta: {increaseContrast: .false, key: .false, reduceTransparency: .false},
-  overrides: [
-    insert(finderBar, after = desktop.menuPreview.bar),
-    remove(desktop.menuPreview.bar)
-  ],
-
-  finderBar = frame : desktop.menuStrip {
-    left: 0px,
-    top: 0px,
-    width: 100%
-  }
+  overrides: [insert(finderBar, after = .nil), remove(desktop.menuPreview.bar)],
 
   companion {
-    windowMaterial {
-      fill[0].color: opacity(c.surface.sidebar, 86%),
-      border[0].color: c.border.glass-edge
-    }
-
-    leftSidebar {
-      topChrome {
-        lights {
-          closeButton {
-            dot {
-              fill[0].color: opacity(c.ink.secondary, 32%)
-            }
+    paper {
+      composerDock {
+        activeComposer {
+          inputMaterial {
+            filter[0].type: .background-blur,
+            border[0].color: c.border.subtle,
+            fill[0].color: c.surface.composer,
+            shadow[0].drop-shadow.blur-radius: 8px,
+            border[0].width: l.size.hairline,
+            shadow[1].inner-shadow.visible: .false,
+            filter[0].saturation: 1.15,
+            filter[0].light-angle: .nil
           }
 
-          minimizeButton {
-            dot {
-              fill[0].color: opacity(c.ink.secondary, 32%)
-            }
-          }
-
-          centerButton {
-            dot {
-              fill[0].color: opacity(c.ink.secondary, 32%)
-            }
-          }
-        }
-
-        addTopPill {
-          opacity: 0.72
+          meta: {state: "unfocused"}
         }
       }
 
+      sheetTopBar {
+        actionCluster {
+          lens {
+            filter[0].type: .background-blur,
+            filter[0].saturation: 1.15,
+            filter[0].light-angle: .nil
+          }
+        }
+
+        titleCluster {
+          sessionCluster {
+            sessionTitle {
+              fill[0].color: c.ink.secondary
+            }
+          }
+
+          lens {
+            filter[0].type: .background-blur,
+            filter[0].saturation: 1.15,
+            filter[0].light-angle: .nil
+          }
+        }
+      }
+    }
+
+    leftSidebar {
       navScroll {
         botFirebuddy {
           chatsRailWrap {
@@ -1227,6 +1229,32 @@ export glassUnfocused = frame : normal {
         }
       }
 
+      topChrome {
+        lights {
+          centerButton {
+            dot {
+              fill[0].color: opacity(c.ink.secondary, 32%)
+            }
+          }
+
+          minimizeButton {
+            dot {
+              fill[0].color: opacity(c.ink.secondary, 32%)
+            }
+          }
+
+          closeButton {
+            dot {
+              fill[0].color: opacity(c.ink.secondary, 32%)
+            }
+          }
+        }
+
+        addTopPill {
+          opacity: 0.72
+        }
+      }
+
       tabsWrap {
         seg {
           tabBots {
@@ -1238,59 +1266,17 @@ export glassUnfocused = frame : normal {
       }
     }
 
-    paper {
-      sheetTopBar {
-        titleCluster {
-          lens {
-            filter[0]: .nil,
-            filter[0].type: .background-blur,
-            filter[0].radius: l.frost.control,
-            filter[0].saturation: 1.15
-          }
-
-          sessionCluster {
-            sessionTitle {
-              fill[0].color: c.ink.secondary
-            }
-          }
-
-          botBadge {
-            bName {
-              fill[0].color: c.ink.secondary
-            }
-          }
-        }
-
-        actionCluster {
-          lens {
-            filter[0]: .nil,
-            filter[0].type: .background-blur,
-            filter[0].radius: l.frost.control,
-            filter[0].saturation: 1.15
-          }
-        }
-      }
-
-      composerDock {
-        activeComposer {
-          meta: {state: "unfocused"},
-
-          inputMaterial {
-            filter[0]: .nil,
-            filter[0].type: .background-blur,
-            fill[0].color: c.surface.composer,
-            border[0].color: c.border.subtle,
-            filter[0].radius: l.frost.input,
-            shadow[0].drop-shadow.blur-radius: 8px,
-            border[0].width: l.size.hairline,
-            shadow[1].inner-shadow.visible: .false,
-            filter[0].saturation: 1.15
-          }
-        }
-      }
+    windowMaterial {
+      fill[0].color: opacity(c.surface.sidebar, 86%)
     }
 
     shadow[0].drop-shadow.offset: [0px, 8px],
     shadow[0].drop-shadow.blur-radius: 28px
+  }
+
+  finderBar = frame : desktop.menuStrip {
+    left: 0px,
+    top: 0px,
+    width: 100%
   }
 }

@@ -104,40 +104,32 @@ export workerItemCurrent = frame : workerItem {
 }
 
 export workerItemOpening = frame : workerItem {
-  overrides: [remove(workerItem.enter)],
   doc: "A closed terminal worker starts again before its view appears. The row waits in place.",
   meta: {rpc: "orchestration.partyOpen", starts: "a real process"},
   left: 1856px,
   top: 80px,
   fill[0].color: c.surface.shell-hover,
   layout.grid.columns: [12px, 1fr, .auto],
+  overrides: [remove(workerItem.enter)],
+
+  status {
+    note {
+      contents: "Opening…",
+      display: .visible
+    }
+  }
 
   task {
     contents: "Profile history…"
   }
-
-  status {
-    note {
-      display: .visible,
-      contents: "Opening…"
-    }
-  }
 }
 
 export workerItemUnavailable = frame : workerItem {
-  overrides: [remove(workerItem.enter)],
   doc: "Its host is offline. The row stays, without a ring, until the host answers.",
   left: 2368px,
   top: 80px,
   layout.grid.columns: [12px, 1fr, .auto],
-
-  agent {
-    fill[0].color: c.ink.disabled
-  }
-
-  task {
-    fill[0].color: c.ink.secondary
-  }
+  overrides: [remove(workerItem.enter)],
 
   status {
     overrides: [remove(workerItem.status.ring)],
@@ -146,6 +138,14 @@ export workerItemUnavailable = frame : workerItem {
       display: .visible,
       contents: "lab-1 offline"
     }
+  }
+
+  task {
+    fill[0].color: c.ink.secondary
+  }
+
+  agent {
+    fill[0].color: c.ink.disabled
   }
 }
 
@@ -162,8 +162,11 @@ export workersPopover = frame : menus.floatingPanel {
   left: 320px,
   top: 208px,
   width: 240px,
+  padding-top: 8px,
+  padding-left: 8px,
+  padding-bottom: 8px,
+  padding-right: 8px,
   layout.stack.item-gap: 4px,
-  padding: 8px,
   overrides: [
     insert(atlas, after = menus.floatingPanel.panel),
     insert(mira, after = atlas),
@@ -224,9 +227,9 @@ export workersPopoverMany = frame : workersPopover {
   top: 208px,
   overrides: [
     insert(list, after = menus.floatingPanel.panel),
+    remove(workersPopover.leo),
     remove(workersPopover.mira),
-    remove(workersPopover.atlas),
-    remove(workersPopover.leo)
+    remove(workersPopover.atlas)
   ],
 
   list = frame {

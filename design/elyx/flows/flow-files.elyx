@@ -18,13 +18,9 @@ editor = frame : filesScreens.companionFileCodePreview {
     previewHeader {
       rightCluster {
         filesToggleBtn {
-          connections: [
-            {
-              target: drawerClosed,
-              label: "Close drawer",
-              route: [{y: -209px}, {x: -130px}]
-            }
-          ]
+          connections[0].target: drawerClosed,
+          connections[0].label: "Close drawer",
+          connections[0].route: [{y: -209px}, {x: -130px}]
         }
       }
     }
@@ -54,9 +50,9 @@ botDirectory = frame : filesScreens.companionBotDirectory {
   drawer {
     botBody {
       soul {
-        connections: [
-          {target: botFile, label: "Open SOUL.md", route: [{x: -266px}]}
-        ]
+        connections[0].target: botFile,
+        connections[0].label: "Open SOUL.md",
+        connections[0].route: [{x: -266px}]
       }
     }
   }
@@ -140,7 +136,8 @@ remote = frame : fileTreeBlocks.rightDrawerFilesRemote {
   doc: "A right-click on remote files adds Download, on folders also Upload.",
   left: 320px,
   top: 3568px,
-  connections: [{target: remoteFileMenu, label: "Right-click"}]
+  connections[0].label: "Right-click",
+  connections[0].target: remoteFileMenu
 }
 
 remoteFileMenu = frame : fileTreeBlocks.fileMenuRemote {
@@ -161,7 +158,8 @@ dropFolder = frame : fileTreeBlocks.rightDrawerFilesDrop {
 dropRoot = frame : fileTreeBlocks.rightDrawerFilesDropRoot {
   left: 1828px,
   top: 3568px,
-  connections: [{target: transfers, label: "Drop"}]
+  connections[0].label: "Drop",
+  connections[0].target: transfers
 }
 
 transfers = frame : fileTreeBlocks.rightDrawerFilesTransfers {

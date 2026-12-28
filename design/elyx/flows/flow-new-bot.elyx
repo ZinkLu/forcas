@@ -1,7 +1,7 @@
 import "screens/companion-bot-add.elyx" as newBotScreens
+import "blocks/new-task-panel.elyx" as panelBlocks
 import "screens/companion-main.elyx" as mainScreens
 import "screens/companion-minimal.elyx" as minimalScreens
-import "blocks/new-task-panel.elyx" as panelBlocks
 
 file {
   draw-connections: .true
@@ -18,9 +18,9 @@ bots = frame : mainScreens.companionMain {
   leftSidebar {
     topChrome {
       addTopPill {
-        connections: [
-          {target: newBot, label: "+ Bot", route: [{y: -209px}, {x: 71px}]}
-        ]
+        connections[0].target: newBot,
+        connections[0].label: "+ Bot",
+        connections[0].route: [{y: -209px}, {x: 71px}]
       }
     }
   }
@@ -29,7 +29,8 @@ bots = frame : mainScreens.companionMain {
 newBot = frame : newBotScreens.companionCreateBot {
   left: 1560px,
   top: 80px,
-  connections: [{target: named, label: "Type a name"}]
+  connections[0].label: "Type a name",
+  connections[0].target: named
 }
 
 named = frame : panelBlocks.createBotNamed {
@@ -39,17 +40,17 @@ named = frame : panelBlocks.createBotNamed {
 
   actions {
     createBtn {
-      connections: [
-        {target: creating, label: "Create Bot", route: [{x: -111px}]}
-      ]
+      connections[0].target: creating,
+      connections[0].label: "Create Bot",
+      connections[0].route: [{x: -111px}]
     }
   }
 
   form {
     hostField {
-      connections: [
-        {target: hosts, label: "Host", route: [{x: 1040px}, {y: 203px}]}
-      ]
+      connections[0].target: hosts,
+      connections[0].label: "Host",
+      connections[0].route: [{x: 1040px}, {y: 203px}]
     }
   }
 }
@@ -57,10 +58,10 @@ named = frame : panelBlocks.createBotNamed {
 creating = frame : panelBlocks.createBotBusy {
   left: 3560px,
   top: 80px,
-  connections: [
-    {target: created, label: "Host accepts"},
-    {target: failed, label: "Host refuses"}
-  ]
+  connections[0].label: "Host accepts",
+  connections[0].target: created,
+  connections[1].label: "Host refuses",
+  connections[1].target: failed
 }
 
 failed = frame : panelBlocks.createBotFailed {
@@ -78,7 +79,8 @@ created = frame : newBotScreens.companionBotCreated {
 hosts = frame : panelBlocks.createBotHosts {
   left: 320px,
   top: 1000px,
-  connections: [{target: remote, label: "Pick lab-1"}]
+  connections[0].label: "Pick lab-1",
+  connections[0].target: remote
 }
 
 remote = frame : panelBlocks.createBotRemote {
@@ -87,9 +89,9 @@ remote = frame : panelBlocks.createBotRemote {
 
   form {
     settings {
-      connections: [
-        {target: remoteAgents, label: "All Agents", route: [{x: -76px}]}
-      ]
+      connections[0].target: remoteAgents,
+      connections[0].label: "All Agents",
+      connections[0].route: [{x: -76px}]
     }
   }
 }
@@ -110,7 +112,9 @@ claude = frame : panelBlocks.createBotSonnet {
     settings {
       config {
         modelRow {
-          connections: [{target: models, label: "Model", route: [{x: -76px}]}]
+          connections[0].target: models,
+          connections[0].label: "Model",
+          connections[0].route: [{x: -76px}]
         }
       }
     }
@@ -120,16 +124,18 @@ claude = frame : panelBlocks.createBotSonnet {
 models = frame : panelBlocks.createBotModels {
   left: 1024px,
   top: 1596px,
-  connections: [
-    {target: opusMedium, label: "Pick Opus"},
-    {target: haiku, label: "Pick Haiku", route: [{x: -76px}]}
-  ]
+  connections[0].label: "Pick Opus",
+  connections[0].target: opusMedium,
+  connections[1].label: "Pick Haiku",
+  connections[1].route: [{x: -76px}],
+  connections[1].target: haiku
 }
 
 opusMedium = frame : panelBlocks.createBotMedium {
   left: 1728px,
   top: 1596px,
-  connections: [{target: opusHigh, label: "High"}]
+  connections[0].label: "High",
+  connections[0].target: opusHigh
 }
 
 haiku = frame : panelBlocks.createBotNoEffort {
@@ -153,14 +159,17 @@ allAgents = frame : panelBlocks.newBotAgentPicker {
   top: 2664px,
 
   searchBar {
-    connections: [{target: searchAgents, label: "Search", route: [{x: -76px}]}]
+    connections[0].target: searchAgents,
+    connections[0].label: "Search",
+    connections[0].route: [{x: -76px}]
   }
 }
 
 searchAgents = frame : panelBlocks.newBotPickerSearch {
   left: 1024px,
   top: 2664px,
-  connections: [{target: otherAgent, label: "Pick OpenCode"}]
+  connections[0].label: "Pick OpenCode",
+  connections[0].target: otherAgent
 }
 
 otherAgent = frame : panelBlocks.createBotOther {
@@ -179,7 +188,8 @@ currentAgent = frame : panelBlocks.newBotPickerClaude {
 railNew = frame : minimalScreens.minimalCompanionCreateBot {
   left: 320px,
   top: 3300px,
-  connections: [{target: railAgent, label: "Pick an agent"}]
+  connections[0].label: "Pick an agent",
+  connections[0].target: railAgent
 }
 
 railAgent = frame : panelBlocks.botCreateAgent {

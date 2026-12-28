@@ -1,14 +1,14 @@
 import "tokens/colors.elyx" as c
 import "resources/mascots/outfit-scientist.png" as scientist
 import "blocks/sidebar.elyx" as sidebarBlock
+import "controls/badge.elyx" as badges
+import "controls/sidebar-row.elyx" as rows
 import "resources/mascots/mascot-a1.png" as mascotA1
 import "blocks/sheet-header.elyx" as headers
 import "blocks/bot-create-avatar.elyx" as portraits
 import "screens/companion-main.elyx" as main
-import "blocks/bot-delete.elyx" as deletion
 import "blocks/window-shell.elyx" as shell
-import "controls/badge.elyx" as badges
-import "controls/sidebar-row.elyx" as rows
+import "blocks/bot-delete.elyx" as deletion
 
 // Hovering the row also exposes a More button next to its + without changing selection.
 export botRowMore = frame : main.companionMain {
@@ -29,7 +29,7 @@ export botRowMore = frame : main.companionMain {
   }
 
   moreBtn = frame : rows.rowMore {
-    fill: c.surface.shell-hover
+    fill[0].color: c.surface.shell-hover
   }
 }
 
@@ -44,11 +44,11 @@ export botRowContextEditDelete = frame : main.companionMain {
     top: 116px,
     ignore-stack: .true,
 
-    @with-variant(deletion.menus.menuRow)
-    menuNewChat {}
-
     @with-variant(deletion.menus.menuRowActive)
     menuEditAvatar {}
+
+    @with-variant(deletion.menus.menuRow)
+    menuNewChat {}
   }
 }
 
@@ -83,11 +83,11 @@ export botWearingChat = frame : main.companionMain {
   left: 1520px,
   top: 896px,
 
-  leftSidebar {
-    navScroll {
-      botForcass {
-        botRow {
-          avatarBox {
+  paper {
+    sheetTopBar {
+      titleCluster {
+        botBadge {
+          bIco {
             @with-variant(badges.avatarTile)
             avatarBg {
               leadingIcon {
@@ -102,11 +102,11 @@ export botWearingChat = frame : main.companionMain {
     }
   }
 
-  paper {
-    sheetTopBar {
-      titleCluster {
-        botBadge {
-          bIco {
+  leftSidebar {
+    navScroll {
+      botForcass {
+        botRow {
+          avatarBox {
             @with-variant(badges.avatarTile)
             avatarBg {
               leadingIcon {

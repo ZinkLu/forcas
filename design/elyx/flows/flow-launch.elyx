@@ -12,23 +12,26 @@ fromBot = frame : launchScreens.companionBotAdd {
   doc: "Bot row +. Starts in the Bot’s own directory.",
   left: 320px,
   top: 80px,
-  connections: [{target: rowStates, label: "Bot row +", route: [{y: -58px}]}]
+  connections[0].label: "Bot row +",
+  connections[0].route: [{y: -58px}],
+  connections[0].target: rowStates
 }
 
 fromProject = frame : launchScreens.projectNewFromProject {
   doc: "Project row +. Adds a worktree choice on top.",
   left: 1560px,
   top: 80px,
-  connections: [{target: rowStates, label: "Project row +"}]
+  connections[0].label: "Project row +",
+  connections[0].target: rowStates
 }
 
 fromWorktree = frame : launchScreens.projectNewFromWorktree {
   doc: "Worktree row +. The worktree is fixed.",
   left: 2800px,
   top: 80px,
-  connections: [
-    {target: rowStates, label: "Worktree row +", route: [{y: -58px}]}
-  ]
+  connections[0].label: "Worktree row +",
+  connections[0].route: [{y: -58px}],
+  connections[0].target: rowStates
 }
 
 // All seven states of the one panel.
@@ -36,9 +39,9 @@ rowStates = frame : panelBlocks.rowLaunchStates {
   doc: "Bot has Bot Chat, Agent and Terminal. Project and worktree have Agent and Terminal. Switching keeps the draft.",
   left: 1488px,
   top: 952px,
-  connections: [
-    {target: worktrees, label: "Worktree field", route: [{y: 78px}]}
-  ]
+  connections[0].label: "Worktree field",
+  connections[0].route: [{y: 78px}],
+  connections[0].target: worktrees
 }
 
 // Choose or create the worktree.
@@ -48,9 +51,9 @@ worktrees = frame : panelBlocks.launchProjectWorktrees {
 
   worktreeMenu {
     create {
-      connections: [
-        {target: newWorktree, label: "New Worktree", route: [{x: -76px}]}
-      ]
+      connections[0].target: newWorktree,
+      connections[0].label: "New Worktree",
+      connections[0].route: [{x: -76px}]
     }
   }
 }
@@ -60,28 +63,22 @@ newWorktree = frame : panelBlocks.launchNewWorktree {
   top: 1936px,
 
   worktreeForm {
-    hostRow {
-      connections: [{target: worktreeHosts, label: "Host", route: [{x: -76px}]}]
-    }
-
     baseRow {
-      connections: [
-        {
-          target: worktreeBases,
-          label: "From",
-          route: [{x: -434px}, {y: -209px}, {x: 228px}]
-        }
-      ]
+      connections[0].target: worktreeBases,
+      connections[0].label: "From",
+      connections[0].route: [{x: -434px}, {y: -209px}, {x: 228px}]
     }
 
     branchRow {
-      connections: [
-        {
-          target: nameTaken,
-          label: "Name exists",
-          route: [{x: -1064px}, {y: 298px}, {x: 532px}]
-        }
-      ]
+      connections[0].target: nameTaken,
+      connections[0].label: "Name exists",
+      connections[0].route: [{x: -1064px}, {y: 298px}, {x: 532px}]
+    }
+
+    hostRow {
+      connections[0].target: worktreeHosts,
+      connections[0].label: "Host",
+      connections[0].route: [{x: -76px}]
     }
   }
 }
@@ -108,13 +105,9 @@ terminalWorktrees = frame : panelBlocks.launchProjectWorktreesTerminal {
 
   worktreeMenu {
     create {
-      connections: [
-        {
-          target: terminalNewWorktree,
-          label: "New Worktree",
-          route: [{x: -76px}]
-        }
-      ]
+      connections[0].target: terminalNewWorktree,
+      connections[0].label: "New Worktree",
+      connections[0].route: [{x: -76px}]
     }
   }
 }
@@ -125,7 +118,9 @@ terminalNewWorktree = frame : panelBlocks.launchNewWorktreeTerminal {
 
   worktreeForm {
     hostRow {
-      connections: [{target: terminalHosts, label: "Host", route: [{x: -76px}]}]
+      connections[0].target: terminalHosts,
+      connections[0].label: "Host",
+      connections[0].route: [{x: -76px}]
     }
   }
 }

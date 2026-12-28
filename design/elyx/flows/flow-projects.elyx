@@ -1,7 +1,7 @@
 import "screens/companion-new-task.elyx" as launchScreens
+import "blocks/new-task-panel.elyx" as panelBlocks
 import "screens/companion-projects.elyx" as projectsScreens
 import "screens/companion-terminal.elyx" as terminalScreens
-import "blocks/new-task-panel.elyx" as panelBlocks
 
 file {
   draw-connections: .true
@@ -18,13 +18,9 @@ worktreeChat = frame : projectsScreens.projectWorktreeAgent {
   paper {
     sheetTopBar {
       titleCluster {
-        connections: [
-          {
-            target: hierarchy,
-            label: "Click title",
-            route: [{y: -209px}, {x: -29.9px}]
-          }
-        ]
+        connections[0].target: hierarchy,
+        connections[0].label: "Click title",
+        connections[0].route: [{y: -209px}, {x: -29.9px}]
       }
     }
   }
@@ -35,13 +31,9 @@ worktreeChat = frame : projectsScreens.projectWorktreeAgent {
         wtGroupMain {
           rowsCol {
             sessSwiftTest {
-              connections: [
-                {
-                  target: terminalRunning,
-                  label: "Open terminal",
-                  route: [{x: -1531px}, {y: 23px}]
-                }
-              ]
+              connections[0].target: terminalRunning,
+              connections[0].label: "Open terminal",
+              connections[0].route: [{x: -1531px}, {y: 23px}]
             }
           }
         }
@@ -61,13 +53,9 @@ hierarchy = frame : projectsScreens.projectWorktreeHierarchy {
         wtGroupNotch {
           rowsCol {
             wtCap {
-              connections: [
-                {
-                  target: worktreeMenu,
-                  label: "Right-click",
-                  route: [{x: -911px}, {y: -298px}, {x: 101px}]
-                }
-              ]
+              connections[0].target: worktreeMenu,
+              connections[0].label: "Right-click",
+              connections[0].route: [{x: -911px}, {y: -298px}, {x: 101px}]
             }
           }
         }
@@ -91,9 +79,9 @@ worktreeEmpty = frame : launchScreens.projectEmptyWorktree {
   contentCanvas {
     emptyCanvas {
       newTerminal {
-        connections: [
-          {target: terminalIdle, label: "New Terminal", route: [{x: -148px}]}
-        ]
+        connections[0].target: terminalIdle,
+        connections[0].label: "New Terminal",
+        connections[0].route: [{x: -148px}]
       }
     }
   }
@@ -102,7 +90,8 @@ worktreeEmpty = frame : launchScreens.projectEmptyWorktree {
 terminalIdle = frame : terminalScreens.terminalProjectIdle {
   left: 1560px,
   top: 952px,
-  connections: [{target: terminalRunning, label: "Run a command"}]
+  connections[0].label: "Run a command",
+  connections[0].target: terminalRunning
 }
 
 terminalRunning = frame : terminalScreens.terminalProjectRunning {
@@ -119,9 +108,9 @@ noSelection = frame : projectsScreens.projectNoSelection {
   paper {
     conversationStream {
       createProject {
-        connections: [
-          {target: addProject, label: "Project", route: [{y: 71px}]}
-        ]
+        connections[0].target: addProject,
+        connections[0].label: "Project",
+        connections[0].route: [{y: 71px}]
       }
     }
   }
@@ -145,16 +134,16 @@ addProject = frame : panelBlocks.addProjectModal {
   form {
     sourceSeg {
       second {
-        connections: [
-          {target: cloneProject, label: "Clone URL", route: [{x: -119.5px}]}
-        ]
+        connections[0].target: cloneProject,
+        connections[0].label: "Clone URL",
+        connections[0].route: [{x: -119.5px}]
       }
     }
 
     hostField {
-      connections: [
-        {target: addHosts, label: "Host", route: [{x: -232px}, {y: 41px}]}
-      ]
+      connections[0].target: addHosts,
+      connections[0].label: "Host",
+      connections[0].route: [{x: -232px}, {y: 41px}]
     }
   }
 }
@@ -167,7 +156,8 @@ addHosts = frame : panelBlocks.addProjectHosts {
 cloneProject = frame : panelBlocks.addProjectClone {
   left: 1024px,
   top: 2696px,
-  connections: [{target: cloneRemote, label: "Pick gpu-01"}]
+  connections[0].label: "Pick gpu-01",
+  connections[0].target: cloneRemote
 }
 
 addRemote = frame : panelBlocks.addProjectRemote {
@@ -181,7 +171,9 @@ cloneRemote = frame : panelBlocks.addProjectCloneRemote {
 
   actions {
     createBtn {
-      connections: [{target: cloning, label: "Clone", route: [{x: -136px}]}]
+      connections[0].target: cloning,
+      connections[0].label: "Clone",
+      connections[0].route: [{x: -136px}]
     }
   }
 }
@@ -190,7 +182,8 @@ cloning = frame : panelBlocks.addProjectCloning {
   doc: "Cancel stops the clone and removes the partial folder.",
   left: 2432px,
   top: 2696px,
-  connections: [{target: cloneFailed, label: "Host refuses"}]
+  connections[0].label: "Host refuses",
+  connections[0].target: cloneFailed
 }
 
 cloneFailed = frame : panelBlocks.addProjectCloneFailed {
@@ -207,14 +200,10 @@ addFromToolbar = frame : launchScreens.projectAddPath {
   createPopover {
     form {
       sourceSeg {
-        connections: [
-          {
-            target: addClone,
-            label: "Clone URL",
-            label-position: 0.625,
-            route: [{x: 96px}]
-          }
-        ]
+        connections[0].target: addClone,
+        connections[0].label: "Clone URL",
+        connections[0].label-position: 0.625,
+        connections[0].route: [{x: 96px}]
       }
     }
   }
@@ -228,17 +217,14 @@ addClone = frame : panelBlocks.projectsAddClone {
 newTask = frame : panelBlocks.launchRail {
   left: 2112px,
   top: 3540px,
-  connections: [{target: pickProject, label: "Project field"}]
+  connections[0].label: "Project field",
+  connections[0].target: pickProject
 }
 
 pickProject = frame : panelBlocks.launchRailProjects {
   left: 2720px,
   top: 3540px,
-  connections: [
-    {
-      target: addProject,
-      label: "Add Project…",
-      route: [{y: 199px}, {x: -1448px}]
-    }
-  ]
+  connections[0].label: "Add Project…",
+  connections[0].route: [{y: 199px}, {x: -1448px}],
+  connections[0].target: addProject
 }

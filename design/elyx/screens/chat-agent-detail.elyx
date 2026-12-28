@@ -4,14 +4,14 @@ import "controls/status-dot.elyx" as dots
 import "controls/icon-button.elyx" as icons
 import "blocks/message-cards.elyx" as messages
 import "resources/assets/codex.svg" as codexIcon
+import "controls/text.elyx" as t
 import "blocks/activity-stack.elyx" as strips
 import "resources/assets/search.svg" as searchIcon
+import "controls/menu.elyx" as menus
 import "resources/assets/x-close.svg" as xCloseIcon
 import "screens/companion-workers.elyx" as workers
-import "blocks/window-shell.elyx" as shell
-import "controls/text.elyx" as t
 import "screens/companion-main.elyx" as main
-import "controls/menu.elyx" as menus
+import "blocks/window-shell.elyx" as shell
 
 export chatAgentDetail = frame : workers.companionProviderOnly {
   doc: "Only rows from the selected agentId appear in the sheet. Close or Esc restores the parent head, scroll anchor and draft.",
@@ -44,8 +44,11 @@ export subagentSheet = frame : menus.floatingPanel {
   left: 1520px,
   top: 220px,
   width: 560px,
+  padding-top: 16px,
+  padding-left: 20px,
+  padding-bottom: 20px,
+  padding-right: 20px,
   layout.stack.item-gap: 16px,
-  padding: [16px, 20px, 20px],
   overrides: [
     insert(header, after = menus.floatingPanel.panel),
     insert(activity, after = header)
@@ -265,8 +268,8 @@ export subagentSheet = frame : menus.floatingPanel {
       children: [title, message],
 
       title = text : t.captionMediumTabular {
-        fill: c.ink.secondary,
-        contents: "Last message · 14:32"
+        contents: "Last message · 14:32",
+        fill[0].color: c.ink.secondary
       }
 
       message = frame : messages.assistantMessageRow {

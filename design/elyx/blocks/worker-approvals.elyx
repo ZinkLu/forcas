@@ -2,6 +2,7 @@ import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "controls/status-dot.elyx" as dots
 import "controls/action-button.elyx" as buttons
+import "controls/text.elyx" as t
 import "resources/assets/codex.svg" as codexIcon
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/check.svg" as checkIcon
@@ -10,7 +11,6 @@ import "resources/assets/chevron-right.svg" as chevronRightIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/shield.svg" as shieldIcon
 import "resources/assets/x-close.svg" as closeIcon
-import "controls/text.elyx" as t
 
 // Match the requester by dispatchId. Deduplicate by approvalId across reconnects and the dock.
 // Only the selected request's allowedActions can be submitted. Session grants also require allowForSession.
@@ -115,8 +115,8 @@ export workerApproval = frame {
     }
 
     reason = text : t.label {
-      fill: c.ink.secondary,
-      contents: "Run the UI tests on this Mac to verify the restored scroll position."
+      contents: "Run the UI tests on this Mac to verify the restored scroll position.",
+      fill[0].color: c.ink.secondary
     }
   }
 
@@ -154,8 +154,8 @@ export workerApprovalOnce = frame : workerApproval {
 
   actions {
     overrides: [
-      remove(workerApproval.actions.session),
-      remove(workerApproval.actions.feedback)
+      remove(workerApproval.actions.feedback),
+      remove(workerApproval.actions.session)
     ]
   }
 
@@ -164,28 +164,28 @@ export workerApprovalOnce = frame : workerApproval {
       contents: codexIcon
     }
 
-    identity {
-      contents: "Atlas · Codex"
-    }
-
     task {
       contents: "Profile history loading"
+    }
+
+    identity {
+      contents: "Atlas · Codex"
     }
   }
 
   scope {
-    tool {
-      name {
-        contents: "Write file"
-      }
+    reason {
+      contents: "Save the trace so you can compare timings with main."
+    }
 
+    tool {
       target {
         contents: "Reports/history.trace"
       }
-    }
 
-    reason {
-      contents: "Save the trace so you can compare timings with main."
+      name {
+        contents: "Write file"
+      }
     }
   }
 }
@@ -196,6 +196,19 @@ export workerApprovalSubmitting = frame : workerApproval {
   left: 40px,
   top: 408px,
 
+  actions {
+    overrides: [
+      insert(spinner, after = .nil),
+      remove(workerApproval.actions.deny),
+      remove(workerApproval.actions.session),
+      remove(workerApproval.actions.allow)
+    ],
+
+    feedback {
+      contents: "Allowing Shell for Mira’s session…"
+    }
+  }
+
   heading {
     status {
       overrides: [remove(workerApproval.heading.status.dot)],
@@ -203,19 +216,6 @@ export workerApprovalSubmitting = frame : workerApproval {
       label {
         contents: "Submitting"
       }
-    }
-  }
-
-  actions {
-    overrides: [
-      remove(workerApproval.actions.allow),
-      remove(workerApproval.actions.session),
-      remove(workerApproval.actions.deny),
-      insert(spinner, after = .nil)
-    ],
-
-    feedback {
-      contents: "Allowing Shell for Mira’s session…"
     }
   }
 
@@ -229,10 +229,10 @@ export workerApprovalRetry = frame : workerApproval {
 
   actions {
     overrides: [
-      remove(workerApproval.actions.allow),
-      remove(workerApproval.actions.session),
+      insert(retry, after = workerApproval.actions.feedback),
       remove(workerApproval.actions.deny),
-      insert(retry, after = workerApproval.actions.feedback)
+      remove(workerApproval.actions.session),
+      remove(workerApproval.actions.allow)
     ],
 
     feedback {
@@ -254,11 +254,11 @@ export workerApprovalReadOnly = frame : workerApproval {
 
   actions {
     overrides: [
-      remove(workerApproval.actions.allow),
-      remove(workerApproval.actions.session),
-      remove(workerApproval.actions.deny),
+      insert(open, after = .nil),
       remove(workerApproval.actions.feedback),
-      insert(open, after = .nil)
+      remove(workerApproval.actions.deny),
+      remove(workerApproval.actions.session),
+      remove(workerApproval.actions.allow)
     ]
   }
 
@@ -278,14 +278,22 @@ export workerApprovalReadOnly = frame : workerApproval {
 }
 
 export workerApprovalExpired = frame : workerApproval {
-  overrides: [remove(workerApproval.actions)],
   meta: {state: "expired"},
   left: 760px,
   top: 584px,
   border[0].color: c.border.strong,
   border[0].width: l.size.hairline,
+  overrides: [remove(workerApproval.actions)],
+
+  scope {
+    overrides: [remove(workerApproval.scope.reason)]
+  }
 
   heading {
+    chevron {
+      display: .hidden
+    }
+
     status {
       overrides: [remove(workerApproval.heading.status.dot)],
 
@@ -294,26 +302,26 @@ export workerApprovalExpired = frame : workerApproval {
         contents: "Expired"
       }
     }
-
-    chevron {
-      display: .hidden
-    }
-  }
-
-  scope {
-    overrides: [remove(workerApproval.scope.reason)]
   }
 }
 
 export workerApprovalElsewhere = frame : workerApproval {
-  overrides: [remove(workerApproval.actions)],
   meta: {by: "other", state: "answered"},
   left: 760px,
   top: 712px,
   border[0].color: c.border.strong,
   border[0].width: l.size.hairline,
+  overrides: [remove(workerApproval.actions)],
+
+  scope {
+    overrides: [remove(workerApproval.scope.reason)]
+  }
 
   heading {
+    chevron {
+      display: .hidden
+    }
+
     status {
       overrides: [remove(workerApproval.heading.status.dot)],
 
@@ -322,19 +330,10 @@ export workerApprovalElsewhere = frame : workerApproval {
         contents: "Allowed in Orca · 14:36"
       }
     }
-
-    chevron {
-      display: .hidden
-    }
-  }
-
-  scope {
-    overrides: [remove(workerApproval.scope.reason)]
   }
 }
 
 export workerApprovalQueued = frame : workerApproval {
-  overrides: [remove(workerApproval.scope), remove(workerApproval.actions)],
   meta: {collapsed: .true, state: "open"},
   left: 760px,
   top: 488px,
@@ -342,6 +341,7 @@ export workerApprovalQueued = frame : workerApproval {
   border[0].color: c.border.strong,
   border[0].width: l.size.hairline,
   fill[0].color: c.surface.sheet-subtle,
+  overrides: [remove(workerApproval.actions), remove(workerApproval.scope)],
 
   heading {
     chevron {
@@ -460,8 +460,8 @@ export workerApprovalReceipt = frame {
   }
 
   scope = text : t.label {
-    fill: c.ink.secondary,
-    contents: "Shell allowed for Mira’s session"
+    contents: "Shell allowed for Mira’s session",
+    fill[0].color: c.ink.secondary
   }
 
   time = text : t.captionTabular {
@@ -527,8 +527,8 @@ export pairedServerAsk = frame {
     }
 
     scope = text : t.label {
-      fill: c.ink.secondary,
-      contents: "Send one message to forcass / Transcript speed on this Mac."
+      contents: "Send one message to forcass / Transcript speed on this Mac.",
+      fill[0].color: c.ink.secondary
     }
   }
 

@@ -71,26 +71,26 @@ export captionTabular = text : caption {
 export captionMedium = text : caption {
   left: 280px,
   top: 168px,
-  fill[0].color: c.ink.primary,
   contents: "Caption Medium",
-  font-style: "Medium"
+  font-style: "Medium",
+  fill[0].color: c.ink.primary
 }
 
 export captionMediumTabular = text : caption {
   left: 280px,
   top: 232px,
-  fill[0].color: c.ink.primary,
   contents: "Caption Medium 0123",
   font-style: "Medium",
-  font-features: .tabular-figures
+  font-features: .tabular-figures,
+  fill[0].color: c.ink.primary
 }
 
 export captionMono = text : caption {
   left: 280px,
   top: 296px,
-  fill[0].color: c.ink.primary,
   contents: "Caption Mono",
-  font-family: f.family.mono
+  font-family: f.family.mono,
+  fill[0].color: c.ink.primary
 }
 
 // 12 pt. Bot, project and host titles, the header and buttons.

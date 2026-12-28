@@ -1,6 +1,7 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "controls/drawer-tabs.elyx" as switches
+import "controls/text.elyx" as t
 import "controls/icon-button.elyx" as buttons
 import "resources/assets/external-open.svg" as openOrca
 import "resources/assets/item-waiting.svg" as waiting
@@ -16,7 +17,6 @@ import "resources/assets/search.svg" as magnifier
 import "resources/assets/x-close.svg" as cross
 import "resources/assets/chat-bubble.svg" as chatBubble
 import "controls/menu.elyx" as menus
-import "controls/text.elyx" as t
 
 // Item status in the shared 12 pt slot. Needs You and In Progress are the marks used everywhere else.
 // The rest stay grey, so amber always means a person or an Agent has something to do.
@@ -59,10 +59,10 @@ export itemMarkProgress = frame : itemMark {
 
 @variants(itemMarkDone, itemMarkCancelled)
 export itemMarkWaiting = frame : itemMark {
-  overrides: [insert(glyph, after = .nil), remove(itemMark.dot)],
   meta: {label: "Waiting", wire: "waiting"},
   left: 120px,
   top: 40px,
+  overrides: [insert(glyph, after = .nil), remove(itemMark.dot)],
 
   glyph = asset {
     width: l.size.icon,
@@ -128,8 +128,8 @@ export itemPill = frame {
   mark = frame : itemMark {}
 
   label = text : t.microMedium {
-    fill: c.ink.primary,
-    contents: "Needs You"
+    contents: "Needs You",
+    fill[0].color: c.ink.primary
   }
 }
 
@@ -301,13 +301,13 @@ export itemSectionHeader = frame {
     children: [title, count],
 
     title = text : t.captionMedium {
-      fill: c.ink.secondary,
-      contents: "In Progress"
+      contents: "In Progress",
+      fill[0].color: c.ink.secondary
     }
 
     count = text : t.microTabular {
-      fill: c.ink.tertiary,
-      contents: "2"
+      contents: "2",
+      fill[0].color: c.ink.tertiary
     }
   }
 }
@@ -332,14 +332,14 @@ export itemSectionHeaderCollapsed = frame : itemSectionHeader {
 }
 
 export itemSectionHeaderNeedsYou = frame : itemSectionHeader {
-  overrides: [remove(itemSectionHeader.chevron)],
   left: 1040px,
   top: 152px,
+  overrides: [remove(itemSectionHeader.chevron)],
 
   heading {
     overrides: [
-      remove(itemSectionHeader.heading.count),
-      insert(countPill, after = itemSectionHeader.heading.title)
+      insert(countPill, after = itemSectionHeader.heading.title),
+      remove(itemSectionHeader.heading.count)
     ],
 
     title {
@@ -357,8 +357,8 @@ export itemSectionHeaderNeedsYou = frame : itemSectionHeader {
     children: value,
 
     value = text : t.microMediumTabular {
-      fill: c.accent.quota-warn-ink,
-      contents: "1"
+      contents: "1",
+      fill[0].color: c.accent.quota-warn-ink
     }
   }
 }
@@ -427,8 +427,8 @@ export itemCardNeedsYou = frame {
       children: age,
 
       age = text : t.microTabular {
-        fill: c.ink.tertiary,
-        contents: "4m"
+        contents: "4m",
+        fill[0].color: c.ink.tertiary
       }
     }
   }
@@ -465,8 +465,8 @@ export itemCardNeedsYou = frame {
       children: [number, prChip],
 
       number = text : t.microTabular {
-        fill: c.ink.tertiary,
-        contents: "#12"
+        contents: "#12",
+        fill[0].color: c.ink.tertiary
       }
 
       prChip = frame : itemMetaChipPR {
@@ -486,8 +486,8 @@ export itemCardNeedsYou = frame {
       children: label,
 
       label = text : t.microMedium {
-        fill: c.ink.primary,
-        contents: "Answer"
+        contents: "Answer",
+        fill[0].color: c.ink.primary
       }
     }
   }
@@ -501,7 +501,7 @@ export itemCardNeedsYouHover = frame : itemCardNeedsYou {
   topRow {
     trailing {
       overrides: [
-        insert(moreBtn, after = itemCardNeedsYou.topRow.trailing.age),
+        insert(moreBtn, after = .nil),
         remove(itemCardNeedsYou.topRow.trailing.age)
       ]
     }
@@ -509,7 +509,7 @@ export itemCardNeedsYouHover = frame : itemCardNeedsYou {
 
   moreBtn = frame : itemAction {
     height: 16px,
-    fill: c.surface.shell-hover,
+    fill[0].color: c.surface.shell-hover,
 
     ico {
       fill[0].color: c.ink.primary
@@ -569,8 +569,8 @@ export itemRow = frame {
 
       age = text : t.microTabular {
         height: 16px,
-        fill: c.ink.tertiary,
-        contents: "4m"
+        contents: "4m",
+        fill[0].color: c.ink.tertiary
       }
     }
 
@@ -581,8 +581,8 @@ export itemRow = frame {
       children: [number, prChip],
 
       number = text : t.microTabular {
-        fill: c.ink.tertiary,
-        contents: "#12"
+        contents: "#12",
+        fill[0].color: c.ink.tertiary
       }
 
       prChip = frame : itemMetaChipPR {
@@ -595,21 +595,12 @@ export itemRow = frame {
 }
 
 export itemRowHover = frame : itemRow {
-  overrides: [insert(hoverActions, after = itemRow.words)],
   left: 280px,
   top: 368px,
   fill[0].color: c.surface.shell-hover,
+  overrides: [insert(hoverActions, after = itemRow.words)],
 
   words {
-    head {
-      overrides: [remove(itemRow.words.head.age)],
-
-      title {
-        contents: "Keep the transcript in place after resume",
-        font-style: "Regular"
-      }
-    }
-
     meta {
       overrides: [insert(workerChip, after = itemRow.words.meta.number)],
 
@@ -621,6 +612,15 @@ export itemRowHover = frame : itemRow {
 
       number {
         contents: "#18"
+      }
+    }
+
+    head {
+      overrides: [remove(itemRow.words.head.age)],
+
+      title {
+        contents: "Keep the transcript in place after resume",
+        font-style: "Regular"
       }
     }
   }
@@ -710,7 +710,7 @@ export itemRowWaiting = frame : itemRow {
 
   words {
     meta {
-      overrides: [remove(itemRow.words.meta.number), insert(wait, after = .nil)],
+      overrides: [insert(wait, after = .nil), remove(itemRow.words.meta.number)],
 
       prChip {
         label {
@@ -874,8 +874,8 @@ export itemFilter = frame {
     }
 
     count = text : t.microTabular {
-      fill: c.ink.tertiary,
-      contents: "9"
+      contents: "9",
+      fill[0].color: c.ink.tertiary
     }
   }
 }
@@ -1141,24 +1141,24 @@ export rightDrawerItems = frame {
           meta {
             overrides: [remove(itemRow.words.meta.prChip)],
 
-            number {
-              contents: "#15"
-            }
-
             workerChip {
               label {
                 contents: "1"
               }
             }
+
+            number {
+              contents: "#15"
+            }
           }
 
           head {
-            title {
-              contents: "Search archived chats"
-            }
-
             age {
               contents: "26m"
+            }
+
+            title {
+              contents: "Search archived chats"
             }
           }
         }
@@ -1370,8 +1370,8 @@ export rightDrawerItemsSearch = frame : rightDrawerItems {
 
   itemsHeader {
     overrides: [
-      remove(rightDrawerItems.itemsHeader.tabs),
-      insert(searchField, after = .nil)
+      insert(searchField, after = .nil),
+      remove(rightDrawerItems.itemsHeader.tabs)
     ],
 
     searchBtn {
@@ -1399,8 +1399,8 @@ export rightDrawerItemsSearch = frame : rightDrawerItems {
     }
 
     query = text : t.caption {
-      fill: c.ink.primary,
-      contents: "scroll"
+      contents: "scroll",
+      fill[0].color: c.ink.primary
     }
   }
 }

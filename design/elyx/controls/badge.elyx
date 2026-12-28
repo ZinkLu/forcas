@@ -23,9 +23,9 @@ export metaChip = frame {
   children: label,
 
   label = text : t.microMono {
-    fill: colorTokens.ink.on-glass,
     contents: "local · main",
-    align: .center
+    align: .center,
+    fill[0].color: colorTokens.ink.on-glass
   }
 }
 
@@ -42,9 +42,9 @@ export kbdChip = frame {
   children: keyLabel,
 
   keyLabel = text : t.microMediumTabular {
-    fill: colorTokens.ink.on-glass,
     contents: "⌘K",
-    align: .center
+    align: .center,
+    fill[0].color: colorTokens.ink.on-glass
   }
 }
 

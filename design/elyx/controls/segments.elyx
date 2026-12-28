@@ -36,15 +36,6 @@ export segmentOn = frame : segment {
   top: 40px,
   overrides: [insert(thumb, after = .nil)],
 
-  thumb = frame : glass.thumb {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    filter[0].visible: .false
-  }
-
   ico {
     fill[0].color: c.ink.primary
   }
@@ -52,6 +43,15 @@ export segmentOn = frame : segment {
   txt {
     fill[0].color: c.ink.primary,
     font-style: "Medium"
+  }
+
+  thumb = frame : glass.thumb {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    filter[0].visible: .false
   }
 }
 
@@ -98,11 +98,11 @@ export segmentPairSecond = frame : segmentPair {
   left: 40px,
   top: 176px,
 
-  @with-variant(segment)
-  first {}
-
   @with-variant(segmentOn)
   second {}
+
+  @with-variant(segment)
+  first {}
 }
 
 @variants(segmentTripleSecond, segmentTripleThird)
@@ -157,20 +157,20 @@ export segmentTripleSecond = frame : segmentTriple {
   left: 344px,
   top: 176px,
 
-  @with-variant(segment)
-  first {}
-
   @with-variant(segmentOn)
   second {}
+
+  @with-variant(segment)
+  first {}
 }
 
 export segmentTripleThird = frame : segmentTriple {
   left: 344px,
   top: 248px,
 
-  @with-variant(segment)
-  first {}
-
   @with-variant(segmentOn)
   third {}
+
+  @with-variant(segment)
+  first {}
 }

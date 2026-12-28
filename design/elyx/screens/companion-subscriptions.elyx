@@ -1,10 +1,10 @@
 import "tokens/colors.elyx" as c
 import "blocks/subscriptions-popover.elyx" as subs
-import "screens/companion-main.elyx" as main
-import "screens/companion-minimal.elyx" as minimal
-import "blocks/sidebar.elyx" as sidebars
 import "controls/badge.elyx" as badges
 import "resources/assets/antigravity.svg" as antigravityIcon
+import "screens/companion-main.elyx" as main
+import "blocks/sidebar.elyx" as sidebars
+import "screens/companion-minimal.elyx" as minimal
 import "blocks/icon-rail.elyx" as rail
 
 // Usage lives at the bottom of the sidebar in both widths. The content header has none.

@@ -64,8 +64,8 @@ export botSoulEditor = frame : files.centerCodePreview {
     }
 
     m2 = frame : files.editorLine {
-      overrides: [remove(files.editorLine.c)],
       width: 100%,
+      overrides: [remove(files.editorLine.c)],
 
       n {
         contents: "2"
@@ -85,8 +85,8 @@ export botSoulEditor = frame : files.centerCodePreview {
     }
 
     m4 = frame : files.editorLine {
-      overrides: [remove(files.editorLine.c)],
       width: 100%,
+      overrides: [remove(files.editorLine.c)],
 
       n {
         contents: "4"
@@ -108,8 +108,8 @@ export botSoulEditor = frame : files.centerCodePreview {
     }
 
     m6 = frame : files.editorLine {
-      overrides: [remove(files.editorLine.c)],
       width: 100%,
+      overrides: [remove(files.editorLine.c)],
 
       n {
         contents: "6"
@@ -161,8 +161,8 @@ export botSoulEditor = frame : files.centerCodePreview {
     }
 
     m10 = frame : files.editorLine {
-      overrides: [remove(files.editorLine.c)],
       width: 100%,
+      overrides: [remove(files.editorLine.c)],
 
       n {
         contents: "10"
@@ -184,8 +184,8 @@ export botSoulEditor = frame : files.centerCodePreview {
     }
 
     m12 = frame : files.editorLine {
-      overrides: [remove(files.editorLine.c)],
       width: 100%,
+      overrides: [remove(files.editorLine.c)],
 
       n {
         contents: "12"
@@ -221,8 +221,8 @@ export botSoulEditor = frame : files.centerCodePreview {
     }
 
     m15 = frame : files.editorLine {
-      overrides: [remove(files.editorLine.c)],
       width: 100%,
+      overrides: [remove(files.editorLine.c)],
 
       n {
         contents: "15"

@@ -3,12 +3,12 @@ import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/action-button.elyx" as buttons
+import "controls/text.elyx" as t
 import "resources/assets/loader-circle.svg" as spinnerIcon
 import "resources/assets/alert-circle.svg" as alertIcon
 import "resources/assets/trash-2.svg" as trashIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/bot.svg" as botIcon
-import "controls/text.elyx" as t
 import "controls/menu.elyx" as menus
 
 // Centered confirmation, 340 pt. The local folder stays on disk.
@@ -22,8 +22,11 @@ export deleteBotModal = frame : menus.floatingPanel {
   left: 280px,
   top: 40px,
   width: 340px,
+  padding-top: 16px,
+  padding-left: 16px,
+  padding-bottom: 16px,
+  padding-right: 16px,
   layout.stack.item-gap: 14px,
-  padding: 16px,
   overrides: [
     insert(identity, after = menus.floatingPanel.panel),
     insert(copyBlock, after = identity),
@@ -136,8 +139,8 @@ export deleteBotModal = frame : menus.floatingPanel {
       }
 
       lbl = text : t.labelMedium {
-        fill: c.ink.on-accent,
-        contents: "Delete Bot"
+        contents: "Delete Bot",
+        fill[0].color: c.ink.on-accent
       }
     }
   }
@@ -199,10 +202,10 @@ export deleteBotModalRemote = frame : deleteBotModal {
 }
 
 export deleteBotModalDeleting = frame : deleteBotModal {
-  overrides: [insert(errorRow, after = deleteBotModal.copyBlock)],
   doc: "In-flight deletion disables the CTA and surfaces host errors inline without dismissing.",
   left: 1520px,
   top: 40px,
+  overrides: [insert(errorRow, after = deleteBotModal.copyBlock)],
 
   actions {
     deleteBtn {

@@ -11,16 +11,17 @@ open = frame : harnessScreens.companionHarnessOpen {
   doc: "Start here. A model or an effort applies to the next message at once.",
   left: 320px,
   top: 80px,
-  connections: [
-    {target: staged, label: "Pick Claude"},
-    {target: queued, label: "While a turn runs"}
-  ]
+  connections[0].label: "Pick Claude",
+  connections[0].target: staged,
+  connections[1].label: "While a turn runs",
+  connections[1].target: queued
 }
 
 staged = frame : harnessScreens.companionHarnessStaged {
   left: 1560px,
   top: 80px,
-  connections: [{target: confirm, label: "In a Main Chat"}],
+  connections[0].label: "In a Main Chat",
+  connections[0].target: confirm,
 
   paper {
     composerDock {
@@ -28,9 +29,9 @@ staged = frame : harnessScreens.companionHarnessStaged {
         toolbarRow {
           rightTools {
             sendBtn {
-              connections: [
-                {target: switched, label: "Send", route: [{x: -243px}]}
-              ]
+              connections[0].target: switched,
+              connections[0].label: "Send",
+              connections[0].route: [{x: -243px}]
             }
           }
         }

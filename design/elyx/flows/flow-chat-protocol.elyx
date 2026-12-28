@@ -13,25 +13,29 @@ stackLinked = frame : activityScreens.companionActivityLinked {
   doc: "Steps fold into one strip. Only a worker, a preview and a Bot Item stay visible below it.",
   left: 320px,
   top: 80px,
-  connections: [{target: stackHover, label: "Hover strip"}]
+  connections[0].label: "Hover strip",
+  connections[0].target: stackHover
 }
 
 stackHover = frame : activityScreens.companionActivityHover {
   left: 1560px,
   top: 80px,
-  connections: [{target: stackStep, label: "Point at a step"}]
+  connections[0].label: "Point at a step",
+  connections[0].target: stackStep
 }
 
 stackStep = frame : activityScreens.companionActivityStep {
   left: 2800px,
   top: 80px,
-  connections: [{target: stackOpen, label: "Click strip"}]
+  connections[0].label: "Click strip",
+  connections[0].target: stackOpen
 }
 
 stackOpen = frame : activityScreens.companionActivityOpen {
   left: 4040px,
   top: 80px,
-  connections: [{target: stackLive, label: "Next turn"}]
+  connections[0].label: "Next turn",
+  connections[0].target: stackLive
 }
 
 stackLive = frame : activityScreens.companionActivityLive {
@@ -52,7 +56,8 @@ mailWaiting = frame : workersScreens.protocolMailWaiting {
   doc: "A report waits for the running turn. Your own drafts stay in the queue.",
   left: 320px,
   top: 1824px,
-  connections: [{target: mailDelivered, label: "Turn ends"}]
+  connections[0].label: "Turn ends",
+  connections[0].target: mailDelivered
 }
 
 mailDelivered = frame : workersScreens.protocolMailDelivered {

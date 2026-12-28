@@ -7,6 +7,7 @@ import "resources/assets/server.svg" as serverIcon
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
 import "resources/assets/antigravity.svg" as antigravityIcon
+import "controls/text.elyx" as t
 import "resources/assets/pointer.svg" as pointerIcon
 import "resources/assets/eye.svg" as watchedIcon
 import "resources/assets/eye-off.svg" as unwatchedIcon
@@ -14,7 +15,6 @@ import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/refresh-cw.svg" as refreshIcon
 import "resources/assets/grip-vertical.svg" as gripIcon
 import "controls/menu.elyx" as menus
-import "controls/text.elyx" as t
 import "controls/segments.elyx" as segments
 import "controls/switch.elyx" as switches
 
@@ -219,6 +219,12 @@ codexAccount = frame : subscriptionAccount {
   barsRow {
     @with-variant(quotaWindowWarn)
     win5h {
+      track {
+        fillBar {
+          width: 84%
+        }
+      }
+
       lblRow {
         v {
           contents: "84%"
@@ -226,12 +232,6 @@ codexAccount = frame : subscriptionAccount {
 
         k {
           contents: "5h · resets 32m"
-        }
-      }
-
-      track {
-        fillBar {
-          width: 84%
         }
       }
     }
@@ -359,7 +359,10 @@ export subscriptionsPopover = frame : menus.floatingPanel {
 
   div1 = frame : menus.panelRule {
     width: 100%,
-    padding: [0px, 8px]
+    padding-top: 0px,
+    padding-left: 8px,
+    padding-bottom: 0px,
+    padding-right: 8px
   }
 
   subList = frame {
@@ -383,7 +386,10 @@ export subscriptionsPopover = frame : menus.floatingPanel {
 
     ruleCodex = frame : menus.panelRule {
       width: 100%,
-      padding: [0px, 8px]
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px
     }
 
     cardClaudeMax = frame : subscriptionAccount {
@@ -421,6 +427,12 @@ export subscriptionsPopover = frame : menus.floatingPanel {
 
       barsRow {
         win5h {
+          track {
+            fillBar {
+              width: 68%
+            }
+          }
+
           lblRow {
             v {
               contents: "68%"
@@ -430,24 +442,18 @@ export subscriptionsPopover = frame : menus.floatingPanel {
               contents: "5h · resets 1h42m"
             }
           }
-
-          track {
-            fillBar {
-              width: 68%
-            }
-          }
         }
 
         win7d {
-          lblRow {
-            v {
-              contents: "41%"
-            }
-          }
-
           track {
             fillBar {
               width: 41%
+            }
+          }
+
+          lblRow {
+            v {
+              contents: "41%"
             }
           }
         }
@@ -456,7 +462,10 @@ export subscriptionsPopover = frame : menus.floatingPanel {
 
     ruleClaude = frame : menus.panelRule {
       width: 100%,
-      padding: [0px, 8px]
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px
     }
 
     cardAntigravity = frame : subscriptionAccount {
@@ -491,6 +500,12 @@ export subscriptionsPopover = frame : menus.floatingPanel {
 
       barsRow {
         win5h {
+          track {
+            fillBar {
+              width: 46%
+            }
+          }
+
           lblRow {
             v {
               contents: "46%"
@@ -500,15 +515,15 @@ export subscriptionsPopover = frame : menus.floatingPanel {
               contents: "Pro quota"
             }
           }
-
-          track {
-            fillBar {
-              width: 46%
-            }
-          }
         }
 
         win7d {
+          track {
+            fillBar {
+              width: 9%
+            }
+          }
+
           lblRow {
             v {
               contents: "9%"
@@ -518,17 +533,17 @@ export subscriptionsPopover = frame : menus.floatingPanel {
               contents: "Flash quota"
             }
           }
-
-          track {
-            fillBar {
-              width: 9%
-            }
-          }
         }
       }
 
       oddWindow = frame : oddQuotaWindow {
         width: 100%,
+
+        track {
+          fillBar {
+            width: 31%
+          }
+        }
 
         lblRow {
           v {
@@ -539,18 +554,15 @@ export subscriptionsPopover = frame : menus.floatingPanel {
             contents: "Requests · resets Mon"
           }
         }
-
-        track {
-          fillBar {
-            width: 31%
-          }
-        }
       }
     }
 
     ruleAntigravity = frame : menus.panelRule {
       width: 100%,
-      padding: [0px, 8px]
+      padding-top: 0px,
+      padding-left: 8px,
+      padding-bottom: 0px,
+      padding-right: 8px
     }
 
     cardClaudeRemote = frame : subscriptionAccount {
@@ -561,12 +573,33 @@ export subscriptionsPopover = frame : menus.floatingPanel {
       ],
 
       headRow {
+        watchBtn {
+          glyph {
+            fill[0].color: c.ink.tertiary,
+            contents: unwatchedIcon
+          }
+
+          meta: {help: "Show in Sidebar", shownInSidebar: .false}
+        }
+
         hostsTag {
           meta: {accessibilityLabel: "Signed in on gpu-01"},
           opacity: 0.52,
 
           hTxt {
             contents: "gpu-01"
+          }
+        }
+
+        nameWrap {
+          opacity: 0.52,
+
+          acct {
+            contents: "ops@"
+          }
+
+          pName {
+            contents: "Claude Team"
           }
         }
 
@@ -577,32 +610,17 @@ export subscriptionsPopover = frame : menus.floatingPanel {
             contents: claudeIcon
           }
         }
-
-        nameWrap {
-          opacity: 0.52,
-
-          pName {
-            contents: "Claude Team"
-          }
-
-          acct {
-            contents: "ops@"
-          }
-        }
-
-        watchBtn {
-          meta: {help: "Show in Sidebar", shownInSidebar: .false},
-
-          glyph {
-            fill[0].color: c.ink.tertiary,
-            contents: unwatchedIcon
-          }
-        }
       }
 
       oddWindow = frame : oddQuotaWindow {
         width: 100%,
         opacity: 0.52,
+
+        track {
+          fillBar {
+            width: 19%
+          }
+        }
 
         lblRow {
           v {
@@ -613,19 +631,16 @@ export subscriptionsPopover = frame : menus.floatingPanel {
             contents: "5h · resets 4h15m"
           }
         }
-
-        track {
-          fillBar {
-            width: 19%
-          }
-        }
       }
     }
   }
 
   div2 = frame : menus.panelRule {
     width: 100%,
-    padding: [0px, 8px]
+    padding-top: 0px,
+    padding-left: 8px,
+    padding-bottom: 0px,
+    padding-right: 8px
   }
 
   footerToggle = frame {
@@ -675,8 +690,8 @@ export subscriptionsReorder = frame : subscriptionsPopover {
   subList {
     overrides: [
       insert(slot, after = subscriptionsPopover.subList.ruleClaude),
-      remove(subscriptionsPopover.subList.cardCodex),
-      remove(subscriptionsPopover.subList.ruleCodex)
+      remove(subscriptionsPopover.subList.ruleCodex),
+      remove(subscriptionsPopover.subList.cardCodex)
     ]
   }
 
@@ -728,16 +743,6 @@ export subscriptionsWatched = frame : subscriptionsPopover {
   left: 1012px,
   top: 56px,
 
-  topBar {
-    filterSeg {
-      @with-variant(segments.segment)
-      fAll {}
-
-      @with-variant(segments.segmentOn)
-      fWatched {}
-    }
-  }
-
   footerToggle {
     @with-variant(switches.toggleSwitch)
     switchPill {}
@@ -755,6 +760,16 @@ export subscriptionsWatched = frame : subscriptionsPopover {
       contents: "3 accounts on 3 hosts"
     }
   }
+
+  topBar {
+    filterSeg {
+      @with-variant(segments.segmentOn)
+      fWatched {}
+
+      @with-variant(segments.segment)
+      fAll {}
+    }
+  }
 }
 
 export subscriptionsNoneWatched = frame : subscriptionsWatched {
@@ -762,9 +777,9 @@ export subscriptionsNoneWatched = frame : subscriptionsWatched {
   left: 1012px,
   top: 480px,
   overrides: [
-    remove(subscriptionsPopover.mergeLine),
+    remove(subscriptionsPopover.div2),
     remove(subscriptionsPopover.subList),
-    remove(subscriptionsPopover.div2)
+    remove(subscriptionsPopover.mergeLine)
   ]
 }
 
@@ -820,10 +835,10 @@ export subscriptionsRefreshFailed = frame : subscriptionsPopover {
   left: 1720px,
   top: 56px,
   overrides: [
-    remove(subscriptionsPopover.mergeLine),
-    remove(subscriptionsPopover.subList),
+    insert(refreshIssue, after = subscriptionsPopover.div1),
     remove(subscriptionsPopover.div2),
-    insert(refreshIssue, after = subscriptionsPopover.div1)
+    remove(subscriptionsPopover.subList),
+    remove(subscriptionsPopover.mergeLine)
   ],
 
   refreshIssue = frame {
@@ -833,8 +848,8 @@ export subscriptionsRefreshFailed = frame : subscriptionsPopover {
     children: message,
 
     message = text : t.caption {
-      fill: c.accent.error,
-      contents: "Refresh failed"
+      contents: "Refresh failed",
+      fill[0].color: c.accent.error
     }
   }
 }
@@ -880,8 +895,9 @@ export usageTooltip = frame : menus.floatingPanel {
   left: 1720px,
   top: 240px,
   width: 200px,
+  padding-top: 8px,
+  padding-bottom: 8px,
   layout.stack.item-gap: 4px,
-  padding: [8px, 12px],
   overrides: [
     insert(title, after = menus.floatingPanel.panel),
     insert(window, after = title),
@@ -919,9 +935,9 @@ export usageTooltip = frame : menus.floatingPanel {
     }
 
     percent = text : t.captionTabular {
-      fill: c.accent.quota-warn-ink,
       contents: "84%",
-      font-style: "Semibold"
+      font-style: "Semibold",
+      fill[0].color: c.accent.quota-warn-ink
     }
   }
 

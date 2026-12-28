@@ -129,8 +129,8 @@ portField = frame {
   }
 
   txt = text : t.microMono {
-    fill: c.ink.primary,
-    contents: "Port"
+    contents: "Port",
+    fill[0].color: c.ink.primary
   }
 }
 
@@ -158,8 +158,8 @@ hostRow = frame {
   }
 
   label = text : t.caption {
-    fill: c.ink.primary,
-    contents: "gpu-01"
+    contents: "gpu-01",
+    fill[0].color: c.ink.primary
   }
 }
 
@@ -199,6 +199,18 @@ export portsPopover = frame : menus.floatingPanel {
     row3000 = frame : forwardRow {
       width: 100%,
 
+      actions {
+        closeBtn {
+          border[0].visible: .true,
+          meta: {enabled: .false, help: "Managed by Orca"},
+          fill[0]: .nil,
+
+          ico {
+            fill[0].color: c.ink.disabled
+          }
+        }
+      }
+
       mappingCluster {
         localPort {
           contents: ":3000"
@@ -206,18 +218,6 @@ export portsPopover = frame : menus.floatingPanel {
 
         remotePort {
           contents: "gpu-01:3000"
-        }
-      }
-
-      actions {
-        closeBtn {
-          meta: {enabled: .false, help: "Managed by Orca"},
-          border[0].visible: .true,
-          fill[0]: .nil,
-
-          ico {
-            fill[0].color: c.ink.disabled
-          }
         }
       }
     }
@@ -263,8 +263,8 @@ export portsPopover = frame : menus.floatingPanel {
       }
 
       txt = text : t.microMono {
-        fill: c.ink.primary,
-        contents: "lab-1"
+        contents: "lab-1",
+        fill[0].color: c.ink.primary
       }
 
       chev = asset {
@@ -329,16 +329,16 @@ export portsPopover = frame : menus.floatingPanel {
     width: 100%,
     max-height: 32px,
     display: .none,
-    fill: c.accent.error,
-    contents: "Local port 4187 is in use"
+    contents: "Local port 4187 is in use",
+    fill[0].color: c.accent.error
   }
 }
 
 export portsChooseHost = frame : portsPopover {
-  overrides: [insert(hostChoices, after = portsPopover.addRow)],
   doc: "Changing hosts refocuses the remote field. Hide the list on field focus.",
   left: 984px,
   top: 56px,
+  overrides: [insert(hostChoices, after = portsPopover.addRow)],
 
   addRow {
     hostSelect {
@@ -382,8 +382,8 @@ export portsChooseHost = frame : portsPopover {
 
     remoteHost = frame : hostRow {
       width: 100%,
-      fill: c.surface.group-inset,
       corner-radius: l.radius.xs,
+      fill[0].color: c.surface.group-inset,
       overrides: [insert(mark, after = hostRow.label)],
 
       label {
@@ -409,7 +409,7 @@ export portsEmpty = frame : portsPopover {
   doc: "With no forwards, show only the form.",
   left: 1664px,
   top: 56px,
-  overrides: [remove(portsPopover.activeList), remove(portsPopover.divider)],
+  overrides: [remove(portsPopover.divider), remove(portsPopover.activeList)],
 
   addRow {
     remoteField {
@@ -478,17 +478,11 @@ export portsStarting = frame : portsPopover {
 export portsInvalid = frame : portsPopover {
   left: 1664px,
   top: 412px,
-  overrides: [remove(portsPopover.activeList), remove(portsPopover.divider)],
+  overrides: [remove(portsPopover.divider), remove(portsPopover.activeList)],
 
   addRow {
     addBtn {
       opacity: 0.45
-    }
-
-    remoteField {
-      txt {
-        contents: "65536"
-      }
     }
 
     localField {
@@ -496,20 +490,30 @@ export portsInvalid = frame : portsPopover {
         contents: ":local"
       }
     }
+
+    remoteField {
+      txt {
+        contents: "65536"
+      }
+    }
   }
 
   issue {
-    display: .visible,
-    contents: "Use ports from 1 to 65535"
+    contents: "Use ports from 1 to 65535",
+    display: .visible
   }
 }
 
 export portsMissingHost = frame : portsPopover {
   left: 304px,
   top: 696px,
-  overrides: [remove(portsPopover.activeList), remove(portsPopover.divider)],
+  overrides: [remove(portsPopover.divider), remove(portsPopover.activeList)],
 
   addRow {
+    addBtn {
+      opacity: 0.45
+    }
+
     hostSelect {
       opacity: 0.45,
 
@@ -517,22 +521,18 @@ export portsMissingHost = frame : portsPopover {
         contents: "Host"
       }
     }
-
-    addBtn {
-      opacity: 0.45
-    }
   }
 
   issue {
-    display: .visible,
-    contents: "Select a host"
+    contents: "Select a host",
+    display: .visible
   }
 }
 
 export portsSamePort = frame : portsPopover {
   left: 984px,
   top: 696px,
-  overrides: [remove(portsPopover.activeList), remove(portsPopover.divider)],
+  overrides: [remove(portsPopover.divider), remove(portsPopover.activeList)],
 
   addRow {
     addBtn {
@@ -547,7 +547,7 @@ export portsSamePort = frame : portsPopover {
   }
 
   issue {
-    display: .visible,
-    contents: "Choose a different local port"
+    contents: "Choose a different local port",
+    display: .visible
   }
 }

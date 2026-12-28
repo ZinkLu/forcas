@@ -3,6 +3,7 @@ import "tokens/lengths.elyx" as l
 import "controls/status-dot.elyx" as dots
 import "controls/action-button.elyx" as buttons
 import "controls/glass.elyx" as glass
+import "controls/text.elyx" as t
 import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claudeIcon
 import "controls/icon-button.elyx" as icons
@@ -26,7 +27,6 @@ import "resources/assets/plug.svg" as plugIcon
 import "blocks/harness-menu.elyx" as harness
 import "blocks/new-task-panel.elyx" as launch
 import "resources/assets/x-close.svg" as xCloseIcon
-import "controls/text.elyx" as t
 import "controls/menu.elyx" as menus
 
 // Toolbar · Use the measured percentage. The amber threshold is inclusive at 80%, red at 90%.
@@ -72,10 +72,10 @@ export contextRingWarning = frame : contextRing {
   top: 1240px,
 
   arc {
-    border[0].angular-gradient.stops[0].color: c.accent.needs-you,
-    border[0].angular-gradient.stops[1].color: c.accent.needs-you,
     border[0].angular-gradient.stops[1].position: 80%,
-    border[0].angular-gradient.stops[2].position: 80%
+    border[0].angular-gradient.stops[2].position: 80%,
+    border[0].angular-gradient.stops[0].color: c.accent.needs-you,
+    border[0].angular-gradient.stops[1].color: c.accent.needs-you
   }
 
   pctTxt {
@@ -90,10 +90,10 @@ export contextRingCritical = frame : contextRing {
   top: 1320px,
 
   arc {
-    border[0].angular-gradient.stops[0].color: c.accent.error,
-    border[0].angular-gradient.stops[1].color: c.accent.error,
     border[0].angular-gradient.stops[1].position: 90%,
-    border[0].angular-gradient.stops[2].position: 90%
+    border[0].angular-gradient.stops[2].position: 90%,
+    border[0].angular-gradient.stops[0].color: c.accent.error,
+    border[0].angular-gradient.stops[1].color: c.accent.error
   }
 
   pctTxt {
@@ -207,13 +207,13 @@ export rootTaskDockExpanded = frame {
     width: 100%,
     overrides: [insert(dot, after = .nil)],
 
+    state {
+      contents: "· In progress"
+    }
+
     @with-variant(t.captionMedium)
     title {
       contents: "Check keyboard navigation"
-    }
-
-    state {
-      contents: "· In progress"
     }
 
     dot = frame : dots.statusDotRunning {}
@@ -270,8 +270,8 @@ export queueStrip = frame {
     children: [badgeText, expand],
 
     badgeText = text : t.microTabular {
-      fill: c.ink.primary,
-      contents: "Queued · 2"
+      contents: "Queued · 2",
+      fill[0].color: c.ink.primary
     }
 
     expand = asset {
@@ -283,8 +283,8 @@ export queueStrip = frame {
   }
 
   queuePreview = text : t.label {
-    fill: c.ink.secondary,
-    contents: "Attach the report to the pull request."
+    contents: "Attach the report to the pull request.",
+    fill[0].color: c.ink.secondary
   }
 
   queueActions = frame {
@@ -318,9 +318,9 @@ export queuePaused = frame : queueStrip {
 
   queueActions {
     overrides: [
-      remove(queueStrip.queueActions.steerBtn),
       insert(sendBtn, after = queueStrip.queueActions.editBtn),
-      insert(resumeBtn, after = sendBtn)
+      insert(resumeBtn, after = sendBtn),
+      remove(queueStrip.queueActions.steerBtn)
     ]
   }
 
@@ -344,16 +344,16 @@ export queueBusy = frame : queueStrip {
   left: 1480px,
   top: 672px,
 
+  queueActions {
+    opacity: 0.45
+  }
+
   queueBadge {
     overrides: [remove(queueStrip.queueBadge.expand)],
 
     badgeText {
       contents: "Sending"
     }
-  }
-
-  queueActions {
-    opacity: 0.45
   }
 }
 
@@ -395,15 +395,15 @@ queueRow = frame {
       children: txt,
 
       txt = text : t.micro {
-        fill: c.ink.primary,
-        contents: "Steer"
+        contents: "Steer",
+        fill[0].color: c.ink.primary
       }
     }
   }
 
   summary = text : t.label {
-    fill: c.ink.secondary,
-    contents: "Run the additional checks."
+    contents: "Run the additional checks.",
+    fill[0].color: c.ink.secondary
   }
 
   tools = frame {
@@ -563,26 +563,26 @@ export queueFailed = frame : queueChanged {
   top: 40px,
   border[0].color: opacity(c.accent.error, 32%),
 
-  @with-variant(dots.statusDotError)
-  mark {}
-
-  title {
-    contents: "Message failed to send. The draft is still available."
-  }
-
   actions {
-    action1 {
-      label {
-        contents: "Retry"
-      }
-    }
-
     action2 {
       label {
         contents: "Restore"
       }
     }
+
+    action1 {
+      label {
+        contents: "Retry"
+      }
+    }
   }
+
+  title {
+    contents: "Message failed to send. The draft is still available."
+  }
+
+  @with-variant(dots.statusDotError)
+  mark {}
 }
 
 // Feedback above the input, one line with up to two actions.
@@ -616,8 +616,8 @@ export queueChanged = frame {
   mark = frame : dots.statusDotNeedsYou {}
 
   title = text : t.caption {
-    fill: c.ink.primary,
-    contents: "This message was edited on another device."
+    contents: "This message was edited on another device.",
+    fill[0].color: c.ink.primary
   }
 
   actions = frame {
@@ -741,16 +741,8 @@ export queueUnconfirmed = frame : queueChanged {
 export uploadProgress = frame : queueChanged {
   left: 2200px,
   top: 712px,
-  fill[0].color: c.surface.sheet-subtle,
   border[0].color: c.border.strong,
-
-  @with-variant(dots.statusDotRunning)
-  mark {}
-
-  @with-variant(t.captionTabular)
-  title {
-    contents: "Uploading image 1 of 2…"
-  }
+  fill[0].color: c.surface.sheet-subtle,
 
   actions {
     overrides: [remove(queueChanged.actions.action2)],
@@ -761,6 +753,14 @@ export uploadProgress = frame : queueChanged {
       }
     }
   }
+
+  @with-variant(t.captionTabular)
+  title {
+    contents: "Uploading image 1 of 2…"
+  }
+
+  @with-variant(dots.statusDotRunning)
+  mark {}
 }
 
 export uploadFailure = frame : queueFailed {
@@ -863,8 +863,8 @@ imageThumb = frame {
     children: index,
 
     index = text : t.microTabular {
-      fill: c.ink.on-accent,
-      contents: "1"
+      contents: "1",
+      fill[0].color: c.ink.on-accent
     }
   }
 
@@ -900,20 +900,20 @@ export composerAttachments = frame {
 
   second = frame : imageThumb {
     preview {
+      lineB {
+        fill[0].color: c.accent.diff-del-bg,
+        width: 56px
+      }
+
+      lineC {
+        fill[0].color: c.accent.diff-add-bg,
+        width: 44px
+      }
+
       header {
         file {
           contents: diffFileIcon
         }
-      }
-
-      lineB {
-        width: 56px,
-        fill[0].color: c.accent.diff-del-bg
-      }
-
-      lineC {
-        width: 44px,
-        fill[0].color: c.accent.diff-add-bg
       }
     }
 
@@ -982,8 +982,8 @@ export composerIdle = frame {
   }
 
   draftInput = text : t.body {
-    fill: c.ink.secondary,
-    contents: "Message, /command, or @file…"
+    contents: "Message, /command, or @file…",
+    fill[0].color: c.ink.secondary
   }
 
   toolbarRow = frame {
@@ -1069,14 +1069,6 @@ export composerFocused = frame : composerIdle {
   left: 40px,
   top: 176px,
 
-  @with-variant(glass.focusedLens)
-  inputMaterial {}
-
-  draftInput {
-    fill[0].color: c.ink.primary,
-    contents: "Review the scroll fix before it ships."
-  }
-
   toolbarRow {
     rightTools {
       sendBtn {
@@ -1088,6 +1080,14 @@ export composerFocused = frame : composerIdle {
       }
     }
   }
+
+  draftInput {
+    fill[0].color: c.ink.primary,
+    contents: "Review the scroll fix before it ships."
+  }
+
+  @with-variant(glass.focusedLens)
+  inputMaterial {}
 }
 
 export composerWaiting = frame : composerIdle {
@@ -1105,10 +1105,6 @@ export composerReadOnly = frame : composerIdle {
   left: 40px,
   top: 448px,
 
-  draftInput {
-    contents: "Read-only session"
-  }
-
   toolbarRow {
     opacity: 0.45,
 
@@ -1117,6 +1113,10 @@ export composerReadOnly = frame : composerIdle {
       harnessBtn {}
     }
   }
+
+  draftInput {
+    contents: "Read-only session"
+  }
 }
 
 export composerDropTarget = frame : composerIdle {
@@ -1124,15 +1124,15 @@ export composerDropTarget = frame : composerIdle {
   left: 40px,
   top: 584px,
 
+  draftInput {
+    fill[0].color: c.ink.primary,
+    contents: "Drop PNG or JPEG images · 10 MB each"
+  }
+
   @with-variant(glass.focusedLens)
   inputMaterial {
     border[0].color: c.ink.secondary,
     border[0].dash: 4px
-  }
-
-  draftInput {
-    fill[0].color: c.ink.primary,
-    contents: "Drop PNG or JPEG images · 10 MB each"
   }
 }
 
@@ -1142,15 +1142,15 @@ export composerHarnessStaged = frame : composerFocused {
   left: 40px,
   top: 720px,
 
-  draftInput {
-    contents: "Review the scroll fix."
-  }
-
   toolbarRow {
     leftTools {
       @with-variant(harness.harnessControlStaged)
       harnessBtn {}
     }
+  }
+
+  draftInput {
+    contents: "Review the scroll fix."
   }
 }
 
@@ -1178,8 +1178,8 @@ export composerWithFile = frame : composerFocused {
       children: txt,
 
       txt = text : t.microMono {
-        fill: c.ink.primary,
-        contents: "@ChatDiff.swift"
+        contents: "@ChatDiff.swift",
+        fill[0].color: c.ink.primary
       }
     }
 
@@ -1216,8 +1216,8 @@ modeChip = frame {
   children: [word, clear],
 
   word = text : t.microMono {
-    fill: c.ink.primary,
-    contents: "/plan"
+    contents: "/plan",
+    fill[0].color: c.ink.primary
   }
 
   clear = asset {
@@ -1280,26 +1280,7 @@ export composerStreaming = frame : composerFocused {
   left: 760px,
   top: 40px,
 
-  draftInput {
-    contents: "Include the keyboard test results."
-  }
-
   toolbarRow {
-    leftTools {
-      permPicker {
-        sTxt {
-          contents: "Auto"
-        }
-
-        chev {
-          opacity: 0.45
-        }
-      }
-
-      @with-variant(contextRingWarning)
-      contextRing {}
-    }
-
     rightTools {
       overrides: [
         insert(stopBtn, after = .nil),
@@ -1308,6 +1289,25 @@ export composerStreaming = frame : composerFocused {
         remove(composerIdle.toolbarRow.rightTools.sendBtn)
       ]
     }
+
+    leftTools {
+      @with-variant(contextRingWarning)
+      contextRing {}
+
+      permPicker {
+        chev {
+          opacity: 0.45
+        }
+
+        sTxt {
+          contents: "Auto"
+        }
+      }
+    }
+  }
+
+  draftInput {
+    contents: "Include the keyboard test results."
   }
 
   stopBtn = frame {
@@ -1361,13 +1361,13 @@ export composerStreaming = frame : composerFocused {
     children: [steerLabel, steerKey],
 
     steerLabel = text : t.captionMedium {
-      fill: c.ink.on-accent,
-      contents: "Steer"
+      contents: "Steer",
+      fill[0].color: c.ink.on-accent
     }
 
     steerKey = text : t.label {
-      fill: c.ink.on-accent,
-      contents: "↩"
+      contents: "↩",
+      fill[0].color: c.ink.on-accent
     }
   }
 }
@@ -1378,18 +1378,18 @@ export composerStreamingEmpty = frame : composerStreaming {
   left: 760px,
   top: 176px,
 
-  draftInput {
-    fill[0].color: c.ink.secondary,
-    contents: "Message while working…"
-  }
-
   toolbarRow {
     rightTools {
       overrides: [
-        remove(composerStreaming.queueBtn),
-        remove(composerStreaming.steerBtn)
+        remove(composerStreaming.steerBtn),
+        remove(composerStreaming.queueBtn)
       ]
     }
+  }
+
+  draftInput {
+    fill[0].color: c.ink.secondary,
+    contents: "Message while working…"
   }
 }
 
@@ -1528,7 +1528,7 @@ export permissionMenu = frame : menus.floatingPanel {
   left: 2920px,
   top: 688px,
   width: 244px,
-  layout.stack.item-gap: 0px,
+  layout.stack.item-gap: 0,
   overrides: [
     insert(titleBar, after = menus.floatingPanel.panel),
     insert(ask, after = titleBar),
@@ -1628,8 +1628,8 @@ usageLine = frame {
   }
 
   count = text : t.captionTabular {
-    fill: c.ink.primary,
-    contents: "72,000"
+    contents: "72,000",
+    fill[0].color: c.ink.primary
   }
 }
 
@@ -1683,8 +1683,8 @@ export contextUsageMenu = frame : menus.floatingPanel {
     children: [tokensUsed, indicator],
 
     tokensUsed = text : t.captionTabular {
-      fill: c.ink.primary,
-      contents: "102,400 / 128,000 tokens"
+      contents: "102,400 / 128,000 tokens",
+      fill[0].color: c.ink.primary
     }
 
     indicator = frame : contextRingWarning {}
@@ -1765,7 +1765,7 @@ export composerSuggestions = frame : menus.floatingPanel {
   meta: {fileDebounce: 90},
   left: 2920px,
   top: 40px,
-  layout.stack.item-gap: 0px,
+  layout.stack.item-gap: 0,
   overrides: [
     insert(titleBar, after = menus.floatingPanel.panel),
     insert(plan, after = titleBar),
@@ -1849,25 +1849,31 @@ export composerCommands = frame : composerSuggestions {
   left: 2920px,
   top: 256px,
 
-  titleBar {
-    title {
-      contents: "Commands and Skills"
-    }
-  }
-
-  @with-variant(launch.choiceRowActiveNote)
-  plan {
-    ico {
-      contents: historyIcon
-    }
-
+  @with-variant(launch.choiceRowNote)
+  path {
     lbl {
-      contents: "/resume"
+      fill[0].color: c.ink.tertiary,
+      contents: "/linear:"
+    }
+
+    ico {
+      fill[0].color: c.ink.disabled,
+      contents: plugIcon
     }
 
     launch.choiceRowNote.note {
-      fill[0].color: c.ink.secondary,
-      contents: "Open a past chat"
+      contents: "Needs sign-in"
+    }
+  }
+
+  @with-variant(launch.choiceRowNote)
+  skill {
+    launch.choiceRowNote.note {
+      contents: "Review the current diff"
+    }
+
+    lbl {
+      contents: "/review"
     }
   }
 
@@ -1877,40 +1883,34 @@ export composerCommands = frame : composerSuggestions {
       contents: foldIcon
     }
 
-    lbl {
-      contents: "/compact"
-    }
-
     launch.choiceRowNote.note {
       contents: "Summarize earlier messages"
     }
-  }
 
-  @with-variant(launch.choiceRowNote)
-  skill {
     lbl {
-      contents: "/review"
-    }
-
-    launch.choiceRowNote.note {
-      contents: "Review the current diff"
+      contents: "/compact"
     }
   }
 
-  @with-variant(launch.choiceRowNote)
-  path {
+  @with-variant(launch.choiceRowActiveNote)
+  plan {
+    launch.choiceRowNote.note {
+      fill[0].color: c.ink.secondary,
+      contents: "Open a past chat"
+    }
+
     ico {
-      fill[0].color: c.ink.disabled,
-      contents: plugIcon
+      contents: historyIcon
     }
 
     lbl {
-      fill[0].color: c.ink.tertiary,
-      contents: "/linear:"
+      contents: "/resume"
     }
+  }
 
-    launch.choiceRowNote.note {
-      contents: "Needs sign-in"
+  titleBar {
+    title {
+      contents: "Commands and Skills"
     }
   }
 }
@@ -1924,12 +1924,6 @@ export composerResume = frame : composerCommands {
   },
   left: 2920px,
   top: 472px,
-
-  titleBar {
-    title {
-      contents: "Past Chats"
-    }
-  }
 
   plan {
     ico {
@@ -1991,6 +1985,12 @@ export composerResume = frame : composerCommands {
       contents: "Dec 16"
     }
   }
+
+  titleBar {
+    title {
+      contents: "Past Chats"
+    }
+  }
 }
 
 // Next send answers the pending async question. Skip advances the skipped-through marker without sending the draft,
@@ -2033,10 +2033,10 @@ export asyncQuestion = frame {
 }
 
 export asyncQuestionSkipped = frame : asyncQuestion {
-  overrides: [remove(asyncQuestion.skip)],
   meta: {blocking: .false, state: "skipped"},
   left: 1480px,
   top: 392px,
+  overrides: [remove(asyncQuestion.skip)],
 
   prompt {
     fill[0].color: c.ink.secondary

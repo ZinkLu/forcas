@@ -1,20 +1,20 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "blocks/new-task-panel.elyx" as add
+import "controls/text.elyx" as t
 import "controls/header-group.elyx" as capsule
 import "blocks/subscriptions-popover.elyx" as subs
 import "screens/companion-terminal.elyx" as terminal
+import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sheet-header.elyx" as headers
+import "blocks/terminal-follow.elyx" as terminals
+import "blocks/window-shell.elyx" as shell
 import "blocks/workers-popover.elyx" as workers
 import "blocks/ports-popover.elyx" as ports
 import "screens/companion-workers.elyx" as workerScreens
-import "screens/companion-minimal.elyx" as minimal
-import "blocks/icon-rail.elyx" as rail
-import "blocks/terminal-follow.elyx" as terminals
-import "controls/text.elyx" as t
 import "screens/companion-main.elyx" as mainScreens
-import "blocks/window-shell.elyx" as shell
-import "controls/sidebar-subrow.elyx" as subrows
+import "blocks/icon-rail.elyx" as rail
+import "screens/companion-minimal.elyx" as minimal
 
 // Acceptance boards for panels that float over the terminal, white Tango Light in the first row and the dark canvas
 // in the second. The panel fill is 94% opaque, so the terminal cannot shift the text. Each board names its own appearance.
@@ -51,19 +51,6 @@ export overTerminalProjects = frame : minimal.minimalCompanionHoverProjects {
   left: 1380px,
   top: 80px,
 
-  paper {
-    overrides: [
-      insert(pty, after = shell.chatSheet.sheetTopBar),
-      remove(shell.chatSheet.composerDock),
-      remove(shell.chatSheet.conversationStream)
-    ],
-    fill[0].color: c.terminal.bg,
-    layout.grid.rows: [44px, 1fr],
-
-    @with-variant(headers.sheetHeaderWorktreeTerminal)
-    sheetTopBar {}
-  }
-
   hoverPopupLevel1 {
     wtMainBlock {
       col {
@@ -80,6 +67,19 @@ export overTerminalProjects = frame : minimal.minimalCompanionHoverProjects {
         }
       }
     }
+  }
+
+  paper {
+    overrides: [
+      insert(pty, after = shell.chatSheet.sheetTopBar),
+      remove(shell.chatSheet.conversationStream),
+      remove(shell.chatSheet.composerDock)
+    ],
+    fill[0].color: c.terminal.bg,
+    layout.grid.rows: [44px, 1fr],
+
+    @with-variant(headers.sheetHeaderWorktreeTerminal)
+    sheetTopBar {}
   }
 
   openTerminal = frame : subrows.terminalRowRunning {
@@ -122,8 +122,8 @@ export overTerminalUsage = frame : minimal.minimalCompanionHoverTerm {
   leftRail {
     bottomActions {
       usageViewport {
-        fill[0].color: c.surface.lens-active,
-        border[0].color: c.accent.primary-border
+        border[0].color: c.accent.primary-border,
+        fill[0].color: c.surface.lens-active
       }
     }
   }
@@ -231,8 +231,8 @@ paletteCell = frame {
   }
 
   label = text : t.captionMono {
-    fill: c.terminal.ink,
-    contents: "Black"
+    contents: "Black",
+    fill[0].color: c.terminal.ink
   }
 }
 
@@ -509,8 +509,8 @@ export terminalPalette = frame {
       children: words,
 
       words = text : t.captionMono {
-        fill: c.terminal.ink,
-        contents: "swift test"
+        contents: "swift test",
+        fill[0].color: c.terminal.ink
       }
     }
 
@@ -521,8 +521,8 @@ export terminalPalette = frame {
       children: words,
 
       words = text : t.captionMono {
-        fill: c.terminal.muted,
-        contents: "Building for debugging..."
+        contents: "Building for debugging...",
+        fill[0].color: c.terminal.muted
       }
     }
 
@@ -534,8 +534,8 @@ export terminalPalette = frame {
       children: words,
 
       words = text : t.captionMono {
-        fill: c.terminal.ink,
-        contents: "Package.swift"
+        contents: "Package.swift",
+        fill[0].color: c.terminal.ink
       }
     }
 
@@ -547,8 +547,8 @@ export terminalPalette = frame {
       children: words,
 
       words = text : t.captionMono {
-        fill: c.terminal.match-ink,
-        contents: "Passed"
+        contents: "Passed",
+        fill[0].color: c.terminal.match-ink
       }
     }
 
@@ -560,8 +560,8 @@ export terminalPalette = frame {
       children: words,
 
       words = text : t.captionMono {
-        fill: c.terminal.match-current-ink,
-        contents: "Passed"
+        contents: "Passed",
+        fill[0].color: c.terminal.match-current-ink
       }
     }
 
@@ -573,8 +573,8 @@ export terminalPalette = frame {
       children: words,
 
       words = text : t.captionMono {
-        fill: c.terminal.cursor-ink,
-        contents: "$"
+        contents: "$",
+        fill[0].color: c.terminal.cursor-ink
       }
     }
   }

@@ -15,36 +15,24 @@ rail = frame : minimalScreens.minimalCompanionZen {
 
   leftRail {
     level1Stack {
-      item1Active {
-        connections: [
-          {
-            target: hoverBot,
-            label: "Hover Bot",
-            route: [{x: -745px}, {y: -278px}, {x: 123px}]
-          }
-        ]
+      addBtn {
+        connections[0].target: createBot,
+        connections[0].label: "Hover +",
+        connections[0].route: [{x: -2401px}, {y: 354px}, {x: 1767px}]
       }
 
-      addBtn {
-        connections: [
-          {
-            target: createBot,
-            label: "Hover +",
-            route: [{x: -2401px}, {y: 354px}, {x: 1767px}]
-          }
-        ]
+      item1Active {
+        connections[0].target: hoverBot,
+        connections[0].label: "Hover Bot",
+        connections[0].route: [{x: -745px}, {y: -278px}, {x: 123px}]
       }
     }
 
     modeCapsule {
       mProjects {
-        connections: [
-          {
-            target: hoverProject,
-            label: "Projects",
-            route: [{x: -261px}, {y: 109px}]
-          }
-        ]
+        connections[0].target: hoverProject,
+        connections[0].label: "Projects",
+        connections[0].route: [{x: -261px}, {y: 109px}]
       }
     }
   }
@@ -57,13 +45,9 @@ hoverBot = frame : minimalScreens.minimalCompanionHoverBot {
   leftRail {
     level1Stack {
       item1Active {
-        connections: [
-          {
-            target: mainChat,
-            label: "Click avatar",
-            route: [{x: -745px}, {y: -278px}, {x: 123px}]
-          }
-        ]
+        connections[0].target: mainChat,
+        connections[0].label: "Click avatar",
+        connections[0].route: [{x: -745px}, {y: -278px}, {x: 123px}]
       }
     }
   }
@@ -92,21 +76,17 @@ hoverProject = frame : minimalScreens.minimalCompanionHoverProjects {
   leftRail {
     level1Stack {
       addBtn {
-        connections: [
-          {
-            target: createProject,
-            label: "Hover +",
-            route: [{x: -745px}, {y: -342px}, {x: 123px}]
-          }
-        ]
+        connections[0].target: createProject,
+        connections[0].label: "Hover +",
+        connections[0].route: [{x: -745px}, {y: -342px}, {x: 123px}]
       }
     }
 
     modeCapsule {
       mTerm {
-        connections: [
-          {target: hoverHost, label: "Term", route: [{x: -261px}, {y: 75px}]}
-        ]
+        connections[0].target: hoverHost,
+        connections[0].label: "Term",
+        connections[0].route: [{x: -261px}, {y: 75px}]
       }
     }
   }
@@ -115,7 +95,8 @@ hoverProject = frame : minimalScreens.minimalCompanionHoverProjects {
 createProject = frame : minimalScreens.minimalCompanionCreateProject {
   left: 1416px,
   top: 952px,
-  connections: [{target: createLocked, label: "Focus a field"}]
+  connections[0].label: "Focus a field",
+  connections[0].target: createLocked
 }
 
 createLocked = frame : minimalScreens.minimalCompanionCreateLocked {
@@ -127,7 +108,8 @@ projectIdle = frame : railBlocks.railPopupProjectIdle {
   doc: "The list follows the terminal: a directory while idle, the command while it runs.",
   left: 3608px,
   top: 952px,
-  connections: [{target: projectRunning, label: "Run a command"}]
+  connections[0].label: "Run a command",
+  connections[0].target: projectRunning
 }
 
 projectRunning = frame : railBlocks.railPopupProjectRunning {
@@ -148,13 +130,9 @@ hoverHost = frame : minimalScreens.minimalCompanionHoverTerm {
   leftRail {
     level1Stack {
       addBtn {
-        connections: [
-          {
-            target: createTerminal,
-            label: "Hover +",
-            route: [{x: -745px}, {y: -326px}, {x: 123px}]
-          }
-        ]
+        connections[0].target: createTerminal,
+        connections[0].label: "Hover +",
+        connections[0].route: [{x: -745px}, {y: -326px}, {x: 123px}]
       }
     }
   }
@@ -168,7 +146,8 @@ createTerminal = frame : minimalScreens.minimalCompanionCreateTerminal {
 hostIdle = frame : railBlocks.railPopupHostIdle {
   left: 2512px,
   top: 1824px,
-  connections: [{target: hostRunning, label: "Run a command"}]
+  connections[0].label: "Run a command",
+  connections[0].target: hostRunning
 }
 
 hostRunning = frame : railBlocks.railPopupHostRunning {

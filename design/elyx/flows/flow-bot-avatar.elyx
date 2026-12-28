@@ -1,7 +1,7 @@
 import "screens/companion-bot-add.elyx" as newBotScreens
+import "blocks/new-task-panel.elyx" as panelBlocks
 import "screens/companion-bot-avatar.elyx" as botAvatarScreens
 import "blocks/bot-create-avatar.elyx" as avatarBlocks
-import "blocks/new-task-panel.elyx" as panelBlocks
 
 file {
   draw-connections: .true
@@ -18,17 +18,13 @@ draft = frame : panelBlocks.createBotAgent {
   form {
     nameField {
       avatarBtn {
-        connections: [
-          {
-            target: choose,
-            label: "Click picture",
-            route: [
-              {y: -22px, near: -387px},
-              {x: -497px},
-              {y: -186px},
-              {x: -41px}
-            ]
-          }
+        connections[0].target: choose,
+        connections[0].label: "Click picture",
+        connections[0].route: [
+          {y: -22px, near: -387px},
+          {x: -497px},
+          {y: -186px},
+          {x: -41px}
         ]
       }
     }
@@ -42,9 +38,9 @@ choose = frame : avatarBlocks.chooseAvatar {
   avatarBody {
     grid {
       pickF1 {
-        connections: [
-          {target: picked, label: "Pick a mascot", route: [{x: -134px}]}
-        ]
+        connections[0].target: picked,
+        connections[0].label: "Pick a mascot",
+        connections[0].route: [{x: -134px}]
       }
     }
   }
@@ -57,26 +53,18 @@ picked = frame : avatarBlocks.chooseAvatarSelected {
   avatarBody {
     identity {
       outfitBadge {
-        connections: [
-          {
-            target: outfits,
-            label: "Outfit",
-            route: [{x: -484px}, {y: -191px}, {x: -28px}]
-          }
-        ]
+        connections[0].target: outfits,
+        connections[0].label: "Outfit",
+        connections[0].route: [{x: -484px}, {y: -191px}, {x: -28px}]
       }
 
       info {
         colors {
           sCustomAdd {
-            connections: [
-              {
-                target: colors,
-                label: "Custom",
-                label-position: 0.575,
-                route: [{x: 156px}]
-              }
-            ]
+            connections[0].target: colors,
+            connections[0].label: "Custom",
+            connections[0].label-position: 0.575,
+            connections[0].route: [{x: 156px}]
           }
         }
       }
@@ -98,9 +86,9 @@ outfits = frame : avatarBlocks.chooseOutfit {
   avatarBody {
     outfits {
       oScientist {
-        connections: [
-          {target: trying, label: "Scientist", route: [{y: 186px}, {x: -86px}]}
-        ]
+        connections[0].target: trying,
+        connections[0].label: "Scientist",
+        connections[0].route: [{y: 186px}, {x: -86px}]
       }
     }
   }
@@ -113,11 +101,15 @@ trying = frame : avatarBlocks.tryScientist {
 
   actions {
     createBtn {
-      connections: [{target: dressed, label: "Done", route: [{x: -155px}]}]
+      connections[0].target: dressed,
+      connections[0].label: "Done",
+      connections[0].route: [{x: -155px}]
     }
 
     cancelBtn {
-      connections: [{target: picked, label: "Cancel", route: [{y: 189px}]}]
+      connections[0].target: picked,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 189px}]
     }
   }
 }
@@ -128,9 +120,9 @@ dressed = frame : avatarBlocks.chooseDressed {
 
   actions {
     createBtn {
-      connections: [
-        {target: draftDressed, label: "Use Avatar", route: [{x: -149px}]}
-      ]
+      connections[0].target: draftDressed,
+      connections[0].label: "Use Avatar",
+      connections[0].route: [{x: -149px}]
     }
   }
 }
@@ -142,9 +134,9 @@ draftDressed = frame : panelBlocks.createBotDressed {
 
   actions {
     createBtn {
-      connections: [
-        {target: created, label: "Create Bot", route: [{x: -269px}]}
-      ]
+      connections[0].target: created,
+      connections[0].label: "Create Bot",
+      connections[0].route: [{x: -269px}]
     }
   }
 }
@@ -168,12 +160,13 @@ menu = frame : botAvatarScreens.botRowContextEditDelete {
 
   rowMenu {
     menuEditAvatar {
-      connections: [
-        {
-          target: change,
-          label: "Change Avatar…",
-          route: [{y: -37px, near: -672px}, {x: -932px}, {y: -299px}, {x: 4px}]
-        }
+      connections[0].target: change,
+      connections[0].label: "Change Avatar…",
+      connections[0].route: [
+        {y: -37px, near: -672px},
+        {x: -932px},
+        {y: -299px},
+        {x: 4px}
       ]
     }
   }
@@ -187,13 +180,9 @@ change = frame : botAvatarScreens.botChangeAvatar {
     avatarBody {
       grid {
         pickA1 {
-          connections: [
-            {
-              target: changePicked,
-              label: "Pick a mascot",
-              route: [{x: -830px}, {y: 411px}, {x: 106px}]
-            }
-          ]
+          connections[0].target: changePicked,
+          connections[0].label: "Pick a mascot",
+          connections[0].route: [{x: -830px}, {y: 411px}, {x: 106px}]
         }
       }
     }
@@ -207,13 +196,9 @@ changePicked = frame : avatarBlocks.changeAvatarSelected {
   avatarBody {
     identity {
       outfitBadge {
-        connections: [
-          {
-            target: penguinOutfits,
-            label: "Outfit",
-            route: [{x: -484px}, {y: -191px}, {x: -28px}]
-          }
-        ]
+        connections[0].target: penguinOutfits,
+        connections[0].label: "Outfit",
+        connections[0].route: [{x: -484px}, {y: -191px}, {x: -28px}]
       }
     }
   }
@@ -226,13 +211,9 @@ penguinOutfits = frame : avatarBlocks.choosePenguinOutfit {
   avatarBody {
     outfits {
       oScientist {
-        connections: [
-          {
-            target: penguinTrying,
-            label: "Scientist",
-            route: [{y: 186px}, {x: -86px}]
-          }
-        ]
+        connections[0].target: penguinTrying,
+        connections[0].label: "Scientist",
+        connections[0].route: [{y: 186px}, {x: -86px}]
       }
     }
   }
@@ -244,9 +225,9 @@ penguinTrying = frame : avatarBlocks.tryPenguinScientist {
 
   actions {
     createBtn {
-      connections: [
-        {target: penguinDressed, label: "Done", route: [{x: -155px}]}
-      ]
+      connections[0].target: penguinDressed,
+      connections[0].label: "Done",
+      connections[0].route: [{x: -155px}]
     }
   }
 }
@@ -257,7 +238,9 @@ penguinDressed = frame : avatarBlocks.changeDressed {
 
   actions {
     createBtn {
-      connections: [{target: saved, label: "Use Avatar", route: [{x: -269px}]}]
+      connections[0].target: saved,
+      connections[0].label: "Use Avatar",
+      connections[0].route: [{x: -269px}]
     }
   }
 }
@@ -271,7 +254,8 @@ saved = frame : botAvatarScreens.botAvatarSaved {
 wearing = frame : botAvatarScreens.botWearingChat {
   left: 320px,
   top: 1948px,
-  connections: [{target: wearingDialog, label: "Change Avatar…"}]
+  connections[0].label: "Change Avatar…",
+  connections[0].target: wearingDialog
 }
 
 wearingDialog = frame : avatarBlocks.changeWearing {
@@ -282,13 +266,9 @@ wearingDialog = frame : avatarBlocks.changeWearing {
   avatarBody {
     identity {
       outfitBadge {
-        connections: [
-          {
-            target: wornOutfit,
-            label: "Outfit",
-            route: [{x: -484px}, {y: -191px}, {x: -28px}]
-          }
-        ]
+        connections[0].target: wornOutfit,
+        connections[0].label: "Outfit",
+        connections[0].route: [{x: -484px}, {y: -191px}, {x: -28px}]
       }
     }
   }
@@ -302,23 +282,15 @@ wornOutfit = frame : avatarBlocks.wornOutfit {
   avatarBody {
     outfits {
       oDetective {
-        connections: [
-          {
-            target: swapTrying,
-            label: "Detective",
-            route: [{y: -220px}, {x: -86px}]
-          }
-        ]
+        connections[0].target: swapTrying,
+        connections[0].label: "Detective",
+        connections[0].route: [{y: -220px}, {x: -86px}]
       }
 
       oNone {
-        connections: [
-          {
-            target: bareOutfit,
-            label: "No outfit",
-            route: [{x: -470px}, {y: -14px}, {x: -14px}]
-          }
-        ]
+        connections[0].target: bareOutfit,
+        connections[0].label: "No outfit",
+        connections[0].route: [{x: -470px}, {y: -14px}, {x: -14px}]
       }
     }
   }
@@ -330,7 +302,9 @@ swapTrying = frame : avatarBlocks.tryPenguinDetective {
 
   actions {
     createBtn {
-      connections: [{target: swapDressed, label: "Done", route: [{x: -155px}]}]
+      connections[0].target: swapDressed,
+      connections[0].label: "Done",
+      connections[0].route: [{x: -155px}]
     }
   }
 }
@@ -342,7 +316,9 @@ bareOutfit = frame : avatarBlocks.choosePenguinOutfit {
 
   actions {
     createBtn {
-      connections: [{target: bare, label: "Done", route: [{x: -155px}]}]
+      connections[0].target: bare,
+      connections[0].label: "Done",
+      connections[0].route: [{x: -155px}]
     }
   }
 }
@@ -353,9 +329,9 @@ swapDressed = frame : avatarBlocks.changeDetective {
 
   actions {
     createBtn {
-      connections: [
-        {target: saved, label: "Use Avatar", route: [{x: -879px}, {y: 48px}]}
-      ]
+      connections[0].target: saved,
+      connections[0].label: "Use Avatar",
+      connections[0].route: [{x: -879px}, {y: 48px}]
     }
   }
 }
@@ -366,9 +342,9 @@ bare = frame : avatarBlocks.changeAvatarSelected {
 
   actions {
     createBtn {
-      connections: [
-        {target: removed, label: "Use Avatar", route: [{x: -269px}]}
-      ]
+      connections[0].target: removed,
+      connections[0].label: "Use Avatar",
+      connections[0].route: [{x: -269px}]
     }
   }
 }
@@ -386,13 +362,9 @@ generate = frame : avatarBlocks.chooseAvatarCodex {
   avatarBody {
     generation {
       prompt {
-        connections: [
-          {
-            target: prompt,
-            label: "Describe it",
-            route: [{x: -503px}, {y: -238px}, {x: -47px}]
-          }
-        ]
+        connections[0].target: prompt,
+        connections[0].label: "Describe it",
+        connections[0].route: [{x: -503px}, {y: -238px}, {x: -47px}]
       }
     }
   }
@@ -405,9 +377,9 @@ prompt = frame : avatarBlocks.chooseAvatarPrompt {
   avatarBody {
     generation {
       generate {
-        connections: [
-          {target: generating, label: "Generate", route: [{x: -137px}]}
-        ]
+        connections[0].target: generating,
+        connections[0].label: "Generate",
+        connections[0].route: [{x: -137px}]
       }
     }
   }
@@ -416,19 +388,18 @@ prompt = frame : avatarBlocks.chooseAvatarPrompt {
 generating = frame : avatarBlocks.chooseAvatarGenerating {
   left: 1688px,
   top: 3052px,
-  connections: [
-    {target: generated, label: "Picture arrives"},
-    {
-      target: generateFailed,
-      label: "Codex fails",
-      route: [{y: -16px}, {x: -86px}]
-    }
-  ],
+  connections[0].label: "Picture arrives",
+  connections[0].target: generated,
+  connections[1].label: "Codex fails",
+  connections[1].route: [{y: -16px}, {x: -86px}],
+  connections[1].target: generateFailed,
 
   avatarBody {
     generation {
       stop {
-        connections: [{target: prompt, label: "Stop", route: [{y: -238px}]}]
+        connections[0].target: prompt,
+        connections[0].label: "Stop",
+        connections[0].route: [{y: -238px}]
       }
     }
   }

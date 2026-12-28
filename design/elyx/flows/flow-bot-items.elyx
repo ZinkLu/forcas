@@ -1,6 +1,6 @@
 import "screens/companion-needs-you.elyx" as needsYouScreens
-import "blocks/bot-item-detail.elyx" as itemDetailBlocks
 import "blocks/bot-items-drawer.elyx" as itemListBlocks
+import "blocks/bot-item-detail.elyx" as itemDetailBlocks
 
 file {
   draw-connections: .true
@@ -18,9 +18,9 @@ question = frame : needsYouScreens.companionTaskItem {
       item {
         options {
           o2 {
-            connections: [
-              {target: chosen, label: "Pick an answer", route: [{x: -108px}]}
-            ]
+            connections[0].target: chosen,
+            connections[0].label: "Pick an answer",
+            connections[0].route: [{x: -108px}]
           }
         }
       }
@@ -29,14 +29,10 @@ question = frame : needsYouScreens.companionTaskItem {
     sheetTopBar {
       actionCluster {
         filesToggleBtn {
-          connections: [
-            {
-              target: itemList,
-              label: "Drawer · Items",
-              label-position: 0.6,
-              route: [{y: -645px}, {x: 252px}, {y: 127px}]
-            }
-          ]
+          connections[0].target: itemList,
+          connections[0].label: "Drawer · Items",
+          connections[0].label-position: 0.6,
+          connections[0].route: [{y: -645px}, {x: 252px}, {y: 127px}]
         }
       }
     }
@@ -53,9 +49,9 @@ chosen = frame : needsYouScreens.companionTaskItemChosen {
         footer {
           actions {
             submit {
-              connections: [
-                {target: answered, label: "Submit", route: [{x: -228px}]}
-              ]
+              connections[0].target: answered,
+              connections[0].label: "Submit",
+              connections[0].route: [{x: -228px}]
             }
           }
         }
@@ -76,23 +72,19 @@ itemList = frame : needsYouScreens.companionDrawerBotItems {
 
   itemList {
     list {
-      needsYouGroup {
-        i1 {
-          connections: [
-            {target: itemNeedsYou, label: "Open item", route: [{x: -86px}]}
-          ]
+      progressGroup {
+        i3 {
+          connections[0].target: itemProgress,
+          connections[0].label: "Open item",
+          connections[0].route: [{x: -364px}, {y: 371px}, {x: 168px}]
         }
       }
 
-      progressGroup {
-        i3 {
-          connections: [
-            {
-              target: itemProgress,
-              label: "Open item",
-              route: [{x: -364px}, {y: 371px}, {x: 168px}]
-            }
-          ]
+      needsYouGroup {
+        i1 {
+          connections[0].target: itemNeedsYou,
+          connections[0].label: "Open item",
+          connections[0].route: [{x: -86px}]
         }
       }
     }

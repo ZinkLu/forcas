@@ -208,8 +208,8 @@ legendCell = frame {
   ico = asset : fileIcon {}
 
   label = text : t.caption {
-    fill: c.ink.primary,
-    contents: "txt"
+    contents: "txt",
+    fill[0].color: c.ink.primary
   }
 }
 

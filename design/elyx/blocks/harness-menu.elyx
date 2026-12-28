@@ -1,18 +1,18 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "controls/action-button.elyx" as buttons
+import "controls/text.elyx" as t
 import "blocks/new-task-panel.elyx" as launch
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
 import "resources/assets/antigravity.svg" as antigravityIcon
-import "resources/assets/chevron-down.svg" as downIcon
 import "resources/assets/chevron-right.svg" as rightIcon
+import "resources/assets/chevron-down.svg" as downIcon
 import "resources/assets/gemini.svg" as geminiIcon
-import "resources/assets/goose.svg" as gooseIcon
 import "resources/assets/opencode.svg" as opencodeIcon
 import "resources/assets/plug.svg" as plugIcon
 import "controls/menu.elyx" as menus
-import "controls/text.elyx" as t
+import "resources/assets/goose.svg" as gooseIcon
 import "controls/switch.elyx" as switches
 
 // One Composer control names the Agent, model and effort of the next message.
@@ -80,11 +80,11 @@ export harnessControlOpen = frame : harnessControl {
 }
 
 export harnessControlStaged = frame : harnessControl {
-  overrides: [insert(target, after = harnessControl.agent)],
   doc: "Codex runs this chat and Claude takes the next message. The mark clears once that message starts.",
   meta: {read: "stagedTargetSelection"},
   left: 1664px,
   top: 80px,
+  overrides: [insert(target, after = harnessControl.agent)],
 
   words {
     contents: "Sonnet · High"
@@ -111,10 +111,10 @@ export harnessControlStaged = frame : harnessControl {
 }
 
 export harnessControlFixed = frame : harnessControl {
-  overrides: [remove(harnessControl.chev)],
   doc: "Read-only chats and hosts that cannot change options keep the words and lose the chevron.",
   left: 2112px,
   top: 80px,
+  overrides: [remove(harnessControl.chev)],
 
   words {
     fill[0].color: c.ink.secondary
@@ -316,8 +316,8 @@ export harnessMenu = frame : menus.floatingPanel {
       children: [lbl, toggle],
 
       lbl = text : t.caption {
-        fill: c.ink.primary,
-        contents: "Fast Mode"
+        contents: "Fast Mode",
+        fill[0].color: c.ink.primary
       }
 
       toggle = frame : switches.toggleSwitch {}
@@ -363,23 +363,19 @@ export harnessMenuStaged = frame : harnessMenu {
   left: 1472px,
   top: 320px,
 
-  agentGrid {
-    @with-variant(launch.choiceRowNote)
-    codex {
-      launch.choiceRowNote.note {
-        contents: "Current"
-      }
-    }
-
-    @with-variant(launch.choiceRowActive)
-    claude {}
+  footer {
+    display: .visible
   }
 
   models {
-    @with-variant(launch.choiceRow)
-    first {
+    @with-variant(launch.choiceRowNote)
+    third {
+      launch.choiceRowNote.note {
+        contents: "No effort"
+      }
+
       lbl {
-        contents: "Opus"
+        contents: "Haiku"
       }
     }
 
@@ -390,20 +386,24 @@ export harnessMenuStaged = frame : harnessMenu {
       }
     }
 
-    @with-variant(launch.choiceRowNote)
-    third {
+    @with-variant(launch.choiceRow)
+    first {
       lbl {
-        contents: "Haiku"
-      }
-
-      launch.choiceRowNote.note {
-        contents: "No effort"
+        contents: "Opus"
       }
     }
   }
 
-  footer {
-    display: .visible
+  agentGrid {
+    @with-variant(launch.choiceRowNote)
+    codex {
+      launch.choiceRowNote.note {
+        contents: "Current"
+      }
+    }
+
+    @with-variant(launch.choiceRowActive)
+    claude {}
   }
 }
 
@@ -526,24 +526,16 @@ export harnessMenuOlderHost = frame : harnessMenu {
 }
 
 export harnessMenuPlain = frame : harnessMenu {
-  overrides: [remove(harnessMenu.ruleBottom), remove(harnessMenu.tuning)],
   doc: "Haiku has no effort levels, so the block below the models leaves.",
   left: 1472px,
   top: 688px,
-
-  agentGrid {
-    @with-variant(launch.choiceRow)
-    codex {}
-
-    @with-variant(launch.choiceRowActive)
-    claude {}
-  }
+  overrides: [remove(harnessMenu.ruleBottom), remove(harnessMenu.tuning)],
 
   models {
-    @with-variant(launch.choiceRow)
-    first {
+    @with-variant(launch.choiceRowSelected)
+    third {
       lbl {
-        contents: "Opus"
+        contents: "Haiku"
       }
     }
 
@@ -553,12 +545,20 @@ export harnessMenuPlain = frame : harnessMenu {
       }
     }
 
-    @with-variant(launch.choiceRowSelected)
-    third {
+    @with-variant(launch.choiceRow)
+    first {
       lbl {
-        contents: "Haiku"
+        contents: "Opus"
       }
     }
+  }
+
+  agentGrid {
+    @with-variant(launch.choiceRow)
+    codex {}
+
+    @with-variant(launch.choiceRowActive)
+    claude {}
   }
 }
 
@@ -573,8 +573,11 @@ export harnessConfirm = frame : menus.floatingPanel {
   },
   left: 2048px,
   top: 688px,
+  padding-top: 16px,
+  padding-left: 16px,
+  padding-bottom: 16px,
+  padding-right: 16px,
   layout.stack.item-gap: 16px,
-  padding: 16px,
   overrides: [
     insert(copy, after = menus.floatingPanel.panel),
     insert(actions, after = copy)
@@ -620,8 +623,8 @@ export harnessConfirm = frame : menus.floatingPanel {
 
     detail = text : t.label {
       width: 100%,
-      fill: c.ink.secondary,
-      contents: "Main Chat, new chats and automations will use Claude."
+      contents: "Main Chat, new chats and automations will use Claude.",
+      fill[0].color: c.ink.secondary
     }
   }
 

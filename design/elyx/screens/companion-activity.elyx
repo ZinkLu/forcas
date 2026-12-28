@@ -147,10 +147,10 @@ export companionActivityLinked = frame : main.companionMain {
     conversationStream {
       overrides: [
         insert(linked, after = main.companionChat.msgUser),
-        remove(main.companionChat.trail),
         remove(main.companionMain.inlineVisualSlot),
         remove(main.companionMain.trailAfter),
-        remove(main.companionMain.workerResult)
+        remove(main.companionMain.workerResult),
+        remove(main.companionChat.trail)
       ]
     }
   }

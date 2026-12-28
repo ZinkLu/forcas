@@ -5,6 +5,7 @@ import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
 import "resources/assets/antigravity.svg" as antigravityIcon
+import "controls/text.elyx" as t
 import "controls/glass.elyx" as glass
 import "blocks/activity-stack.elyx" as activity
 import "resources/assets/terminal.svg" as termIcon
@@ -16,7 +17,6 @@ import "blocks/message-cards.elyx" as messages
 import "blocks/decision-cards.elyx" as decisions
 import "blocks/composer.elyx" as composerBlock
 import "resources/assets/gemini.svg" as geminiIcon
-import "controls/text.elyx" as t
 
 // Notch dock. One indicator, six hosts: the camera housing, the menu bar, the bare top edge,
 // and the bottom, left and right screen edges. No host ever shows a Bot name.
@@ -236,14 +236,14 @@ export usageRingGemini = frame : usageRing {
   top: 80px,
 
   arc {
-    tail {
-      left: 14.49px,
-      top: 6.79px
-    }
-
     sweep {
       border[0].angular-gradient.stops[1].position: 24%,
       border[0].angular-gradient.stops[2].position: 24%
+    }
+
+    tail {
+      left: 14.49px,
+      top: 6.79px
     }
   }
 
@@ -262,14 +262,14 @@ export usageRingAntigravity = frame : usageRing {
   top: 80px,
 
   arc {
-    tail {
-      left: 9.05px,
-      top: 14.27px
-    }
-
     sweep {
       border[0].angular-gradient.stops[1].position: 46%,
       border[0].angular-gradient.stops[2].position: 46%
+    }
+
+    tail {
+      left: 9.05px,
+      top: 14.27px
     }
   }
 
@@ -406,14 +406,14 @@ export usageRingGeminiBlack = frame : usageRingBlack {
   top: 80px,
 
   arc {
-    tail {
-      left: 14.49px,
-      top: 6.79px
-    }
-
     sweep {
       border[0].angular-gradient.stops[1].position: 24%,
       border[0].angular-gradient.stops[2].position: 24%
+    }
+
+    tail {
+      left: 14.49px,
+      top: 6.79px
     }
   }
 
@@ -432,14 +432,14 @@ export usageRingAntigravityBlack = frame : usageRingBlack {
   top: 80px,
 
   arc {
-    tail {
-      left: 9.05px,
-      top: 14.27px
-    }
-
     sweep {
       border[0].angular-gradient.stops[1].position: 46%,
       border[0].angular-gradient.stops[2].position: 46%
+    }
+
+    tail {
+      left: 9.05px,
+      top: 14.27px
     }
   }
 
@@ -507,9 +507,9 @@ export usageRow = frame {
 }
 
 export usageRowThree = frame : usageRow {
-  overrides: [remove(usageRow.fourth)],
   left: 464px,
-  top: 168px
+  top: 168px,
+  overrides: [remove(usageRow.fourth)]
 }
 
 export usageRowCritical = frame : usageRow {
@@ -554,9 +554,9 @@ export usageColumn = frame : usageRow {
 }
 
 export usageColumnThree = frame : usageColumn {
-  overrides: [remove(usageRow.fourth)],
   left: 1448px,
-  top: 168px
+  top: 168px,
+  overrides: [remove(usageRow.fourth)]
 }
 
 export usageColumnCritical = frame : usageColumn {
@@ -591,9 +591,9 @@ export workerSlot = frame {
   }
 
   count = text : t.microMediumTabular {
-    fill: c.ink.primary,
     contents: "3",
-    align: .center
+    align: .center,
+    fill[0].color: c.ink.primary
   }
 }
 
@@ -812,39 +812,39 @@ export botStack = frame {
 }
 
 export botStackPair = frame : botStack {
-  overrides: [remove(botStack.third)],
   left: 464px,
-  top: 504px
+  top: 504px,
+  overrides: [remove(botStack.third)]
 }
 
 export botStackWorking = frame : botStack {
-  overrides: [remove(botStack.second), remove(botStack.third)],
   left: 640px,
-  top: 504px
+  top: 504px,
+  overrides: [remove(botStack.third), remove(botStack.second)]
 }
 
 export botStackNeedsYou = frame : botStack {
-  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 840px,
   top: 504px,
+  overrides: [remove(botStack.third), remove(botStack.second)],
 
   @with-variant(badges.avatarNotchNeedsYou)
   front {}
 }
 
 export botStackUnread = frame : botStack {
-  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 1048px,
   top: 504px,
+  overrides: [remove(botStack.third), remove(botStack.second)],
 
   @with-variant(badges.avatarNotchUnread)
   front {}
 }
 
 export botStackIdle = frame : botStack {
-  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 1240px,
   top: 504px,
+  overrides: [remove(botStack.third), remove(botStack.second)],
 
   @with-variant(badges.avatarNotch)
   front {}
@@ -935,15 +935,15 @@ export botStackBlack = frame : botStack {
 }
 
 export botStackBlackWorking = frame : botStackBlack {
-  overrides: [remove(botStack.second), remove(botStack.third)],
   left: 1600px,
-  top: 504px
+  top: 504px,
+  overrides: [remove(botStack.third), remove(botStack.second)]
 }
 
 export botStackBlackNeedsYou = frame : botStackBlack {
-  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 1832px,
   top: 504px,
+  overrides: [remove(botStack.third), remove(botStack.second)],
 
   @with-variant(badges.avatarNotchNeedsYou)
   front {
@@ -960,9 +960,9 @@ export botStackBlackNeedsYou = frame : botStackBlack {
 }
 
 export botStackBlackUnread = frame : botStackBlack {
-  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 2072px,
   top: 504px,
+  overrides: [remove(botStack.third), remove(botStack.second)],
 
   @with-variant(badges.avatarNotchUnread)
   front {
@@ -979,9 +979,9 @@ export botStackBlackUnread = frame : botStackBlack {
 }
 
 export botStackBlackIdle = frame : botStackBlack {
-  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 2304px,
   top: 504px,
+  overrides: [remove(botStack.third), remove(botStack.second)],
 
   @with-variant(badges.avatarNotch)
   front {}
@@ -1024,33 +1024,33 @@ export botColumn = frame : botStack {
 }
 
 export botColumnWorking = frame : botColumn {
-  overrides: [remove(botStack.second), remove(botStack.third)],
   left: 472px,
-  top: 592px
+  top: 592px,
+  overrides: [remove(botStack.third), remove(botStack.second)]
 }
 
 export botColumnNeedsYou = frame : botColumn {
-  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 680px,
   top: 592px,
+  overrides: [remove(botStack.third), remove(botStack.second)],
 
   @with-variant(badges.avatarNotchNeedsYou)
   front {}
 }
 
 export botColumnUnread = frame : botColumn {
-  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 896px,
   top: 592px,
+  overrides: [remove(botStack.third), remove(botStack.second)],
 
   @with-variant(badges.avatarNotchUnread)
   front {}
 }
 
 export botColumnIdle = frame : botColumn {
-  overrides: [remove(botStack.third), remove(botStack.second)],
   left: 1096px,
   top: 592px,
+  overrides: [remove(botStack.third), remove(botStack.second)],
 
   @with-variant(badges.avatarNotch)
   front {}
@@ -1237,8 +1237,8 @@ export hardwareIslandUsage = frame : hardwareIsland {
 
   rightWing {
     overrides: [
-      remove(hardwareIsland.rightWing.workers),
-      insert(usage, after = .nil)
+      insert(usage, after = .nil),
+      remove(hardwareIsland.rightWing.workers)
     ]
   }
 
@@ -1503,15 +1503,14 @@ export menuBarNotchHover = frame : menuBarNotch {
 }
 
 export menuBarNotchUsage = frame : menuBarNotch {
-  doc: .nil,
   left: 712px,
   top: 992px,
   width: 176px,
 
   content {
     overrides: [
-      remove(menuBarNotch.content.workers),
-      insert(usage, after = menuBarNotch.content.rule)
+      insert(usage, after = menuBarNotch.content.rule),
+      remove(menuBarNotch.content.workers)
     ]
   }
 
@@ -1635,8 +1634,8 @@ export topEdgeNotchUsage = frame : topEdgeNotch {
   top: 1096px,
   width: 160px,
   overrides: [
-    remove(topEdgeNotch.workers),
-    insert(usage, after = topEdgeNotch.rule)
+    insert(usage, after = topEdgeNotch.rule),
+    remove(topEdgeNotch.workers)
   ],
 
   usage = frame : usageRow {}
@@ -1651,10 +1650,10 @@ export topEdgeNotchCritical = frame : topEdgeNotchUsage {
 }
 
 export topEdgeNotchIdle = frame : topEdgeNotch {
-  overrides: [remove(topEdgeNotch.workers), remove(topEdgeNotch.rule)],
   left: 1160px,
   top: 1096px,
   width: 40px,
+  overrides: [remove(topEdgeNotch.workers), remove(topEdgeNotch.rule)],
 
   @with-variant(botStackIdle)
   bots {}
@@ -1670,10 +1669,10 @@ export topEdgeNotchNeedsYou = frame : topEdgeNotch {
 }
 
 export topEdgeNotchUnread = frame : topEdgeNotch {
-  overrides: [remove(topEdgeNotch.workers), remove(topEdgeNotch.rule)],
   left: 1600px,
   top: 1096px,
   width: 40px,
+  overrides: [remove(topEdgeNotch.workers), remove(topEdgeNotch.rule)],
 
   @with-variant(botStackUnread)
   bots {}
@@ -1743,8 +1742,8 @@ export bottomEdgeNotchUsage = frame : bottomEdgeNotch {
   top: 1208px,
   width: 160px,
   overrides: [
-    remove(topEdgeNotch.workers),
-    insert(usage, after = topEdgeNotch.rule)
+    insert(usage, after = topEdgeNotch.rule),
+    remove(topEdgeNotch.workers)
   ],
 
   usage = frame : usageRow {}
@@ -1872,8 +1871,8 @@ export rightEdgeNotchUsage = frame : rightEdgeNotch {
   top: 1312px,
   height: 160px,
   overrides: [
-    remove(rightEdgeNotch.workers),
-    insert(usage, after = rightEdgeNotch.rule)
+    insert(usage, after = rightEdgeNotch.rule),
+    remove(rightEdgeNotch.workers)
   ],
 
   usage = frame : usageColumn {}
@@ -1893,10 +1892,10 @@ export rightEdgeNotchUsageHover = frame : rightEdgeNotchUsage {
 }
 
 export rightEdgeNotchIdle = frame : rightEdgeNotch {
-  overrides: [remove(rightEdgeNotch.workers), remove(rightEdgeNotch.rule)],
   left: 1208px,
   top: 1312px,
   height: 40px,
+  overrides: [remove(rightEdgeNotch.workers), remove(rightEdgeNotch.rule)],
 
   @with-variant(botColumnIdle)
   bots {}
@@ -1958,8 +1957,8 @@ export leftEdgeNotchUsage = frame : leftEdgeNotch {
   top: 1312px,
   height: 160px,
   overrides: [
-    remove(rightEdgeNotch.workers),
-    insert(usage, after = rightEdgeNotch.rule)
+    insert(usage, after = rightEdgeNotch.rule),
+    remove(rightEdgeNotch.workers)
   ],
 
   usage = frame : usageColumn {}
@@ -2124,8 +2123,8 @@ export windowPreview = frame {
       }
 
       title = text : t.labelMedium {
-        fill: c.ink.secondary,
-        contents: "Fix reconnect"
+        contents: "Fix reconnect",
+        fill[0].color: c.ink.secondary
       }
     }
 
@@ -2151,8 +2150,8 @@ export windowPreview = frame {
         }
 
         command = text : t.captionMono {
-          fill: c.ink.secondary,
-          contents: "swift test --filter Reconnect"
+          contents: "swift test --filter Reconnect",
+          fill[0].color: c.ink.secondary
         }
       }
     }
@@ -2409,8 +2408,8 @@ export stickyPanel = frame {
       }
 
       answer = frame : messages.assistantMessageRow {
-        overrides: [remove(messages.assistantMessageRow.summary)],
         width: 332px,
+        overrides: [remove(messages.assistantMessageRow.summary)],
 
         detail {
           width: 332px,
@@ -2449,15 +2448,14 @@ export stickyPanel = frame {
 
       composer = frame : composerBlock.composerFocused {
         width: 100%,
+        padding-top: 10px,
+        padding-left: 10px,
+        padding-bottom: 10px,
+        padding-right: 10px,
 
         draftInput {
           contents: "Show me the log if it fails again."
         }
-
-        padding-top: 10px,
-        padding-left: 10px,
-        padding-bottom: 10px,
-        padding-right: 10px
       }
     }
   }
@@ -2480,11 +2478,11 @@ export stickyPanel = frame {
 }
 
 export stickyPanelRight = frame : stickyPanel {
-  overrides: [remove(stickyPanel.shoulders)],
   meta: {host: "right"},
   left: 784px,
   top: 2240px,
   corner-radius: [24px, 0px, 0px, 24px],
+  overrides: [remove(stickyPanel.shoulders)],
 
   rim {
     corner-radius: [24px, 0px, 0px, 24px]
@@ -2506,8 +2504,8 @@ export stickyPanelRight = frame : stickyPanel {
       overrides: [
         insert(decision, after = stickyPanel.sheet.conversation.answer),
         remove(stickyPanel.sheet.conversation.live),
-        remove(stickyPanel.sheet.conversation.followUp),
-        remove(stickyPanel.sheet.conversation.steps)
+        remove(stickyPanel.sheet.conversation.steps),
+        remove(stickyPanel.sheet.conversation.followUp)
       ],
 
       answer {
@@ -2527,20 +2525,20 @@ export stickyPanelRight = frame : stickyPanel {
 
     header {
       titleCluster {
-        botBadge {
-          bIco {
-            @with-variant(badges.avatarTilePlum)
-            avatarBg {}
-          }
-
-          bName {
-            contents: "firebuddy"
-          }
-        }
-
         sessionCluster {
           sessionTitle {
             contents: "Story Table"
+          }
+        }
+
+        botBadge {
+          bName {
+            contents: "firebuddy"
+          }
+
+          bIco {
+            @with-variant(badges.avatarTilePlum)
+            avatarBg {}
           }
         }
       }
@@ -2555,20 +2553,11 @@ export stickyPanelRight = frame : stickyPanel {
   }
 
   decision = frame : decisions.approvalCard {
-    doc: .nil,
     width: 332px,
     padding-top: 10px,
     padding-left: 12px,
     padding-bottom: 10px,
     padding-right: 12px,
-
-    heading {
-      overrides: [remove(decisions.decisionCard.heading.prompt)]
-    }
-
-    command {
-      overrides: [remove(decisions.approvalCard.command.line2)]
-    }
 
     footer {
       actions {
@@ -2578,26 +2567,33 @@ export stickyPanelRight = frame : stickyPanel {
         ]
       }
     }
+
+    command {
+      overrides: [remove(decisions.approvalCard.command.line2)]
+    }
+
+    heading {
+      overrides: [remove(decisions.decisionCard.heading.prompt)]
+    }
   }
 }
 
 export stickyPanelBottom = frame : stickyPanel {
-  overrides: [remove(stickyPanel.shoulders)],
-  doc: .nil,
   meta: {host: "bottom"},
   left: 1248px,
   top: 2240px,
   corner-radius: [24px, 24px, 0px, 0px],
+  overrides: [remove(stickyPanel.shoulders)],
 
   rim {
     corner-radius: [24px, 24px, 0px, 0px]
   }
 
-  material {
-    corner-radius: [24px, 0px, 0px, 0px]
-  }
-
   sheet {
     corner-radius: [0px, 24px, 0px, 0px]
+  }
+
+  material {
+    corner-radius: [24px, 0px, 0px, 0px]
   }
 }

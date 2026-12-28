@@ -7,6 +7,7 @@ import "resources/assets/codex.svg" as codexIcon
 import "resources/assets/bot.svg" as botIcon
 import "controls/glass.elyx" as glass
 import "controls/action-button.elyx" as buttons
+import "controls/text.elyx" as t
 import "controls/icon-button.elyx" as icons
 import "resources/assets/external-open.svg" as externalOpenIcon
 import "resources/assets/activity.svg" as activityIcon
@@ -52,7 +53,6 @@ import "./activity-stack.elyx" as activity
 import "resources/assets/plug.svg" as plugIcon
 import "resources/assets/refresh.svg" as refreshIcon
 import "resources/assets/chart.svg" as chartIcon
-import "controls/text.elyx" as t
 import "controls/menu.elyx" as menus
 
 // Shown only between steps, while turn.working is set and no activity strip is running.
@@ -83,8 +83,8 @@ export turnWorking = frame {
     }
 
     statusTxt = text : t.labelMedium {
-      fill: c.ink.secondary,
-      contents: "Working · Running tests"
+      contents: "Working · Running tests",
+      fill[0].color: c.ink.secondary
     }
 
     duration = text : t.captionTabular {
@@ -120,8 +120,8 @@ export processEvent = frame {
     }
 
     title = text : t.label {
-      fill: c.ink.secondary,
-      contents: "Memory updated"
+      contents: "Memory updated",
+      fill[0].color: c.ink.secondary
     }
 
     result = text : t.captionTabular {
@@ -695,7 +695,6 @@ export harnessQueuedDivider = frame : harnessSwitchedDivider {
 }
 
 export forkedFromDivider = frame : harnessSwitchedDivider {
-  doc: .nil,
   meta: {card: "forkedFrom", renderer: "divider"},
   left: 1440px,
   top: 288px,
@@ -710,7 +709,6 @@ export forkedFromDivider = frame : harnessSwitchedDivider {
 }
 
 export contextClearedDivider = frame : harnessSwitchedDivider {
-  doc: .nil,
   meta: {presentation: "contextCleared", renderer: "divider"},
   left: 1440px,
   top: 368px,
@@ -1114,12 +1112,12 @@ export automationBlockedCard = frame : failureRecoveryCard {
   }
 
   uBody {
-    uTitle {
-      contents: "Couldn’t start nightly tests"
-    }
-
     uSub {
       contents: "The build host is offline. Reconnect to retry."
+    }
+
+    uTitle {
+      contents: "Couldn’t start nightly tests"
     }
   }
 }
@@ -1389,6 +1387,12 @@ export workerCallbackBlocked = frame : workerCallbackRow {
   left: 3480px,
   top: 392px,
 
+  avatar {
+    glyph {
+      contents: claudeIcon
+    }
+  }
+
   bubble {
     overrides: [remove(workerCallbackRow.bubble.attachment)],
 
@@ -1402,29 +1406,23 @@ export workerCallbackBlocked = frame : workerCallbackRow {
         }
       }
 
-      sender {
-        contents: "Mira · Claude"
-      }
-
       source {
         contents: "Report · #2"
+      }
+
+      sender {
+        contents: "Mira · Claude"
       }
     }
 
     result {
-      subject {
-        contents: "Merge blocked"
-      }
-
       summary {
         contents: "The required macOS build failed. No changes were merged."
       }
-    }
-  }
 
-  avatar {
-    glyph {
-      contents: claudeIcon
+      subject {
+        contents: "Merge blocked"
+      }
     }
   }
 }
@@ -1437,22 +1435,22 @@ export agentMailRow = frame : workerCallbackRow {
   bubble {
     overrides: [remove(workerCallbackRow.bubble.attachment)],
 
+    result {
+      summary {
+        contents: "The test plan is ready for Mira."
+      }
+
+      subject {
+        contents: "Review handoff"
+      }
+    }
+
     header {
       overrides: [remove(workerCallbackRow.bubble.header.outcome)],
       layout.grid.columns: [12px, .auto, 1fr, 12px],
 
       source {
         contents: "Agent mail"
-      }
-    }
-
-    result {
-      subject {
-        contents: "Review handoff"
-      }
-
-      summary {
-        contents: "The test plan is ready for Mira."
       }
     }
   }
@@ -1528,8 +1526,8 @@ export inlineVisualHover = frame : menus.floatingPanel {
 
   filePath = text : t.captionMono {
     width: 100%,
-    fill: c.ink.secondary,
-    contents: "reports/transcript-timings.html"
+    contents: "reports/transcript-timings.html",
+    fill[0].color: c.ink.secondary
   }
 
   footer = text : t.captionMedium {
@@ -1617,8 +1615,8 @@ export userMessageRow = frame : userMessage {
       children: txt,
 
       txt = text : t.microMono {
-        fill: c.ink.primary,
-        contents: "@ChatTranscript.swift"
+        contents: "@ChatTranscript.swift",
+        fill[0].color: c.ink.primary
       }
     }
 
@@ -1831,11 +1829,11 @@ export streamingTextReduced = frame : streamingTextLiquidInk {
   activeRevealLine {
     overrides: [remove(streamingTextLiquidInk.activeRevealLine.capillaryTip)],
 
-    settlingMid {
+    incomingTail {
       opacity: 1
     }
 
-    incomingTail {
+    settlingMid {
       opacity: 1
     }
   }
@@ -1903,8 +1901,8 @@ export imageReference = frame {
         }
 
         file = text : t.micro {
-          fill: c.ink.primary,
-          contents: "Test summary"
+          contents: "Test summary",
+          fill[0].color: c.ink.primary
         }
       }
 
@@ -1925,8 +1923,8 @@ export imageReference = frame {
         }
 
         label = text : t.microTabular {
-          fill: c.accent.diff-add-ink,
-          contents: "48 tests passed"
+          contents: "48 tests passed",
+          fill[0].color: c.accent.diff-add-ink
         }
       }
 
@@ -2155,8 +2153,8 @@ export markdownReply = frame {
     children: quoted,
 
     quoted = text : t.body {
-      fill: c.ink.secondary,
-      contents: "Keep the current message in view when history loads."
+      contents: "Keep the current message in view when history loads.",
+      fill[0].color: c.ink.secondary
     }
   }
 
@@ -2262,8 +2260,8 @@ export markdownReply = frame {
       children: subItem,
 
       subItem = text : t.body {
-        fill: c.ink.secondary,
-        contents: "• Nested lists indent 1.3 em and keep 3 px item rhythm."
+        contents: "• Nested lists indent 1.3 em and keep 3 px item rhythm.",
+        fill[0].color: c.ink.secondary
       }
     }
   }
@@ -2312,20 +2310,22 @@ export markdownReply = frame {
       children: [condition, call, end],
 
       condition = text : t.captionMono {
-        fill: c.syntax.ink,
-        subrange: {range: [0, 2], fill: c.syntax.keyword},
-        contents: "if isFollowing {"
+        contents: "if isFollowing {",
+        fill[0].color: c.syntax.ink,
+        subrange[0].fill[0].color: c.syntax.keyword,
+        subrange[0].range: [0, 2]
       }
 
       call = text : t.captionMono {
-        fill: c.syntax.ink,
-        subrange: {range: [4, 18], fill: c.syntax.function},
-        contents: "    scrollToBottom()"
+        contents: "    scrollToBottom()",
+        fill[0].color: c.syntax.ink,
+        subrange[0].fill[0].color: c.syntax.function,
+        subrange[0].range: [4, 18]
       }
 
       end = text : t.captionMono {
-        fill: c.syntax.ink,
-        contents: "}"
+        contents: "}",
+        fill[0].color: c.syntax.ink
       }
     }
   }
@@ -2356,8 +2356,8 @@ export markdownReply = frame {
     }
 
     body = text : t.label {
-      fill: c.ink.secondary,
-      contents: "The first run uses a cold cache."
+      contents: "The first run uses a cold cache.",
+      fill[0].color: c.ink.secondary
     }
   }
 }
@@ -2485,8 +2485,8 @@ export dispatchCard = frame {
     }
 
     action = text : t.label {
-      fill: c.ink.secondary,
-      contents: "Started"
+      contents: "Started",
+      fill[0].color: c.ink.secondary
     }
 
     name = text : t.labelMedium {
@@ -2522,8 +2522,8 @@ export dispatchCard = frame {
       mark = frame : dots.statusDotRunning {}
 
       label = text : t.microMedium {
-        fill: c.ink.primary,
-        contents: "Working"
+        contents: "Working",
+        fill[0].color: c.ink.primary
       }
     }
 
@@ -2612,7 +2612,6 @@ export dispatchFollowUp = frame : dispatchCard {
 }
 
 export dispatchHandoff = frame : dispatchCard {
-  overrides: [remove(dispatchCard.progress)],
   meta: {
     card: "agent-handoff",
     launchId: "release-build",
@@ -2622,8 +2621,17 @@ export dispatchHandoff = frame : dispatchCard {
   },
   left: 2800px,
   top: 472px,
+  overrides: [remove(dispatchCard.progress)],
+
+  task {
+    contents: "Take over the release build on lab-1."
+  }
 
   header {
+    time {
+      contents: "14:42"
+    }
+
     live {
       overrides: [remove(dispatchCard.header.live.mark)],
 
@@ -2635,19 +2643,10 @@ export dispatchHandoff = frame : dispatchCard {
     action {
       contents: "Handed off"
     }
-
-    time {
-      contents: "14:42"
-    }
-  }
-
-  task {
-    contents: "Take over the release build on lab-1."
   }
 }
 
 export dispatchCompleted = frame : dispatchCard {
-  overrides: [remove(dispatchCard.progress)],
   meta: {
     card: "agent-start",
     dispatchId: "profile",
@@ -2657,6 +2656,7 @@ export dispatchCompleted = frame : dispatchCard {
   },
   left: 2800px,
   top: 592px,
+  overrides: [remove(dispatchCard.progress)],
 
   header {
     live {
@@ -2681,7 +2681,19 @@ export dispatchFailed = frame : dispatchCard {
   left: 2800px,
   top: 712px,
 
+  progress {
+    contents: "Build host disconnected before the trace was saved."
+  }
+
+  task {
+    contents: "Repeat the profile on lab-1."
+  }
+
   header {
+    time {
+      contents: "14:40"
+    }
+
     live {
       overrides: [remove(dispatchCard.header.live.mark)],
 
@@ -2693,18 +2705,6 @@ export dispatchFailed = frame : dispatchCard {
     action {
       contents: "Reopened"
     }
-
-    time {
-      contents: "14:40"
-    }
-  }
-
-  task {
-    contents: "Repeat the profile on lab-1."
-  }
-
-  progress {
-    contents: "Build host disconnected before the trace was saved."
   }
 }
 
@@ -2719,7 +2719,19 @@ export dispatchStopped = frame : dispatchCard {
   left: 2800px,
   top: 856px,
 
+  progress {
+    contents: "Stopped by the coordinator."
+  }
+
+  task {
+    contents: "Include simulator timings."
+  }
+
   header {
+    time {
+      contents: "14:33"
+    }
+
     live {
       overrides: [remove(dispatchCard.header.live.mark)],
 
@@ -2731,18 +2743,6 @@ export dispatchStopped = frame : dispatchCard {
     action {
       contents: "Follow-up"
     }
-
-    time {
-      contents: "14:33"
-    }
-  }
-
-  task {
-    contents: "Include simulator timings."
-  }
-
-  progress {
-    contents: "Stopped by the coordinator."
   }
 }
 
@@ -2826,11 +2826,6 @@ export dispatchGroup = frame : dispatchCard {
 }
 
 export dispatchExpanded = frame : dispatchCard {
-  overrides: [
-    remove(dispatchCard.task),
-    insert(history, after = dispatchCard.progress),
-    insert(details, after = history)
-  ],
   meta: {
     card: "agent-start",
     dispatchId: "profile",
@@ -2841,18 +2836,23 @@ export dispatchExpanded = frame : dispatchCard {
   },
   left: 2800px,
   top: 1432px,
+  overrides: [
+    insert(history, after = dispatchCard.progress),
+    insert(details, after = history),
+    remove(dispatchCard.task)
+  ],
 
   header {
     disclosure {
       contents: chevronDownIcon
     }
 
-    count {
-      contents: "2 updates"
-    }
-
     time {
       contents: "14:32"
+    }
+
+    count {
+      contents: "2 updates"
     }
   }
 
@@ -2864,13 +2864,15 @@ export dispatchExpanded = frame : dispatchCard {
     children: [start, follow],
 
     start = text : t.caption {
-      subrange: {range: [0, 5], font-features: .tabular-figures},
-      contents: "14:30   Started · Compare history loading with main."
+      contents: "14:30   Started · Compare history loading with main.",
+      subrange[0].font-features: .tabular-figures,
+      subrange[0].range: [0, 5]
     }
 
     follow = text : t.caption {
-      subrange: {range: [0, 5], font-features: .tabular-figures},
-      contents: "14:32   Follow-up · Include the slowest run in the report."
+      contents: "14:32   Follow-up · Include the slowest run in the report.",
+      subrange[0].font-features: .tabular-figures,
+      subrange[0].range: [0, 5]
     }
   }
 
@@ -2886,8 +2888,8 @@ export dispatchExpanded = frame : dispatchCard {
     }
 
     image = frame : imageReference {
-      overrides: [remove(imageReference.others)],
-      width: 100%
+      width: 100%,
+      overrides: [remove(imageReference.others)]
     }
   }
 }
@@ -2985,8 +2987,9 @@ export dispatchMailExpanded = frame : dispatchMail {
 
       body = text : t.label {
         width: 100%,
-        subrange: {range: [35, 41], font-style: "Medium"},
-        contents: "Five runs on main took a median of 340 ms."
+        contents: "Five runs on main took a median of 340 ms.",
+        subrange[0].font-style: "Medium",
+        subrange[0].range: [35, 41]
       }
     }
 
@@ -3071,8 +3074,9 @@ export dispatchMailExpanded = frame : dispatchMail {
 
       body = text : t.label {
         width: 100%,
-        subrange: {range: [0, 15], font-style: "Medium"},
-        contents: "48 tests passed. Median load time fell to 172 ms."
+        contents: "48 tests passed. Median load time fell to 172 ms.",
+        subrange[0].font-style: "Medium",
+        subrange[0].range: [0, 15]
       }
 
       code = frame {
@@ -3085,8 +3089,8 @@ export dispatchMailExpanded = frame : dispatchMail {
         children: command,
 
         command = text : t.captionMono {
-          fill: c.syntax.ink,
-          contents: "swift test --filter ScrollRestorationTests"
+          contents: "swift test --filter ScrollRestorationTests",
+          fill[0].color: c.syntax.ink
         }
       }
 
@@ -3119,8 +3123,24 @@ export itemOwnerMail = frame : dispatchMail {
   left: 3480px,
   top: 1200px,
 
+  avatar {
+    glyph {
+      contents: botIcon
+    }
+  }
+
   bubble {
     overrides: [remove(workerCallbackRow.bubble.attachment)],
+
+    result {
+      summary {
+        contents: "Attach just the timings. Keep the raw trace local."
+      }
+
+      subject {
+        contents: "Trace format"
+      }
+    }
 
     header {
       overrides: [remove(workerCallbackRow.bubble.header.outcome)],
@@ -3131,29 +3151,13 @@ export itemOwnerMail = frame : dispatchMail {
 
       layout.grid.columns: [12px, .auto, 1fr, 12px],
 
-      sender {
-        contents: "Sam"
-      }
-
       source {
         contents: "Item owner · #3"
       }
-    }
 
-    result {
-      subject {
-        contents: "Trace format"
+      sender {
+        contents: "Sam"
       }
-
-      summary {
-        contents: "Attach just the timings. Keep the raw trace local."
-      }
-    }
-  }
-
-  avatar {
-    glyph {
-      contents: botIcon
     }
   }
 }
@@ -3265,25 +3269,25 @@ export agentMailSending = frame : agentMailWaiting {
   top: 1664px,
 
   bubble {
-    header {
-      overrides: [remove(workerCallbackRow.bubble.header.outcome)],
-      layout.grid.columns: [12px, .auto, 1fr]
-    }
-
     delivery {
       overrides: [
-        remove(agentMailWaiting.delivery.send),
+        remove(agentMailWaiting.delivery.remove),
         remove(agentMailWaiting.delivery.edit),
-        remove(agentMailWaiting.delivery.remove)
+        remove(agentMailWaiting.delivery.send)
       ],
-
-      ring {
-        display: .visible
-      }
 
       status {
         display: .visible
       }
+
+      ring {
+        display: .visible
+      }
+    }
+
+    header {
+      overrides: [remove(workerCallbackRow.bubble.header.outcome)],
+      layout.grid.columns: [12px, .auto, 1fr]
     }
   }
 }
@@ -3492,16 +3496,12 @@ export rewindUnavailable = frame : rewindConfirm {
 }
 
 export rewindResult = frame : rewindConfirm {
-  overrides: [remove(recoveryCard.uActions)],
   meta: {state: "completed"},
   left: 4200px,
   top: 880px,
   border[0].color: c.border.strong,
   border[0].width: l.size.hairline,
-
-  aIco {
-    display: .hidden
-  }
+  overrides: [remove(recoveryCard.uActions)],
 
   uBody {
     overrides: [remove(recoveryCard.uBody.uSub)],
@@ -3509,6 +3509,10 @@ export rewindResult = frame : rewindConfirm {
     uTitle {
       contents: "Rewound to 14:28 · Files unchanged"
     }
+  }
+
+  aIco {
+    display: .hidden
   }
 }
 
@@ -3573,8 +3577,8 @@ export usageWaiting = frame : usageResume {
 
   uActions {
     overrides: [
-      remove(usageResume.resume),
-      remove(recoveryCard.uActions.switchBtn)
+      remove(recoveryCard.uActions.switchBtn),
+      remove(usageResume.resume)
     ]
   }
 
@@ -3608,12 +3612,12 @@ export usageFailed = frame : usageResume {
   }
 
   uBody {
-    uTitle {
-      contents: "Couldn’t resume after the 16:00 reset"
-    }
-
     uSub {
       contents: "Codex disconnected. Your draft is saved."
+    }
+
+    uTitle {
+      contents: "Couldn’t resume after the 16:00 reset"
     }
   }
 }
@@ -3628,12 +3632,12 @@ export interruptedResume = frame : usageResume {
   }
 
   uBody {
-    uTitle {
-      contents: "Turn interrupted"
-    }
-
     uSub {
       contents: "Continue the transcript tests with Codex."
+    }
+
+    uTitle {
+      contents: "Turn interrupted"
     }
   }
 }
@@ -3648,13 +3652,13 @@ export restartResume = frame : usageResume {
   }
 
   uBody {
-    uTitle {
-      contents: "Orca restarted"
-    }
-
     uSub {
       contents: "Resume the last test run on lab-1.",
       font-features: []
+    }
+
+    uTitle {
+      contents: "Orca restarted"
     }
   }
 }
@@ -3703,12 +3707,12 @@ export hostLinkWebhook = frame : hostLink {
   left: 4200px,
   top: 1296px,
 
-  detail {
-    contents: "Webhook · Pull request events"
-  }
-
   glyph {
     contents: plugIcon
+  }
+
+  detail {
+    contents: "Webhook · Pull request events"
   }
 }
 
@@ -3717,12 +3721,12 @@ export hostLinkAutomation = frame : hostLink {
   left: 4200px,
   top: 1392px,
 
-  detail {
-    contents: "Automation · Waiting for CI"
-  }
-
   glyph {
     contents: refreshIcon
+  }
+
+  detail {
+    contents: "Automation · Waiting for CI"
   }
 }
 
@@ -3731,12 +3735,12 @@ export hostLinkArtifact = frame : hostLink {
   left: 4200px,
   top: 1488px,
 
-  detail {
-    contents: "Publish the timing chart as an artifact"
-  }
-
   glyph {
     contents: chartIcon
+  }
+
+  detail {
+    contents: "Publish the timing chart as an artifact"
   }
 }
 
@@ -3800,8 +3804,8 @@ export subagentHead = frame {
     mark = frame : dots.statusDotRunning {}
 
     label = text : t.captionMedium {
-      fill: c.ink.secondary,
-      contents: "Working"
+      contents: "Working",
+      fill[0].color: c.ink.secondary
     }
   }
 
@@ -3896,8 +3900,8 @@ export providerTasks = frame {
     }
 
     task = text : t.captionMono {
-      fill: c.ink.secondary,
-      contents: "swift test --filter TranscriptTests"
+      contents: "swift test --filter TranscriptTests",
+      fill[0].color: c.ink.secondary
     }
 
     time = text : t.captionTabular {
@@ -3935,8 +3939,8 @@ export providerTasks = frame {
     }
 
     task = text : t.captionMono {
-      fill: c.ink.secondary,
-      contents: "swift build -c release"
+      contents: "swift build -c release",
+      fill[0].color: c.ink.secondary
     }
 
     time = text : t.captionTabular {
@@ -3950,11 +3954,6 @@ export providerTasks = frame {
 }
 
 export providerIncomplete = frame : providerTasks {
-  overrides: [
-    remove(providerTasks.child),
-    remove(providerTasks.command),
-    remove(providerTasks.settled)
-  ],
   meta: {
     commandDetailsAvailable: .false,
     incomplete: .true,
@@ -3963,6 +3962,11 @@ export providerIncomplete = frame : providerTasks {
   },
   left: 1440px,
   top: 1512px,
+  overrides: [
+    remove(providerTasks.child),
+    remove(providerTasks.settled),
+    remove(providerTasks.command)
+  ],
 
   header {
     overrides: [remove(providerTasks.header.all)],
@@ -3999,18 +4003,18 @@ export turnChanges = frame {
     }
 
     files = text : t.labelTabular {
-      fill: c.ink.secondary,
-      contents: "3 files changed"
+      contents: "3 files changed",
+      fill[0].color: c.ink.secondary
     }
 
     added = text : t.captionTabular {
-      fill: c.accent.diff-add-ink,
-      contents: "+39"
+      contents: "+39",
+      fill[0].color: c.accent.diff-add-ink
     }
 
     removed = text : t.captionTabular {
-      fill: c.accent.diff-del-ink,
-      contents: "−8"
+      contents: "−8",
+      fill[0].color: c.accent.diff-del-ink
     }
 
     chevron = asset {
@@ -4023,11 +4027,11 @@ export turnChanges = frame {
 }
 
 export turnChangesExpanded = frame : turnChanges {
-  overrides: [insert(changes, after = turnChanges.summary)],
   doc: .nil,
   meta: {expanded: .true},
   left: 1440px,
   top: 1704px,
+  overrides: [insert(changes, after = turnChanges.summary)],
 
   summary {
     files {

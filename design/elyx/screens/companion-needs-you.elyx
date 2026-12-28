@@ -2,18 +2,18 @@ import "screens/companion-workers.elyx" as workerScreens
 import "tokens/colors.elyx" as c
 import "resources/assets/terminal.svg" as runIcon
 import "screens/companion-main.elyx" as main
-import "blocks/sidebar.elyx" as sidebarBlock
-import "controls/sidebar-subrow.elyx" as subrows
 import "blocks/sheet-header.elyx" as headerBlock
+import "controls/badge.elyx" as badges
 import "controls/header-group.elyx" as capsule
+import "controls/sidebar-subrow.elyx" as subrows
+import "blocks/composer.elyx" as composerBlock
+import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/activity-stack.elyx" as activity
 import "blocks/message-cards.elyx" as messages
-import "blocks/composer.elyx" as composerBlock
 import "blocks/worker-approvals.elyx" as decisions
-import "blocks/ports-popover.elyx" as portsBlock
 import "blocks/decision-cards.elyx" as cards
+import "blocks/ports-popover.elyx" as portsBlock
 import "blocks/bot-items-drawer.elyx" as items
-import "controls/badge.elyx" as badges
 
 @variants(companionNeedsYouPorts)
 export companionNeedsYou = frame : main.companionChat {
@@ -21,30 +21,6 @@ export companionNeedsYou = frame : main.companionChat {
   meta: {needsYou: 1, turnWorking: .false, workers: 0},
   left: 320px,
   top: 80px,
-
-  @with-variant(sidebarBlock.sidebarBots)
-  leftSidebar {
-    navScroll {
-      botFirebuddy {
-        chatsRailWrap {
-          chatsRail {
-            @with-variant(subrows.botChatRowSelectedNeedsYou)
-            chatNeeds {}
-          }
-        }
-      }
-
-      botForcass {
-        chatsRailWrap {
-          chatsRail {
-            chat1 {
-              overrides: [remove(subrows.botChatRowSelected.selection)]
-            }
-          }
-        }
-      }
-    }
-  }
 
   paper {
     composerDock {
@@ -72,20 +48,44 @@ export companionNeedsYou = frame : main.companionChat {
     @with-variant(headerBlock.sheetHeaderBotQuiet)
     sheetTopBar {
       titleCluster {
+        sessionCluster {
+          sessionTitle {
+            contents: "Story Table merge"
+          }
+        }
+
         botBadge {
+          bName {
+            contents: "firebuddy"
+          }
+
           bIco {
             @with-variant(badges.avatarTilePlum)
             avatarBg {}
           }
+        }
+      }
+    }
+  }
 
-          bName {
-            contents: "firebuddy"
+  @with-variant(sidebarBlock.sidebarBots)
+  leftSidebar {
+    navScroll {
+      botFirebuddy {
+        chatsRailWrap {
+          chatsRail {
+            @with-variant(subrows.botChatRowSelectedNeedsYou)
+            chatNeeds {}
           }
         }
+      }
 
-        sessionCluster {
-          sessionTitle {
-            contents: "Story Table merge"
+      botForcass {
+        chatsRailWrap {
+          chatsRail {
+            chat1 {
+              overrides: [remove(subrows.botChatRowSelected.selection)]
+            }
           }
         }
       }
@@ -173,18 +173,18 @@ export companionWorkerApprovals = frame : workerScreens.companionWorkersAttentio
   top: 880px,
 
   paper {
-    conversationStream {
-      overrides: [
-        remove(main.companionChat.msgUser),
-        remove(main.companionChat.trail),
-        remove(workerScreens.companionWorkers.mira)
-      ]
-    }
-
     composerDock {
       overrides: [
         insert(approvals, after = .nil),
         insert(rootTask, after = approvals)
+      ]
+    }
+
+    conversationStream {
+      overrides: [
+        remove(workerScreens.companionWorkers.mira),
+        remove(main.companionChat.trail),
+        remove(main.companionChat.msgUser)
       ]
     }
   }
@@ -279,9 +279,6 @@ export companionMixedApprovals = frame : companionWorkerApprovals {
   left: 320px,
   top: 1680px,
 
-  @with-variant(sidebarBlock.sidebarBotsNeedsYou)
-  leftSidebar {}
-
   paper {
     composerDock {
       overrides: [
@@ -293,13 +290,16 @@ export companionMixedApprovals = frame : companionWorkerApprovals {
     conversationStream {
       overrides: [
         insert(mainApproval, after = .nil),
-        remove(workerScreens.companionWorkers.atlas),
-        remove(workerScreens.companionWorkers.reed),
+        remove(workerScreens.companionWorkers.receipt),
         remove(workerScreens.companionWorkers.reply),
-        remove(workerScreens.companionWorkers.receipt)
+        remove(workerScreens.companionWorkers.reed),
+        remove(workerScreens.companionWorkers.atlas)
       ]
     }
   }
+
+  @with-variant(sidebarBlock.sidebarBotsNeedsYou)
+  leftSidebar {}
 
   mainApproval = frame : cards.approvalCard {
     doc: .nil,
@@ -379,19 +379,19 @@ export companionWorkerOverflow = frame : companionWorkerApprovals {
           }
         }
 
-        max-height: 168px,
-
         current {
           min-height: 124px
         }
+
+        max-height: 168px
       }
     }
 
     conversationStream {
       overrides: [
         insert(turn, after = workerScreens.companionWorkers.reply),
-        remove(workerScreens.companionWorkers.reed),
-        remove(workerScreens.companionWorkers.receipt)
+        remove(workerScreens.companionWorkers.receipt),
+        remove(workerScreens.companionWorkers.reed)
       ],
 
       reply {
@@ -551,7 +551,6 @@ export companionTaskItemChosen = frame : companionTaskItem {
 
   reply = frame : messages.assistantMessageRow {
     overrides: [remove(messages.assistantMessageRow.detail)],
-    width: 564px,
 
     summary {
       contents: "The notes are ready. I’ll ship once you choose."
@@ -616,7 +615,6 @@ export companionTaskItemAnswered = frame : companionTaskItem {
 
   reply = frame : messages.assistantMessageRow {
     overrides: [remove(messages.assistantMessageRow.detail)],
-    width: 564px,
 
     summary {
       contents: "The notes are ready. I’ll ship once you choose."

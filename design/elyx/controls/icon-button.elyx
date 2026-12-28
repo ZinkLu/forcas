@@ -68,8 +68,8 @@ export iconButtonFloating = frame : iconButtonHover {
   top: 40px,
 
   glyph {
+    fill[0].color: colorTokens.ink.on-glass,
     width: 14px,
-    height: 14px,
-    fill[0].color: colorTokens.ink.on-glass
+    height: 14px
   }
 }

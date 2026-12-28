@@ -1,6 +1,8 @@
 import "tokens/colors.elyx" as colorTokens
 import "blocks/sheet-header.elyx" as headerBlock
 import "controls/badge.elyx" as badges
+import "controls/sidebar-subrow.elyx" as subrows
+import "controls/sidebar-row.elyx" as rows
 import "resources/assets/activity.svg" as watch
 import "blocks/message-cards.elyx" as messages
 import "blocks/activity-stack.elyx" as activity
@@ -10,8 +12,6 @@ import "blocks/new-task-panel.elyx" as add
 import "blocks/terminal-follow.elyx" as terminalBlock
 import "blocks/icon-rail.elyx" as railBlock
 import "blocks/window-shell.elyx" as shell
-import "controls/sidebar-row.elyx" as rows
-import "controls/sidebar-subrow.elyx" as subrows
 
 @variants(minimalCompanionHoverBot)
 export minimalCompanionZen = frame : shell.windowShellMinimal {
@@ -105,9 +105,9 @@ export minimalCompanionHoverProjects = frame : minimalCompanionZen {
     conversationStream {
       overrides: [
         insert(live, after = .nil),
-        remove(minimalCompanionZen.msgUser),
+        remove(minimalCompanionZen.liquidStream),
         remove(minimalCompanionZen.trail),
-        remove(minimalCompanionZen.liquidStream)
+        remove(minimalCompanionZen.msgUser)
       ]
     }
 
@@ -133,7 +133,10 @@ export minimalCompanionHoverProjects = frame : minimalCompanionZen {
         capHover {
           trailingCluster {
             overrides: [
-              insert(openBtn, after = subrows.worktreeRailCapRemoteHover.addBtn),
+              insert(
+                openBtn,
+                after = subrows.worktreeRailCap.trailingCluster.hostTag
+              ),
               remove(subrows.worktreeRailCapRemoteHover.addBtn)
             ]
           }
@@ -235,8 +238,8 @@ export minimalCompanionCreateProject = frame : minimalCompanionHoverProjects {
   top: 896px,
   overrides: [
     insert(create, after = minimalCompanionZen.paper),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel2),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel1)
+    remove(minimalCompanionHoverProjects.hoverPopupLevel1),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel2)
   ],
 
   leftRail {
@@ -260,8 +263,8 @@ export minimalCompanionCreateLocked = frame : minimalCompanionHoverProjects {
   top: 896px,
   overrides: [
     insert(create, after = minimalCompanionZen.paper),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel2),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel1)
+    remove(minimalCompanionHoverProjects.hoverPopupLevel1),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel2)
   ],
 
   leftRail {
@@ -411,8 +414,19 @@ export minimalCompanionMainOnly = frame : minimalCompanionZen {
 
     @with-variant(headerBlock.sheetHeaderBotMain)
     sheetTopBar {
+      actionCluster {
+        overrides: [
+          remove(headerBlock.hdr.headerActions.portsTrigger),
+          remove(headerBlock.hdr.headerActions.workersTrigger)
+        ]
+      }
+
       titleCluster {
         botBadge {
+          bName {
+            contents: "infra-watch"
+          }
+
           bIco {
             @with-variant(badges.avatarTile)
             avatarBg {
@@ -421,18 +435,7 @@ export minimalCompanionMainOnly = frame : minimalCompanionZen {
               }
             }
           }
-
-          bName {
-            contents: "infra-watch"
-          }
         }
-      }
-
-      actionCluster {
-        overrides: [
-          remove(headerBlock.hdr.headerActions.portsTrigger),
-          remove(headerBlock.hdr.headerActions.workersTrigger)
-        ]
       }
     }
   }

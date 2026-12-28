@@ -126,12 +126,12 @@ export botChatRowSelectedNeedsYou = frame : botChatRowSelected {
     overrides: [insert(dot, after = .nil)]
   }
 
-  chatTitle {
-    font-style: "Medium"
-  }
-
   chatGlyph {
     fill[0].color: colorTokens.ink.primary
+  }
+
+  chatTitle {
+    font-style: "Medium"
   }
 
   dot = frame : dots.statusDotNeedsYou {}
@@ -254,12 +254,12 @@ export projectSessionRowSelectedRunning = frame : projectSessionRowSelected {
     overrides: [insert(dot, after = .nil)]
   }
 
-  sessionTitle {
-    contents: "Phase 0 architecture"
-  }
-
   sessionGlyph {
     contents: claudeIcon
+  }
+
+  sessionTitle {
+    contents: "Phase 0 architecture"
   }
 
   dot = frame : dots.statusDotRunning {}
@@ -273,13 +273,13 @@ export projectSessionRowSelectedNeedsYou = frame : projectSessionRowSelected {
     overrides: [insert(dot, after = .nil)]
   }
 
+  sessionGlyph {
+    contents: claudeIcon
+  }
+
   sessionTitle {
     contents: "Phase 0 architecture",
     font-style: "Medium"
-  }
-
-  sessionGlyph {
-    contents: claudeIcon
   }
 
   dot = frame : dots.statusDotNeedsYou {}
@@ -369,16 +369,17 @@ worktreeHost = frame {
   }
 
   hostName = text : t.micro {
-    fill: colorTokens.ink.glass-caption,
     contents: "Local",
-    align: .center
+    align: .center,
+    fill[0].color: colorTokens.ink.glass-caption
   }
 }
 
 export worktreeHostRemote = frame : worktreeHost {
   left: 680px,
   top: 760px,
-  border: {color: colorTokens.border.subtle, width: lengthTokens.size.hairline},
+  border[0].color: colorTokens.border.subtle,
+  border[0].width: lengthTokens.size.hairline,
 
   hostIco {
     contents: serverIcon
@@ -411,10 +412,10 @@ prTag = frame {
   }
 
   prNum = text : t.microMono {
-    fill: colorTokens.ink.glass-caption,
     contents: "#42",
     font-features: .tabular-figures,
-    align: .center
+    align: .center,
+    fill[0].color: colorTokens.ink.glass-caption
   }
 }
 
@@ -449,8 +450,8 @@ export worktreeRailCap = frame {
 
   wtName = text : t.captionMono {
     meta: {lineLimit: 1, truncation: "tail"},
-    fill: colorTokens.ink.secondary,
-    contents: "main"
+    contents: "main",
+    fill[0].color: colorTokens.ink.secondary
   }
 
   trailingCluster = frame {
@@ -468,6 +469,11 @@ export worktreeRailCapRemote = frame : worktreeRailCap {
   left: 320px,
   top: 840px,
 
+  trailingCluster {
+    @with-variant(worktreeHostRemote)
+    hostTag {}
+  }
+
   wtIco {
     fill[0].color: colorTokens.accent.wt-rail-2-line,
     contents: branchIcon
@@ -475,11 +481,6 @@ export worktreeRailCapRemote = frame : worktreeRailCap {
 
   wtName {
     contents: "feat/notch"
-  }
-
-  trailingCluster {
-    @with-variant(worktreeHostRemote)
-    hostTag {}
   }
 }
 
@@ -541,8 +542,8 @@ export worktreeRailCapCollapsed = frame : worktreeRailCapPlain {
   }
 
   countText = text : t.microTabular {
-    fill: colorTokens.ink.glass-caption,
-    contents: "3"
+    contents: "3",
+    fill[0].color: colorTokens.ink.glass-caption
   }
 
   statusDot = frame : dots.statusDotNeedsYou {}
@@ -631,8 +632,8 @@ export worktreeIdleToggle = frame {
   }
 
   lbl = text : t.microTabular {
-    fill: colorTokens.ink.tertiary,
-    contents: "2 idle"
+    contents: "2 idle",
+    fill[0].color: colorTokens.ink.tertiary
   }
 }
 

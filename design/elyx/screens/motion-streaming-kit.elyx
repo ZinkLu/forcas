@@ -1,6 +1,7 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "controls/board-title.elyx" as boards
+import "controls/text.elyx" as t
 import "controls/status-dot.elyx" as dots
 import "blocks/activity-stack.elyx" as activity
 import "resources/assets/sparkles.svg" as thoughtIcon
@@ -20,7 +21,6 @@ import "blocks/sheet-header.elyx" as sheetHeaders
 import "blocks/worker-approvals.elyx" as decisions
 import "screens/companion-main.elyx" as mainScreen
 import "screens/preview-window.elyx" as visuals
-import "controls/text.elyx" as t
 
 runningStep = frame {
   left: 320px,
@@ -659,11 +659,11 @@ export motionStreamingKit = frame {
 
         stRunning = frame : sendStage {
           btn {
-            corner-radius: 8px,
-
             glyph {
               contents: stopSquareIcon
             }
+
+            corner-radius: 8px
           }
 
           stage {
@@ -673,13 +673,14 @@ export motionStreamingKit = frame {
 
         stStopping = frame : sendStage {
           btn {
-            corner-radius: 8px,
             opacity: 0.45,
             transform: [0.94, 0, 0, 0, 0.94, 0],
 
             glyph {
               contents: stopSquareIcon
             }
+
+            corner-radius: 8px
           }
 
           stage {
@@ -961,13 +962,12 @@ crossing = frame {
 
       timings = frame : messages.markdownReply {
         overrides: [
-          remove(messages.markdownReply.math),
-          remove(messages.markdownReply.testList),
-          remove(messages.markdownReply.code),
+          remove(messages.markdownReply.callout),
           remove(messages.markdownReply.divider),
-          remove(messages.markdownReply.callout)
-        ],
-        width: 564px
+          remove(messages.markdownReply.code),
+          remove(messages.markdownReply.testList),
+          remove(messages.markdownReply.math)
+        ]
       }
 
       visual = frame : messages.inlineVisualTrigger {
@@ -1133,7 +1133,24 @@ export composerRaisedEdge = frame : crossing {
   doc: "Two worker approvals, a queue and a three-line draft grow --canvas-inset-bottom smoothly over 230 ms. The 20 px bottom mask moves up with the floating dock.",
   meta: {distanceToBottom: 80, following: .false},
 
+  fixedArea {
+    overrides: [
+      insert(approvalStack, after = .nil),
+      insert(queuedDraft, after = approvalStack),
+      remove(crossing.fixedArea.input)
+    ]
+  }
+
   viewport {
+    latestButton {
+      bottom: 368px,
+      display: .visible
+    }
+
+    softEdge {
+      height: 364px
+    }
+
     transcript {
       overrides: [
         remove(crossing.viewport.transcript.timings),
@@ -1169,23 +1186,6 @@ export composerRaisedEdge = frame : crossing {
         }
       }
     }
-
-    latestButton {
-      bottom: 368px,
-      display: .visible
-    }
-
-    softEdge {
-      height: 364px
-    }
-  }
-
-  fixedArea {
-    overrides: [
-      remove(crossing.fixedArea.input),
-      insert(approvalStack, after = .nil),
-      insert(queuedDraft, after = approvalStack)
-    ]
   }
 
   approvalStack = frame : decisions.workerApprovalStack {

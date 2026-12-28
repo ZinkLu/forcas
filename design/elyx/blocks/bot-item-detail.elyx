@@ -1,18 +1,18 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "controls/action-button.elyx" as buttons
+import "controls/text.elyx" as t
 import "controls/file-icon.elyx" as files
 import "blocks/bot-items-drawer.elyx" as items
+import "resources/assets/external-open.svg" as openOrca
 import "resources/assets/check.svg" as check
+import "resources/assets/chevron-down.svg" as chevronDown
 import "resources/assets/claude.svg" as claude
 import "resources/assets/git-pr.svg" as pullRequest
 import "resources/assets/chat-bubble.svg" as chatBubble
 import "resources/assets/codex.svg" as codex
 import "resources/assets/edit.svg" as pencil
-import "controls/text.elyx" as t
-import "resources/assets/external-open.svg" as openOrca
 import "controls/header-group.elyx" as headers
-import "resources/assets/chevron-down.svg" as chevronDown
 
 // One linked thing, 24 pt high. A click opens it: a worker in the center pane, a file from the local cache,
 // a pull request in the browser, or a linked Bot chat. Only a worker carries a state mark.
@@ -41,8 +41,8 @@ export itemLink = frame {
 
   label = text : t.caption {
     meta: {lineLimit: 1, truncation: "tail"},
-    fill: c.ink.primary,
-    contents: "Fix the anchor"
+    contents: "Fix the anchor",
+    fill[0].color: c.ink.primary
   }
 
   state = frame : items.itemMarkProgress {}
@@ -75,7 +75,6 @@ export itemLinkDone = frame : itemLink {
 }
 
 export itemLinkPull = frame : itemLink {
-  overrides: [remove(itemLink.state)],
   meta: {
     click: "Open the pull request",
     source: "links.pr",
@@ -83,6 +82,7 @@ export itemLinkPull = frame : itemLink {
   },
   left: 520px,
   top: 40px,
+  overrides: [remove(itemLink.state)],
 
   glyph {
     fill[0].color: c.ink.secondary,
@@ -104,8 +104,8 @@ export itemLinkFile = frame : itemLink {
   top: 40px,
   overrides: [
     insert(kind, after = .nil),
-    remove(itemLink.glyph),
-    remove(itemLink.state)
+    remove(itemLink.state),
+    remove(itemLink.glyph)
   ],
 
   label {
@@ -116,10 +116,10 @@ export itemLinkFile = frame : itemLink {
 }
 
 export itemLinkChat = frame : itemLink {
-  overrides: [remove(itemLink.state)],
   meta: {click: "Switch to the linked Bot chat", source: "item.chat"},
   left: 864px,
   top: 40px,
+  overrides: [remove(itemLink.state)],
 
   glyph {
     fill[0].color: c.ink.secondary,
@@ -202,8 +202,8 @@ export itemEventComment = frame : itemEvent {
   comment = text : t.caption {
     meta: {lineLimit: 4, truncation: "tail"},
     width: 100%,
-    fill: c.ink.primary,
-    contents: "The anchor holds on Local. Checking a paired host next."
+    contents: "The anchor holds on Local. Checking a paired host next.",
+    fill[0].color: c.ink.primary
   }
 }
 
@@ -273,7 +273,7 @@ export itemChoiceSelected = frame : itemChoice {
   fill[0].color: c.accent.primary-soft,
 
   key {
-    overrides: [remove(itemChoice.key.digit), insert(mark, after = .nil)]
+    overrides: [insert(mark, after = .nil), remove(itemChoice.key.digit)]
   }
 
   mark = asset {
@@ -631,8 +631,8 @@ export rightDrawerItemProgress = frame {
       words = text : t.caption {
         meta: {lineLimit: 4, source: "doneMeans", truncation: "tail"},
         width: 100%,
-        fill: c.ink.primary,
-        contents: "A resumed chat keeps its place on Local and paired hosts."
+        contents: "A resumed chat keeps its place on Local and paired hosts.",
+        fill[0].color: c.ink.primary
       }
     }
 
@@ -728,14 +728,14 @@ export rightDrawerItemProgress = frame {
         e5 = frame : itemEvent {
           width: 100%,
 
-          rail {
-            overrides: [remove(itemEvent.rail.thread)]
-          }
-
           words {
             fact {
               contents: "Added by you · 2h"
             }
+          }
+
+          rail {
+            overrides: [remove(itemEvent.rail.thread)]
           }
         }
       }
@@ -759,14 +759,14 @@ export rightDrawerItemNeedsYou = frame : rightDrawerItemProgress {
         ],
 
         e3 {
-          rail {
-            overrides: [remove(itemEvent.rail.thread)]
-          }
-
           words {
             fact {
               contents: "PR #42 linked · 1h"
             }
+          }
+
+          rail {
+            overrides: [remove(itemEvent.rail.thread)]
           }
         }
 

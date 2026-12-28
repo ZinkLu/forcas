@@ -42,7 +42,7 @@ export rowActionActive = frame : rowAction {
 export rowActionHover = frame : rowAction {
   left: 1320px,
   top: 40px,
-  fill: colorTokens.surface.shell-selected,
+  fill[0].color: colorTokens.surface.shell-selected,
 
   glyph {
     fill[0].color: colorTokens.ink.primary
@@ -53,11 +53,9 @@ export rowActionHover = frame : rowAction {
 export rowActionOpen = frame : rowAction {
   left: 1400px,
   top: 40px,
-  fill: colorTokens.surface.lens-active,
-  border: {
-    color: colorTokens.accent.primary-border,
-    width: lengthTokens.size.hairline
-  },
+  border[0].color: colorTokens.accent.primary-border,
+  border[0].width: lengthTokens.size.hairline,
+  fill[0].color: colorTokens.surface.lens-active,
 
   glyph {
     fill[0].color: colorTokens.ink.primary
@@ -89,8 +87,8 @@ export rowChevron = asset {
 export rowChevronDown = asset : rowChevron {
   left: 1620px,
   top: 46px,
-  fill[0].color: colorTokens.ink.secondary,
-  contents: chevronDownIcon
+  contents: chevronDownIcon,
+  fill[0].color: colorTokens.ink.secondary
 }
 
 // One row for the head of every Bot, project and host group: a 20 pt avatar, a 12 pt title and 24 pt action slots.
@@ -276,9 +274,9 @@ export sidebarRowHover = frame : sidebarRow {
   }
 
   hostHint = text : t.microMono {
-    fill: colorTokens.ink.glass-caption,
     contents: "lab-1",
-    align: .center
+    align: .center,
+    fill[0].color: colorTokens.ink.glass-caption
   }
 
   moreBtn = frame : rowMore {}
@@ -410,9 +408,9 @@ export projectRow = frame : sidebarRow {
   // A bare figure. The worktree groups below already explain what it counts.
   wtCount = text : t.microTabular {
     meta: {accessibilityLabel: "2 worktrees"},
-    fill: colorTokens.ink.glass-caption,
     contents: "2",
-    align: .right
+    align: .right,
+    fill[0].color: colorTokens.ink.glass-caption
   }
 }
 
@@ -519,14 +517,14 @@ export hostRow = frame : sidebarRow {
     }
   }
 
-  titleText {
-    contents: "lab-1"
-  }
-
   trailingSlot {
     addBtn {
       meta: {help: "New Terminal"}
     }
+  }
+
+  titleText {
+    contents: "lab-1"
   }
 }
 

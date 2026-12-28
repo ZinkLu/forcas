@@ -10,14 +10,16 @@ housing = frame : notchScreens.housingWorkers {
   doc: "Start here. A MacBook camera housing.",
   left: 320px,
   top: 80px,
-  connections: [{target: fromHousing, label: "Click"}]
+  connections[0].label: "Click",
+  connections[0].target: fromHousing
 }
 
 menuBar = frame : notchScreens.menuBarClear {
   doc: "A display without a housing.",
   left: 1560px,
   top: 80px,
-  connections: [{target: fromMenuBar, label: "Click"}]
+  connections[0].label: "Click",
+  connections[0].target: fromMenuBar
 }
 
 rightEdge = frame : notchScreens.edgeRight {
@@ -25,9 +27,9 @@ rightEdge = frame : notchScreens.edgeRight {
   top: 80px,
 
   item {
-    connections: [
-      {target: fromRightEdge, label: "Click", route: [{x: 151px}, {y: 44px}]}
-    ]
+    connections[0].target: fromRightEdge,
+    connections[0].label: "Click",
+    connections[0].route: [{x: 151px}, {y: 44px}]
   }
 }
 
@@ -36,9 +38,9 @@ bottomEdge = frame : notchScreens.edgeBottom {
   top: 80px,
 
   item {
-    connections: [
-      {target: fromBottomEdge, label: "Click", route: [{y: -169px}]}
-    ]
+    connections[0].target: fromBottomEdge,
+    connections[0].label: "Click",
+    connections[0].route: [{y: -169px}]
   }
 }
 
@@ -93,7 +95,8 @@ unfold = frame : notchScreens.unfold {
 dragOut = frame : notchScreens.dragOut {
   left: 2056px,
   top: 2064px,
-  connections: [{target: poppedOut, label: "Past 84 pt"}]
+  connections[0].label: "Past 84 pt",
+  connections[0].target: poppedOut
 }
 
 poppedOut = frame : notchScreens.notchPoppedOut {

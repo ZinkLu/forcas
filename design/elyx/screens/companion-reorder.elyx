@@ -2,8 +2,8 @@ import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "controls/glass.elyx" as glass
 import "blocks/sidebar.elyx" as sidebars
-import "screens/companion-main.elyx" as main
 import "controls/text.elyx" as t
+import "screens/companion-main.elyx" as main
 
 // One level: its caption above a sidebar plate. Each level inserts its own list.
 reorderLevel = frame {
@@ -15,8 +15,8 @@ reorderLevel = frame {
   children: [caption, plate],
 
   caption = text : t.captionMedium {
-    fill: c.ink.secondary,
-    contents: "Level"
+    contents: "Level",
+    fill[0].color: c.ink.secondary
   }
 
   plate = frame {

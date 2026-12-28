@@ -6,6 +6,7 @@ import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
 import "resources/assets/antigravity.svg" as antigravityIcon
 import "resources/assets/bot.svg" as botIcon
+import "controls/text.elyx" as t
 import "controls/traffic-lights.elyx" as chrome
 import "resources/assets/plus.svg" as plusIcon
 import "controls/sidebar-subrow.elyx" as subrows
@@ -20,7 +21,6 @@ import "resources/assets/search.svg" as searchIcon
 import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
 import "resources/assets/chart.svg" as chartIcon
 import "controls/menu.elyx" as menus
-import "controls/text.elyx" as t
 import "controls/icon-button.elyx" as buttons
 
 // One mode in the rail capsule.
@@ -243,7 +243,8 @@ export iconRailBots = frame {
       width: lengthTokens.size.icon-button,
       height: .auto,
       max-height: 120px,
-      layout: {stack: {direction: .column, align-items: .stretch}},
+      layout.stack.align-items: .stretch,
+      layout.stack.direction: .column,
       overrides: [insert(maskGroup, after = .nil)],
 
       maskGroup = frame {
@@ -333,9 +334,9 @@ export iconRailProjects = frame : iconRailBots {
       insert(projFireside, after = projForcasHover),
       insert(projOrca, after = projFireside),
       insert(projPuzle, after = projOrca),
+      remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item3Idle),
       remove(iconRailBots.level1Stack.itemUnread),
-      remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item2NeedsYou),
       remove(iconRailBots.level1Stack.item1Active)
     ],
@@ -417,9 +418,9 @@ export iconRailTerm = frame : iconRailBots {
       insert(hostRemoteHover, after = .nil),
       insert(hostLocal, after = hostRemoteHover),
       insert(hostJump, after = hostLocal),
+      remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item3Idle),
       remove(iconRailBots.level1Stack.itemUnread),
-      remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item2NeedsYou),
       remove(iconRailBots.level1Stack.item1Active)
     ],
@@ -500,10 +501,10 @@ export iconRailUsageSingle = frame : iconRailBots {
         usageStack {
           overrides: [
             remove(
-              iconRailBots.bottomActions.usageViewport.maskGroup.usageStack.second
+              iconRailBots.bottomActions.usageViewport.maskGroup.usageStack.third
             ),
             remove(
-              iconRailBots.bottomActions.usageViewport.maskGroup.usageStack.third
+              iconRailBots.bottomActions.usageViewport.maskGroup.usageStack.second
             )
           ]
         }
@@ -551,8 +552,8 @@ export iconRailSticky = frame : iconRailBots {
   padding-bottom: 8px,
   layout.grid.rows: [.auto, 1fr],
   overrides: [
-    remove(iconRailBots.trafficMini),
-    remove(iconRailBots.bottomActions)
+    remove(iconRailBots.bottomActions),
+    remove(iconRailBots.trafficMini)
   ]
 }
 
@@ -561,11 +562,11 @@ export iconRailStickyNeedsYou = frame : iconRailSticky {
   top: 856px,
 
   level1Stack {
-    @with-variant(railItem)
-    item1Active {}
-
     @with-variant(railItemOn)
     item2NeedsYou {}
+
+    @with-variant(railItem)
+    item1Active {}
   }
 }
 
@@ -582,6 +583,9 @@ export railPopupProjectForcas = frame : menus.floatingPanel {
     insert(wtNotchBlock, after = wtMainBlock),
     insert(idleToggleWrap, after = wtNotchBlock)
   ],
+
+  @with-variant(glass.hoverLens)
+  panel {}
 
   popHeader = frame {
     width: 100%,
@@ -610,8 +614,8 @@ export railPopupProjectForcas = frame : menus.floatingPanel {
 
     wtCount = text : t.microTabular {
       meta: {accessibilityLabel: "4 worktrees"},
-      fill: colorTokens.ink.on-glass,
-      contents: "4"
+      contents: "4",
+      fill[0].color: colorTokens.ink.on-glass
     }
 
     addProjectTask = frame {
@@ -754,9 +758,6 @@ export railPopupProjectForcas = frame : menus.floatingPanel {
       width: 100%
     }
   }
-
-  @with-variant(glass.hoverLens)
-  panel {}
 }
 
 @variants(emptyHost, railPopupHostIdle)
@@ -769,6 +770,9 @@ export railPopupHostRemote = frame : menus.floatingPanel {
     insert(sep, after = popHeader),
     insert(termList, after = sep)
   ],
+
+  @with-variant(glass.hoverLens)
+  panel {}
 
   popHeader = frame {
     width: 100%,
@@ -850,9 +854,6 @@ export railPopupHostRemote = frame : menus.floatingPanel {
       }
     }
   }
-
-  @with-variant(glass.hoverLens)
-  panel {}
 }
 
 @variants(railPopupBotMainChat, railPopupBotMainOnly)
@@ -867,6 +868,9 @@ export railPopupBotForcass = frame : menus.floatingPanel {
     insert(sep, after = popHeader),
     insert(chatList, after = sep)
   ],
+
+  @with-variant(glass.hoverLens)
+  panel {}
 
   popHeader = frame {
     meta: {help: "Main Chat", primaryAction: "openMainChat"},
@@ -947,9 +951,6 @@ export railPopupBotForcass = frame : menus.floatingPanel {
       }
     }
   }
-
-  @with-variant(glass.hoverLens)
-  panel {}
 }
 
 // The Main Chat is the open chat.
@@ -988,14 +989,14 @@ export railPopupBotMainChat = frame : railPopupBotForcass {
 }
 
 export railPopupBotMainOnly = frame : railPopupBotForcass {
-  overrides: [
-    remove(railPopupBotForcass.sep),
-    remove(railPopupBotForcass.chatList)
-  ],
   doc: "No side chats. The header stands alone with its + and no empty-state copy.",
   meta: {chatList: "side chats", mainChat: "header", sideChats: 0},
   left: 2016px,
   top: 792px,
+  overrides: [
+    remove(railPopupBotForcass.chatList),
+    remove(railPopupBotForcass.sep)
+  ],
 
   popHeader {
     bIco {
@@ -1009,12 +1010,12 @@ export railPopupBotMainOnly = frame : railPopupBotForcass {
 }
 
 export emptyHost = frame : railPopupHostRemote {
+  left: 1440px,
+  top: 640px,
   overrides: [
     remove(railPopupHostRemote.sep),
     remove(railPopupHostRemote.termList)
   ],
-  left: 1440px,
-  top: 640px,
 
   popHeader {
     hIco {
@@ -1034,8 +1035,8 @@ export longProjectList = frame : railPopupProjectForcas {
   overrides: [
     insert(viewport, after = railPopupProjectForcas.sep),
     remove(railPopupProjectForcas.idleToggleWrap),
-    remove(railPopupProjectForcas.wtMainBlock),
-    remove(railPopupProjectForcas.wtNotchBlock)
+    remove(railPopupProjectForcas.wtNotchBlock),
+    remove(railPopupProjectForcas.wtMainBlock)
   ],
 
   viewport = frame {
@@ -1365,11 +1366,9 @@ export railAddButton = frame {
 export railAddButtonOpen = frame : railAddButton {
   left: 960px,
   top: 2240px,
-  fill: colorTokens.surface.lens-active,
-  border: {
-    color: colorTokens.accent.primary-border,
-    width: lengthTokens.size.hairline
-  },
+  border[0].color: colorTokens.accent.primary-border,
+  border[0].width: lengthTokens.size.hairline,
+  fill[0].color: colorTokens.surface.lens-active,
 
   glyph {
     fill[0].color: colorTokens.ink.primary

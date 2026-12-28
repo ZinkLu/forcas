@@ -14,25 +14,17 @@ portsOpen = frame : needsYouScreens.companionNeedsYouPorts {
 
   ports {
     addRow {
-      hostSelect {
-        connections: [
-          {
-            target: chooseHost,
-            label: "Host",
-            label-position: 0.525,
-            route: [{y: 67px, near: -398px}, {x: -10px}]
-          }
-        ]
+      addBtn {
+        connections[0].target: starting,
+        connections[0].label: "+",
+        connections[0].route: [{x: -517px}, {y: -158px}, {x: 191px}]
       }
 
-      addBtn {
-        connections: [
-          {
-            target: starting,
-            label: "+",
-            route: [{x: -517px}, {y: -158px}, {x: 191px}]
-          }
-        ]
+      hostSelect {
+        connections[0].target: chooseHost,
+        connections[0].label: "Host",
+        connections[0].label-position: 0.525,
+        connections[0].route: [{y: 67px, near: -398px}, {x: -10px}]
       }
     }
   }
@@ -51,7 +43,8 @@ missingHost = frame : portsBlocks.portsMissingHost {
 starting = frame : portsBlocks.portsStarting {
   left: 2168px,
   top: 80px,
-  connections: [{target: conflict, label: "Port is taken"}]
+  connections[0].label: "Port is taken",
+  connections[0].target: conflict
 }
 
 conflict = frame : portsBlocks.portsConflict {

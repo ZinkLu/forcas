@@ -89,7 +89,11 @@ export trafficLightsHover = frame : trafficLights {
   top: 120px,
 
   @with-variant(trafficLightHover)
-  closeButton {}
+  centerButton {
+    trafficLightHover.glyph {
+      contents: centerIcon
+    }
+  }
 
   @with-variant(trafficLightHover)
   minimizeButton {
@@ -99,11 +103,7 @@ export trafficLightsHover = frame : trafficLights {
   }
 
   @with-variant(trafficLightHover)
-  centerButton {
-    trafficLightHover.glyph {
-      contents: centerIcon
-    }
-  }
+  closeButton {}
 }
 
 @variants(trafficLightsRailHover)
@@ -121,14 +121,14 @@ export trafficLightsRailHover = frame : trafficLightsRail {
   top: 40px,
 
   @with-variant(trafficLightHover)
-  closeButton {}
-
-  @with-variant(trafficLightHover)
   minimizeButton {
     trafficLightHover.glyph {
       contents: minimizeIcon
     }
   }
+
+  @with-variant(trafficLightHover)
+  closeButton {}
 }
 
 // 44 pt, level with the content header. The first light shares the avatar column at x 20.
@@ -177,9 +177,9 @@ export windowChromeTop = frame {
     }
 
     lbl = text : t.microMedium {
-      fill: colorTokens.ink.on-glass,
       contents: "New",
-      align: .center
+      align: .center,
+      fill[0].color: colorTokens.ink.on-glass
     }
   }
 }

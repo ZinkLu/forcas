@@ -77,15 +77,15 @@ export drawerTabsItems = frame : drawerTabs {
   left: 40px,
   top: 100px,
 
-  @with-variant(segments.segment)
-  filesTab {}
-
   @with-variant(segments.segmentOn)
   itemsTab {
     segments.segmentOn.thumb {
       filter[0].visible: .true
     }
   }
+
+  @with-variant(segments.segment)
+  filesTab {}
 }
 
 export drawerTabsItemsQuiet = frame : drawerTabsItems {

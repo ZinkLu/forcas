@@ -4,19 +4,19 @@ import "tokens/fonts.elyx" as f
 import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claude
 import "resources/assets/codex.svg" as codex
+import "controls/text.elyx" as t
 import "controls/glass.elyx" as glass
 import "controls/header-group.elyx" as hdr
 import "controls/icon-button.elyx" as buttons
 import "controls/action-button.elyx" as actions
 import "controls/sidebar-subrow.elyx" as leaves
 import "resources/assets/swift.svg" as swift
-import "resources/assets/plus.svg" as plus
 import "resources/assets/server.svg" as server
 import "resources/assets/laptop.svg" as laptop
 import "resources/assets/repo.svg" as repo
 import "resources/assets/chevron-down.svg" as down
+import "resources/assets/plus.svg" as plus
 import "resources/assets/activity.svg" as activity
-import "controls/text.elyx" as t
 import "controls/menu.elyx" as menus
 
 // The bar above every chat, terminal and worker. Both capsules come from controls/header-group.elyx.
@@ -128,8 +128,8 @@ export sheetHeaderBot = frame : sheetHeader {
 
     bName = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.secondary,
-      contents: "forcass"
+      contents: "forcass",
+      fill[0].color: c.ink.secondary
     }
   }
 }
@@ -215,15 +215,15 @@ export sheetHeaderBotMain = frame : sheetHeaderBot {
   titleCluster {
     overrides: [remove(sheetHeader.titleCluster.rule)],
 
+    sessionCluster {
+      overrides: [remove(sheetHeader.titleCluster.sessionCluster.sessionTitle)],
+      padding-left: 0px
+    }
+
     botBadge {
       bName {
         fill[0].color: c.ink.primary
       }
-    }
-
-    sessionCluster {
-      overrides: [remove(sheetHeader.titleCluster.sessionCluster.sessionTitle)],
-      padding-left: 0px
     }
   }
 }
@@ -282,8 +282,8 @@ export sheetHeaderWorker = frame : sheetHeader {
 
     identity = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.secondary,
-      contents: "Atlas · Codex"
+      contents: "Atlas · Codex",
+      fill[0].color: c.ink.secondary
     }
   }
 }
@@ -340,8 +340,8 @@ export sheetHeaderWorkerDone = frame : sheetHeaderWorker {
     }
 
     countdown = text : t.labelTabular {
-      fill: c.ink.secondary,
-      contents: "1:42"
+      contents: "1:42",
+      fill[0].color: c.ink.secondary
     }
   }
 }
@@ -384,6 +384,10 @@ export sheetHeaderWorkerReadOnly = frame : sheetHeaderWorker {
   left: 320px,
   top: 1104px,
 
+  actionCluster {
+    overrides: [remove(hdr.headerActions.workersTrigger)]
+  }
+
   titleCluster {
     sessionCluster {
       overrides: [
@@ -403,10 +407,6 @@ export sheetHeaderWorkerReadOnly = frame : sheetHeaderWorker {
         contents: "Leo · Codex"
       }
     }
-  }
-
-  actionCluster {
-    overrides: [remove(hdr.headerActions.workersTrigger)]
   }
 
   readOnly = text : t.micro {
@@ -435,6 +435,10 @@ export sheetHeaderWorktreeAgent = frame : sheetHeader {
   left: 320px,
   top: 1296px,
 
+  actionCluster {
+    overrides: [remove(hdr.headerActions.workersTrigger)]
+  }
+
   titleCluster {
     overrides: [insert(worktreeBadge, after = sheetHeader.titleCluster.lens)],
 
@@ -445,10 +449,6 @@ export sheetHeaderWorktreeAgent = frame : sheetHeader {
         contents: "Phase 0 architecture"
       }
     }
-  }
-
-  actionCluster {
-    overrides: [remove(hdr.headerActions.workersTrigger)]
   }
 
   worktreeBadge = frame {
@@ -468,8 +468,8 @@ export sheetHeaderWorktreeAgent = frame : sheetHeader {
 
     wtPath = text : t.labelMedium {
       meta: {lineLimit: 1, truncation: "tail"},
-      fill: c.ink.secondary,
-      contents: "Forcas / main"
+      contents: "Forcas / main",
+      fill[0].color: c.ink.secondary
     }
 
     wtHost = text : t.micro {
@@ -588,12 +588,14 @@ export sheetHeaderWildTerminal = frame : sheetHeader {
   meta: {drawerRoot: "terminal.cwd", title: "Switch Terminal"},
   left: 320px,
   top: 1872px,
+  border[0].color: c.terminal.header-line,
+  border[0].sides: .bottom,
+  border[0].width: l.size.hairline,
   fill[0].color: c.terminal.bg,
-  border: {
-    color: c.terminal.header-line,
-    width: l.size.hairline,
-    sides: .bottom
-  },
+
+  actionCluster {
+    overrides: [remove(hdr.headerActions.workersTrigger)]
+  }
 
   titleCluster {
     overrides: [insert(hostBadge, after = sheetHeader.titleCluster.lens)],
@@ -605,10 +607,6 @@ export sheetHeaderWildTerminal = frame : sheetHeader {
         contents: "htop · gpu check"
       }
     }
-  }
-
-  actionCluster {
-    overrides: [remove(hdr.headerActions.workersTrigger)]
   }
 
   hostBadge = frame {
@@ -627,8 +625,8 @@ export sheetHeaderWildTerminal = frame : sheetHeader {
     }
 
     hTxt = text : t.labelMedium {
-      fill: c.ink.secondary,
-      contents: "lab-1"
+      contents: "lab-1",
+      fill[0].color: c.ink.secondary
     }
   }
 
@@ -670,8 +668,11 @@ export sessionListPopover = frame : menus.floatingPanel {
   left: 1280px,
   top: 48px,
   width: 240px,
+  padding-top: 8px,
+  padding-left: 8px,
+  padding-bottom: 8px,
+  padding-right: 8px,
   layout.stack.item-gap: 4px,
-  padding: 8px,
   overrides: [
     insert(groupHeader, after = menus.floatingPanel.panel),
     insert(sessions, after = groupHeader)
@@ -762,10 +763,10 @@ export sessionListPopover = frame : menus.floatingPanel {
 }
 
 export sessionListEmpty = frame : sessionListPopover {
-  overrides: [remove(sessionListPopover.sessions)],
   doc: "No side chats yet. Only the Bot row and + remain.",
   left: 1280px,
-  top: 296px
+  top: 296px,
+  overrides: [remove(sessionListPopover.sessions)]
 }
 
 export sessionListProjects = frame : menus.floatingPanel {
@@ -774,8 +775,11 @@ export sessionListProjects = frame : menus.floatingPanel {
   left: 1840px,
   top: 48px,
   width: 240px,
+  padding-top: 8px,
+  padding-left: 8px,
+  padding-bottom: 8px,
+  padding-right: 8px,
   layout.stack.item-gap: 4px,
-  padding: 8px,
   overrides: [
     insert(groupHeader, after = menus.floatingPanel.panel),
     insert(groupedSessions, after = groupHeader)
@@ -808,8 +812,8 @@ export sessionListProjects = frame : menus.floatingPanel {
     }
 
     wtCount = text : t.microTabular {
-      fill: c.ink.on-glass,
-      contents: "4"
+      contents: "4",
+      fill[0].color: c.ink.on-glass
     }
 
     newTask = frame : buttons.iconButton {
@@ -897,8 +901,11 @@ export chatMenu = frame : menus.floatingPanel {
   left: 1280px,
   top: 416px,
   width: 208px,
+  padding-top: 8px,
+  padding-left: 8px,
+  padding-bottom: 8px,
+  padding-right: 8px,
   layout.stack.item-gap: 4px,
-  padding: 8px,
   overrides: [
     insert(reveal, after = menus.floatingPanel.panel),
     insert(openInOrca, after = reveal),
@@ -912,8 +919,8 @@ export chatMenu = frame : menus.floatingPanel {
   }
 
   openInOrca = frame : menuRow {
-    overrides: [remove(menuRow.keys)],
     width: 100%,
+    overrides: [remove(menuRow.keys)],
 
     label {
       contents: "Open in Orca"
@@ -954,9 +961,9 @@ export chatMenuClosed = frame : chatMenu {
     insert(message, after = menus.floatingPanel.panel),
     insert(undo, after = message),
     remove(chatMenu.close),
-    remove(chatMenu.openInOrca),
     remove(chatMenu.reveal),
-    remove(chatMenu.rule)
+    remove(chatMenu.rule),
+    remove(chatMenu.openInOrca)
   ],
 
   @with-variant(glass.compactPanel)
@@ -990,9 +997,9 @@ export chatMenuBot = frame : chatMenu {
   }
 
   editAvatar = frame : menuRow {
-    overrides: [remove(menuRow.keys)],
     width: 100%,
     fill[0].color: c.surface.shell-hover,
+    overrides: [remove(menuRow.keys)],
 
     label {
       contents: "Change Avatar…"
@@ -1000,8 +1007,8 @@ export chatMenuBot = frame : chatMenu {
   }
 
   deleteBot = frame : menuRow {
-    overrides: [remove(menuRow.keys)],
     width: 100%,
+    overrides: [remove(menuRow.keys)],
 
     label {
       fill[0].color: c.accent.error,

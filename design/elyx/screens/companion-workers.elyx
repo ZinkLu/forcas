@@ -1,25 +1,25 @@
 import "tokens/colors.elyx" as c
 import "controls/status-dot.elyx" as dots
 import "controls/action-button.elyx" as buttons
+import "controls/text.elyx" as t
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexGlyph
 import "resources/assets/antigravity.svg" as antigravityIcon
 import "resources/assets/bot.svg" as botIcon
 import "resources/assets/terminal.svg" as runIcon
 import "screens/companion-main.elyx" as main
-import "blocks/sidebar.elyx" as sidebarBlock
+import "blocks/window-shell.elyx" as shell
 import "blocks/sheet-header.elyx" as headers
+import "blocks/composer.elyx" as composer
+import "blocks/harness-menu.elyx" as harness
+import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/activity-stack.elyx" as activity
 import "blocks/message-cards.elyx" as messages
-import "blocks/composer.elyx" as composer
 import "blocks/worker-approvals.elyx" as decisions
 import "blocks/workers-popover.elyx" as workers
 import "blocks/notch-dock.elyx" as notch
-import "blocks/terminal-follow.elyx" as terminalBlock
 import "blocks/decision-cards.elyx" as cards
-import "blocks/harness-menu.elyx" as harness
-import "controls/text.elyx" as t
-import "blocks/window-shell.elyx" as shell
+import "blocks/terminal-follow.elyx" as terminalBlock
 
 // Workers live in the header count, the history and their own views. Nothing sits between the header and the history.
 @variants(
@@ -35,6 +35,15 @@ export companionWorkers = frame : main.companionChat {
   top: 80px,
 
   paper {
+    composerDock {
+      @with-variant(composer.composerFocused)
+      activeComposer {
+        draftInput {
+          contents: "Compare the slowest run with main."
+        }
+      }
+    }
+
     conversationStream {
       overrides: [
         insert(mira, after = main.companionChat.trail),
@@ -49,15 +58,6 @@ export companionWorkers = frame : main.companionChat {
           msgText {
             contents: "Check scroll restoration, load times and keyboard focus."
           }
-        }
-      }
-    }
-
-    composerDock {
-      @with-variant(composer.composerFocused)
-      activeComposer {
-        draftInput {
-          contents: "Compare the slowest run with main."
         }
       }
     }
@@ -101,9 +101,6 @@ export companionWorkers = frame : main.companionChat {
   atlas = frame : dispatchRow {}
 
   reed = frame : dispatchRow {
-    @with-variant(activity.stepConnectorStreamLast)
-    connector {}
-
     card {
       meta: {
         card: "agent-start",
@@ -119,23 +116,26 @@ export companionWorkers = frame : main.companionChat {
           }
         }
 
-        name {
-          contents: "Reed"
-        }
-
         time {
           contents: "14:31"
         }
-      }
 
-      task {
-        contents: "Test keyboard navigation."
+        name {
+          contents: "Reed"
+        }
       }
 
       progress {
         contents: "Checking keyboard focus."
       }
+
+      task {
+        contents: "Test keyboard navigation."
+      }
     }
+
+    @with-variant(activity.stepConnectorStreamLast)
+    connector {}
   }
 
   reply = frame : messages.assistantMessageRow {
@@ -165,7 +165,6 @@ export companionWorkersOpen = frame : companionWorkers {
   }
 
   workersList = frame : workers.workersPopover {
-    doc: .nil,
     top: 40px,
     right: 16px,
     ignore-stack: .true,
@@ -240,33 +239,33 @@ export companionWorkerView = frame : main.companionChat {
     meta: {card: "worker-task", source: "orchestration.sessionWorkers"},
     width: 100%,
 
+    avatar {
+      glyph {
+        contents: botIcon
+      }
+    }
+
     bubble {
+      result {
+        summary {
+          contents: "Compare five runs with main and report the median."
+        }
+
+        subject {
+          contents: "Profile history loading"
+        }
+      }
+
       header {
         overrides: [remove(messages.workerCallbackRow.bubble.header.chev)],
-
-        sender {
-          contents: "forcass"
-        }
 
         source {
           contents: "Task · #3"
         }
-      }
 
-      result {
-        subject {
-          contents: "Profile history loading"
+        sender {
+          contents: "forcass"
         }
-
-        summary {
-          contents: "Compare five runs with main and report the median."
-        }
-      }
-    }
-
-    avatar {
-      glyph {
-        contents: botIcon
       }
     }
   }
@@ -511,8 +510,8 @@ export companionWorkersCleared = frame : companionWorkers {
         insert(grant, after = companionWorkers.atlas),
         insert(denial, after = grant),
         insert(report, after = denial),
-        remove(companionWorkers.mira),
-        remove(companionWorkers.reed)
+        remove(companionWorkers.reed),
+        remove(companionWorkers.mira)
       ],
 
       receipt {
@@ -559,20 +558,20 @@ export companionWorkerFailed = frame : companionWorkersCleared {
     conversationStream {
       overrides: [
         insert(failure, after = companionWorkersCleared.report),
-        remove(companionWorkers.atlas),
+        remove(companionWorkersCleared.denial),
         remove(companionWorkersCleared.grant),
-        remove(companionWorkersCleared.denial)
+        remove(companionWorkers.atlas)
       ],
-
-      reply {
-        summary {
-          contents: "Atlas is done. The release build failed on gpu-01."
-        }
-      }
 
       receipt {
         result {
           contents: "Completed in 9s · 14:42"
+        }
+      }
+
+      reply {
+        summary {
+          contents: "Atlas is done. The release build failed on gpu-01."
         }
       }
     }
@@ -628,9 +627,9 @@ export companionProviderOnly = frame : companionWorkers {
     conversationStream {
       overrides: [
         insert(provider, after = main.companionChat.trail),
-        remove(companionWorkers.mira),
+        remove(companionWorkers.reed),
         remove(companionWorkers.atlas),
-        remove(companionWorkers.reed)
+        remove(companionWorkers.mira)
       ],
 
       reply {
@@ -674,22 +673,22 @@ export stickyWorkerSummary = frame : notch.stickyPanel {
     conversation {
       overrides: [
         insert(approvals, after = notch.stickyPanel.sheet.conversation.answer),
-        remove(notch.stickyPanel.sheet.conversation.steps),
+        remove(notch.stickyPanel.sheet.conversation.live),
         remove(notch.stickyPanel.sheet.conversation.followUp),
-        remove(notch.stickyPanel.sheet.conversation.live)
+        remove(notch.stickyPanel.sheet.conversation.steps)
       ],
+
+      answer {
+        detail {
+          contents: "Mira needs to run the UI tests. Atlas needs to save a trace."
+        }
+      }
 
       question {
         bubble {
           msgText {
             contents: "Check scroll restoration and load times."
           }
-        }
-      }
-
-      answer {
-        detail {
-          contents: "Mira needs to run the UI tests. Atlas needs to save a trace."
         }
       }
     }
@@ -749,20 +748,26 @@ export companionBotOwnStatus = frame : companionWorkersAttention {
     conversationStream {
       overrides: [remove(companionWorkers.reed)],
 
+      reply {
+        summary {
+          contents: "The snapshots and the scroll check are waiting for your answers."
+        }
+      }
+
       atlas {
         card {
-          header {
-            name {
-              contents: "Iris"
-            }
+          progress {
+            contents: "Which branch should I use?"
           }
 
           task {
             contents: "Check transcript scrolling."
           }
 
-          progress {
-            contents: "Which branch should I use?"
+          header {
+            name {
+              contents: "Iris"
+            }
           }
         }
 
@@ -772,19 +777,13 @@ export companionBotOwnStatus = frame : companionWorkersAttention {
 
       mira {
         card {
-          task {
-            contents: "Update the transcript snapshots."
-          }
-
           progress {
             contents: "Can I write the new snapshots?"
           }
-        }
-      }
 
-      reply {
-        summary {
-          contents: "The snapshots and the scroll check are waiting for your answers."
+          task {
+            contents: "Update the transcript snapshots."
+          }
         }
       }
 
@@ -822,23 +821,23 @@ export companionMiraApproval = frame : companionWorkerView {
         remove(companionWorkerView.current)
       ],
 
-      assignment {
-        bubble {
-          result {
-            subject {
-              contents: "Update snapshots"
-            }
-
-            summary {
-              contents: "Update the transcript snapshots."
-            }
-          }
-        }
-      }
-
       reply {
         summary {
           contents: "The new transcript image is ready to save."
+        }
+      }
+
+      assignment {
+        bubble {
+          result {
+            summary {
+              contents: "Update the transcript snapshots."
+            }
+
+            subject {
+              contents: "Update snapshots"
+            }
+          }
         }
       }
     }
@@ -869,25 +868,24 @@ export companionMiraApproval = frame : companionWorkerView {
   }
 
   permission = frame : cards.approvalCard {
-    doc: .nil,
     width: 100%,
-
-    command {
-      line1 {
-        contents: "Write Tests/ForcasTests/Snapshots/Transcript.png"
-      }
-
-      line2 {
-        contents: "Forcas · main"
-      }
-    }
 
     footer {
       actions {
         overrides: [
-          remove(cards.approvalCard.always),
-          remove(cards.approvalCard.never)
+          remove(cards.approvalCard.never),
+          remove(cards.approvalCard.always)
         ]
+      }
+    }
+
+    command {
+      line2 {
+        contents: "Forcas · main"
+      }
+
+      line1 {
+        contents: "Write Tests/ForcasTests/Snapshots/Transcript.png"
       }
     }
 
@@ -938,23 +936,23 @@ export companionIrisQuestion = frame : companionWorkerView {
         remove(companionWorkerView.current)
       ],
 
-      assignment {
-        bubble {
-          result {
-            subject {
-              contents: "Check transcript scrolling"
-            }
-
-            summary {
-              contents: "Check transcript scrolling on the current branch."
-            }
-          }
-        }
-      }
-
       reply {
         summary {
           contents: "Two branches change this file."
+        }
+      }
+
+      assignment {
+        bubble {
+          result {
+            summary {
+              contents: "Check transcript scrolling on the current branch."
+            }
+
+            subject {
+              contents: "Check transcript scrolling"
+            }
+          }
         }
       }
     }
@@ -965,15 +963,15 @@ export companionIrisQuestion = frame : companionWorkerView {
       }
 
       titleCluster {
-        headers.sheetHeaderWorker.workerBadge {
-          identity {
-            contents: "Iris · Codex"
-          }
-        }
-
         sessionCluster {
           sessionTitle {
             contents: "Check transcript scrolling"
+          }
+        }
+
+        headers.sheetHeaderWorker.workerBadge {
+          identity {
+            contents: "Iris · Codex"
           }
         }
       }
@@ -986,8 +984,8 @@ export companionIrisQuestion = frame : companionWorkerView {
     footer {
       actions {
         overrides: [
-          remove(cards.decisionCard.footer.actions.back),
-          remove(cards.askQuestionCard.skip)
+          remove(cards.askQuestionCard.skip),
+          remove(cards.decisionCard.footer.actions.back)
         ]
       }
 
@@ -998,21 +996,21 @@ export companionIrisQuestion = frame : companionWorkerView {
       }
     }
 
-    heading {
-      top {
-        name {
-          title {
-            contents: "Which branch should I use?"
-          }
-        }
-      }
-    }
-
     options {
       reply {
         words {
           answer {
             contents: "feat/transcript"
+          }
+        }
+      }
+    }
+
+    heading {
+      top {
+        name {
+          title {
+            contents: "Which branch should I use?"
           }
         }
       }
@@ -1047,9 +1045,6 @@ export protocolMailWaiting = frame : companionWorkersCleared {
   left: 320px,
   top: 2480px,
 
-  @with-variant(sidebarBlock.sidebarBots)
-  leftSidebar {}
-
   paper {
     composerDock {
       overrides: [insert(personal, after = .nil)],
@@ -1062,20 +1057,24 @@ export protocolMailWaiting = frame : companionWorkersCleared {
       overrides: [
         insert(mail, after = companionWorkers.atlas),
         insert(turn, after = companionWorkers.reply),
-        remove(companionWorkersCleared.grant),
+        remove(companionWorkers.receipt),
         remove(companionWorkersCleared.denial),
         remove(companionWorkersCleared.report),
-        remove(companionWorkers.receipt)
+        remove(companionWorkersCleared.grant)
       ],
-      layout.stack.justify-content: .start,
 
       reply {
         summary {
           contents: "I’m reviewing the last two runs before updating the pull request."
         }
       }
+
+      layout.stack.justify-content: .start
     }
   }
+
+  @with-variant(sidebarBlock.sidebarBots)
+  leftSidebar {}
 
   mail = frame : messages.agentMailWaiting {
     width: 100%

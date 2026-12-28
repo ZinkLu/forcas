@@ -3,6 +3,8 @@ import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
 import "controls/status-dot.elyx" as dots
 import "controls/badge.elyx" as badges
+import "controls/text.elyx" as t
+import "tokens/fonts.elyx" as f
 import "controls/action-button.elyx" as buttons
 import "resources/assets/list-checks.svg" as itemGlyph
 import "resources/assets/shield.svg" as shield
@@ -11,8 +13,6 @@ import "resources/assets/edit.svg" as pencil
 import "resources/assets/check.svg" as check
 import "resources/assets/x-close.svg" as cross
 import "resources/assets/chevron-down.svg" as opened
-import "controls/text.elyx" as t
-import "tokens/fonts.elyx" as f
 import "resources/assets/external-open.svg" as openPage
 
 // One 36 pt choice. The whole row is the target and its number is the shortcut.
@@ -149,8 +149,8 @@ export decisionReply = frame {
     children: answer,
 
     answer = text : t.label {
-      fill: c.ink.secondary,
-      contents: "Something else…"
+      contents: "Something else…",
+      fill[0].color: c.ink.secondary
     }
   }
 }
@@ -701,8 +701,8 @@ export taskItemAnswered = frame {
   }
 
   subject = text : t.label {
-    fill: c.ink.secondary,
-    contents: "Ship the scroll fix"
+    contents: "Ship the scroll fix",
+    fill[0].color: c.ink.secondary
   }
 
   choice = text : t.labelMedium {
@@ -784,8 +784,8 @@ answerLine = frame {
   children: [ask, reply],
 
   ask = text : t.label {
-    fill: c.ink.secondary,
-    contents: "Which changes go out today?"
+    contents: "Which changes go out today?",
+    fill[0].color: c.ink.secondary
   }
 
   reply = text : t.label {
@@ -868,8 +868,8 @@ export approvalCard = frame : decisionCard {
     }
 
     line2 = text : t.captionMono {
-      fill: c.ink.secondary,
-      contents: "Story Table · main"
+      contents: "Story Table · main",
+      fill[0].color: c.ink.secondary
     }
   }
 
@@ -895,10 +895,31 @@ export approvalCard = frame : decisionCard {
 }
 
 export planApprovalCard = frame : approvalCard {
-  doc: .nil,
   meta: {renderer: "approval", state: "pending", subject: "plan"},
   left: 1200px,
   top: 1472px,
+
+  footer {
+    actions {
+      overrides: [remove(approvalCard.never), remove(approvalCard.always)],
+
+      deny {
+        width: 128px,
+
+        label {
+          contents: "Request Changes"
+        }
+      }
+
+      submit {
+        width: 80px,
+
+        label {
+          contents: "Approve"
+        }
+      }
+    }
+  }
 
   command {
     line2 {
@@ -908,28 +929,6 @@ export planApprovalCard = frame : approvalCard {
 
     line1 {
       contents: "1. Update ChatTranscript.swift to preserve the scroll anchor"
-    }
-  }
-
-  footer {
-    actions {
-      overrides: [remove(approvalCard.always), remove(approvalCard.never)],
-
-      submit {
-        width: 80px,
-
-        label {
-          contents: "Approve"
-        }
-      }
-
-      deny {
-        width: 128px,
-
-        label {
-          contents: "Request Changes"
-        }
-      }
     }
   }
 
@@ -954,28 +953,27 @@ export planApprovalCard = frame : approvalCard {
 
 // Only valid HTTP(S) URLs can open. Page opened and Completed are separate receipts.
 export urlApprovalCard = frame : approvalCard {
-  doc: .nil,
   meta: {renderer: "approval", state: "pending", subject: "url"},
   left: 2080px,
   top: 1472px,
 
   footer {
     actions {
-      overrides: [remove(approvalCard.always), remove(approvalCard.never)],
-
-      submit {
-        width: 64px,
-
-        label {
-          contents: "Open"
-        }
-      }
+      overrides: [remove(approvalCard.never), remove(approvalCard.always)],
 
       deny {
         width: 72px,
 
         label {
           contents: "Decline"
+        }
+      }
+
+      submit {
+        width: 64px,
+
+        label {
+          contents: "Open"
         }
       }
     }

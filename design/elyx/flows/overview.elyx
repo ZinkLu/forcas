@@ -1,10 +1,10 @@
 import "screens/companion-main.elyx" as mainScreens
+import "blocks/new-task-panel.elyx" as panelBlocks
 import "screens/companion-minimal.elyx" as minimalScreens
 import "screens/companion-notch-dock.elyx" as notchScreens
 import "screens/companion-projects.elyx" as projectsScreens
 import "screens/companion-terminal.elyx" as terminalScreens
 import "blocks/command-palette.elyx" as paletteBlocks
-import "blocks/new-task-panel.elyx" as panelBlocks
 import "blocks/ports-popover.elyx" as portsBlocks
 import "blocks/right-drawer-tree.elyx" as fileTreeBlocks
 import "blocks/subscriptions-popover.elyx" as usageBlocks
@@ -24,7 +24,9 @@ notch = frame : notchScreens.housingWorkers {
 
   island {
     camera {
-      connections: [{target: quickChat, label: "Click", route: [{y: -166px}]}]
+      connections[0].target: quickChat,
+      connections[0].label: "Click",
+      connections[0].route: [{y: -166px}]
     }
   }
 }
@@ -63,9 +65,9 @@ quickChat = frame : notchScreens.stickyFromHousing {
     sheet {
       header {
         expand {
-          connections: [
-            {target: bots, label: "Expand ⌘O", route: [{x: -128.5px}]}
-          ]
+          connections[0].target: bots,
+          connections[0].label: "Expand ⌘O",
+          connections[0].route: [{x: -128.5px}]
         }
       }
     }
@@ -76,12 +78,28 @@ bots = frame : mainScreens.companionMain {
   doc: "Bots and their chats. flow-bots, flow-chat-protocol, flow-harness, flow-bot-items",
   left: 1560px,
   top: 912px,
-  connections: [{target: projects, label: "Projects tab"}],
+  connections[0].label: "Projects tab",
+  connections[0].target: projects,
+
+  paper {
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          connections[0].target: workers,
+          connections[0].label: "Workers"
+        }
+      }
+    }
+  }
 
   leftSidebar {
-    topChrome {
-      addTopPill {
-        connections: [{target: newBot, label: "+ Bot"}]
+    footer {
+      bar {
+        toggleBtn {
+          connections[0].target: minimal,
+          connections[0].label: "⌃⌘S",
+          connections[0].route: [{y: -187px}]
+        }
       }
     }
 
@@ -89,36 +107,23 @@ bots = frame : mainScreens.companionMain {
       botReviewer {
         trailingSlot {
           addBtn {
-            connections: [
-              {
-                target: launch,
-                label: "Row +",
-                label-position: 0.65,
-                route: [{y: -158px, near: 34px}, {x: -88px}, {y: 84px}]
-              }
+            connections[0].target: launch,
+            connections[0].label: "Row +",
+            connections[0].label-position: 0.65,
+            connections[0].route: [
+              {y: -158px, near: 34px},
+              {x: -88px},
+              {y: 84px}
             ]
           }
         }
       }
     }
 
-    footer {
-      bar {
-        toggleBtn {
-          connections: [
-            {target: minimal, label: "⌃⌘S", route: [{y: -187px}]}
-          ]
-        }
-      }
-    }
-  }
-
-  paper {
-    sheetTopBar {
-      actionCluster {
-        workersTrigger {
-          connections: [{target: workers, label: "Workers"}]
-        }
+    topChrome {
+      addTopPill {
+        connections[0].target: newBot,
+        connections[0].label: "+ Bot"
       }
     }
   }
@@ -128,13 +133,15 @@ projects = frame : projectsScreens.projectWorktreeAgent {
   doc: "Projects and worktrees. flow-projects",
   left: 2800px,
   top: 912px,
-  connections: [{target: term, label: "Term tab"}],
+  connections[0].label: "Term tab",
+  connections[0].target: term,
 
   paper {
     sheetTopBar {
       actionCluster {
         filesToggleBtn {
-          connections: [{target: files, label: "Files"}]
+          connections[0].target: files,
+          connections[0].label: "Files"
         }
       }
     }
@@ -143,12 +150,16 @@ projects = frame : projectsScreens.projectWorktreeAgent {
   leftSidebar {
     footer {
       bar {
-        searchBtn {
-          connections: [{target: quickJump, label: "⌘K", route: [{y: -95px}]}]
+        usageViewport {
+          connections[0].target: usage,
+          connections[0].label: "Usage",
+          connections[0].route: [{y: -150px}]
         }
 
-        usageViewport {
-          connections: [{target: usage, label: "Usage", route: [{y: -150px}]}]
+        searchBtn {
+          connections[0].target: quickJump,
+          connections[0].label: "⌘K",
+          connections[0].route: [{y: -95px}]
         }
       }
     }
@@ -164,7 +175,8 @@ term = frame : terminalScreens.companionTerminal {
     sheetTopBar {
       actionCluster {
         portsTrigger {
-          connections: [{target: ports, label: "Ports"}]
+          connections[0].target: ports,
+          connections[0].label: "Ports"
         }
       }
     }

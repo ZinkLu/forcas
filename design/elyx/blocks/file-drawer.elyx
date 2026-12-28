@@ -7,6 +7,7 @@ import "resources/assets/external-open.svg" as openIcon
 import "controls/glass.elyx" as glass
 import "controls/header-group.elyx" as hdr
 import "resources/assets/panel-right.svg" as panelRight
+import "controls/text.elyx" as t
 import "resources/assets/plus.svg" as plus
 import "resources/assets/minus.svg" as minusIcon
 import "resources/assets/server.svg" as serverIcon
@@ -21,7 +22,6 @@ import "resources/assets/file-video.svg" as fileVideoIcon
 import "resources/assets/file-audio.svg" as fileAudioIcon
 import "resources/assets/play.svg" as play
 import "resources/assets/orca-mark.svg" as logo
-import "controls/text.elyx" as t
 
 // Wait 140ms before showing. The 35% segment crosses the track in 1.1s.
 // With Reduce Motion it rests at the center.
@@ -77,13 +77,13 @@ fileHeader = frame {
   leftCluster = frame : hdr.headerPill {
     padding-left: 12px,
 
-    glyph {
-      contents: fileTextIcon
-    }
-
     label {
       meta: {lineLimit: 1, truncation: "middle"},
       contents: "WorkspaceDocument…IntegrationTests.swift"
+    }
+
+    glyph {
+      contents: fileTextIcon
     }
   }
 
@@ -290,9 +290,9 @@ export editorLine = frame {
 
   n = text : t.captionMono {
     width: 20px,
-    fill: colorTokens.syntax.gutter,
     contents: "1",
-    align: .right
+    align: .right,
+    fill[0].color: colorTokens.syntax.gutter
   }
 
   g = frame {
@@ -404,8 +404,8 @@ export centerCodePreview = frame {
     }
 
     l3 = frame : editorLine {
-      overrides: [remove(editorLine.c)],
       width: 100%,
+      overrides: [remove(editorLine.c)],
 
       n {
         contents: "3"
@@ -551,8 +551,8 @@ export centerCodePreview = frame {
     }
 
     l11 = frame : editorLine {
-      overrides: [remove(editorLine.c)],
       width: 100%,
+      overrides: [remove(editorLine.c)],
 
       n {
         contents: "11"
@@ -844,9 +844,9 @@ export previewZoomControls = frame {
 
     pageTxt = text : t.captionTabular {
       width: 40px,
-      fill: colorTokens.ink.primary,
       contents: "1 / 4",
-      align: .center
+      align: .center,
+      fill[0].color: colorTokens.ink.primary
     }
 
     next = frame : buttons.iconButton {
@@ -928,13 +928,13 @@ export previewZoomControls = frame {
 }
 
 export imageZoomControls = frame : previewZoomControls {
-  overrides: [
-    remove(previewZoomControls.pages),
-    insert(dimensions, after = previewZoomControls.controlsMaterial)
-  ],
   left: 1624px,
   top: 2480px,
   width: 280px,
+  overrides: [
+    insert(dimensions, after = previewZoomControls.controlsMaterial),
+    remove(previewZoomControls.pages)
+  ],
 
   sizeTxt {
     contents: "120 KB"
@@ -1016,16 +1016,16 @@ diagramNode = frame {
   }
 
   t1 = text : t.microMono {
-    fill: rgb(12.1569%, 12.1569%, 12.1569%),
     contents: "lab-1 (SSH)",
     font-style: "Bold",
-    align: .center
+    align: .center,
+    fill[0].color: rgb(12.1569%, 12.1569%, 12.1569%)
   }
 
   t2 = text : t.microMono {
-    fill: rgb(32.1569%, 36.0784%, 43.1373%),
     contents: "Git status",
-    align: .center
+    align: .center,
+    fill[0].color: rgb(32.1569%, 36.0784%, 43.1373%)
   }
 }
 
@@ -1089,8 +1089,8 @@ export centerMediaPreview = frame {
         docEyebrow = text : t.microMono {
           left: 28px,
           top: 24px,
-          fill: rgb(12.1569%, 12.1569%, 12.1569%),
-          contents: "FORCAS V2 · SYSTEM ARCHITECTURE"
+          contents: "FORCAS V2 · SYSTEM ARCHITECTURE",
+          fill[0].color: rgb(12.1569%, 12.1569%, 12.1569%)
         }
 
         docTitle = text {
@@ -1108,8 +1108,8 @@ export centerMediaPreview = frame {
         docLead = text : t.caption {
           left: 28px,
           top: 84px,
-          fill: rgb(32.1569%, 36.0784%, 43.1373%),
-          contents: "Text opens in the offline editor. Media is cached on the Mac\nand displayed with native controls."
+          contents: "Text opens in the offline editor. Media is cached on the Mac\nand displayed with native controls.",
+          fill[0].color: rgb(32.1569%, 36.0784%, 43.1373%)
         }
 
         diagramBox = frame {
@@ -1162,22 +1162,22 @@ export centerMediaPreview = frame {
         bullet1 = text : t.micro {
           left: 28px,
           top: 296px,
-          fill: rgb(32.1569%, 36.0784%, 43.1373%),
-          contents: "•  File status is shown in the project tree."
+          contents: "•  File status is shown in the project tree.",
+          fill[0].color: rgb(32.1569%, 36.0784%, 43.1373%)
         }
 
         bullet2 = text : t.micro {
           left: 28px,
           top: 320px,
-          fill: rgb(32.1569%, 36.0784%, 43.1373%),
-          contents: "•  Cached files are keyed by host, path and revision."
+          contents: "•  Cached files are keyed by host, path and revision.",
+          fill[0].color: rgb(32.1569%, 36.0784%, 43.1373%)
         }
 
         bullet3 = text : t.micro {
           left: 28px,
           top: 344px,
-          fill: rgb(32.1569%, 36.0784%, 43.1373%),
-          contents: "•  The viewer reads the local copy after transfer."
+          contents: "•  The viewer reads the local copy after transfer.",
+          fill[0].color: rgb(32.1569%, 36.0784%, 43.1373%)
         }
       }
     }
@@ -1605,9 +1605,9 @@ export defaultAppCard = frame {
     }
 
     label = text : t.captionMedium {
-      fill: colorTokens.ink.secondary,
       contents: "Open in Default App",
-      align: .center
+      align: .center,
+      fill[0].color: colorTokens.ink.secondary
     }
   }
 }
@@ -1639,9 +1639,9 @@ export defaultAppOpening = frame : defaultAppCard {
 }
 
 export defaultAppOpenFailed = frame : defaultAppCard {
-  overrides: [insert(issue, after = defaultAppCard.openButton)],
   left: 2688px,
   top: 2400px,
+  overrides: [insert(issue, after = defaultAppCard.openButton)],
 
   issue = text : t.caption {
     contents: "Couldn’t open this file",

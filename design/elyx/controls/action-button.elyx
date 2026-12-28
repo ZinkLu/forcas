@@ -27,9 +27,9 @@ export actionButton = frame {
   children: [actionSurface, label],
 
   label = text : t.labelMedium {
-    fill: colorTokens.ink.on-accent,
     contents: "Allow",
-    align: .center
+    align: .center,
+    fill[0].color: colorTokens.ink.on-accent
   }
 
   actionSurface = frame : glass.inkButton {
@@ -59,7 +59,6 @@ export secondaryButton = frame : actionButton {
 
 @variants(disabledButtonSmall, disabledButtonCompact)
 export disabledButton = frame : actionButton {
-  overrides: [remove(actionButton.actionSurface)],
   left: 536px,
   top: 40px,
   min-width: 76px,
@@ -67,6 +66,7 @@ export disabledButton = frame : actionButton {
   border[0].color: colorTokens.border.subtle,
   border[0].width: lengthTokens.size.hairline,
   fill[0].color: colorTokens.surface.sheet-subtle,
+  overrides: [remove(actionButton.actionSurface)],
 
   label {
     fill[0].color: colorTokens.ink.disabled,
@@ -86,8 +86,8 @@ export returnButton = frame : actionButton {
   }
 
   returnKey = text : t.label {
-    fill: colorTokens.ink.on-accent,
-    contents: "↩"
+    contents: "↩",
+    fill[0].color: colorTokens.ink.on-accent
   }
 }
 
@@ -96,7 +96,10 @@ export actionButtonSmall = frame : actionButton {
   top: 112px,
   height: 28px,
   min-width: 24px,
-  padding: [0px, 12px]
+  padding-top: 0px,
+  padding-left: 12px,
+  padding-bottom: 0px,
+  padding-right: 12px
 }
 
 export secondaryButtonSmall = frame : secondaryButton {
@@ -104,7 +107,10 @@ export secondaryButtonSmall = frame : secondaryButton {
   top: 112px,
   height: 28px,
   min-width: 24px,
-  padding: [0px, 12px]
+  padding-top: 0px,
+  padding-left: 12px,
+  padding-bottom: 0px,
+  padding-right: 12px
 }
 
 export disabledButtonSmall = frame : disabledButton {
@@ -112,7 +118,10 @@ export disabledButtonSmall = frame : disabledButton {
   top: 112px,
   height: 28px,
   min-width: 24px,
-  padding: [0px, 12px]
+  padding-top: 0px,
+  padding-left: 12px,
+  padding-bottom: 0px,
+  padding-right: 12px
 }
 
 export actionButtonCompact = frame : actionButton {
@@ -120,7 +129,10 @@ export actionButtonCompact = frame : actionButton {
   top: 184px,
   height: 24px,
   min-width: 24px,
-  padding: [0px, 8px],
+  padding-top: 0px,
+  padding-left: 8px,
+  padding-bottom: 0px,
+  padding-right: 8px,
 
   label {
     font-size: numTokens.typeSize.caption,
@@ -133,7 +145,10 @@ export secondaryButtonCompact = frame : secondaryButton {
   top: 184px,
   height: 24px,
   min-width: 24px,
-  padding: [0px, 8px],
+  padding-top: 0px,
+  padding-left: 8px,
+  padding-bottom: 0px,
+  padding-right: 8px,
 
   label {
     font-size: numTokens.typeSize.caption,
@@ -146,7 +161,10 @@ export disabledButtonCompact = frame : disabledButton {
   top: 184px,
   height: 24px,
   min-width: 24px,
-  padding: [0px, 8px],
+  padding-top: 0px,
+  padding-left: 8px,
+  padding-bottom: 0px,
+  padding-right: 8px,
 
   label {
     font-size: numTokens.typeSize.caption,

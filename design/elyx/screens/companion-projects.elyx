@@ -2,6 +2,7 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "controls/action-button.elyx" as buttons
 import "controls/glass.elyx" as glass
+import "controls/text.elyx" as t
 import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/settings.svg" as settingsIcon
 import "resources/assets/refresh.svg" as refreshIcon
@@ -15,7 +16,6 @@ import "blocks/composer.elyx" as composerBlock
 import "blocks/harness-menu.elyx" as harness
 import "blocks/decision-cards.elyx" as decisions
 import "blocks/window-shell.elyx" as shell
-import "controls/text.elyx" as t
 
 @variants(projectNoSelection, projectChatUnavailable)
 export projectWorktreeAgent = frame : shell.windowShell {
@@ -94,8 +94,8 @@ export projectNoSelection = frame : projectWorktreeAgent {
     conversationStream {
       overrides: [
         insert(createProject, after = .nil),
-        remove(projectWorktreeAgent.msgUser),
-        remove(projectWorktreeAgent.questionGate)
+        remove(projectWorktreeAgent.questionGate),
+        remove(projectWorktreeAgent.msgUser)
       ],
       layout.stack.justify-content: .center,
       layout.stack.align-items: .center,
@@ -156,8 +156,8 @@ export projectOffline = frame : projectNoSelection {
     children: [status, settings, reconnect],
 
     status = text : t.label {
-      fill: colorTokens.ink.secondary,
-      contents: "Offline"
+      contents: "Offline",
+      fill[0].color: colorTokens.ink.secondary
     }
 
     settings = frame : buttons.secondaryButton {
@@ -199,6 +199,23 @@ export projectChatUnavailable = frame : projectWorktreeAgent {
   left: 2720px,
   top: 912px,
 
+  paper {
+    overrides: [remove(shell.chatSheet.composerDock)],
+
+    conversationStream {
+      overrides: [
+        insert(problem, after = .nil),
+        insert(errorBar, after = problem),
+        remove(projectWorktreeAgent.questionGate),
+        remove(projectWorktreeAgent.msgUser)
+      ],
+      layout.stack.justify-content: .center,
+      layout.stack.align-items: .center,
+      padding-top: 16px,
+      padding-bottom: 16px
+    }
+  }
+
   leftSidebar {
     navScroll {
       projForcas {
@@ -214,23 +231,6 @@ export projectChatUnavailable = frame : projectWorktreeAgent {
           }
         }
       }
-    }
-  }
-
-  paper {
-    overrides: [remove(shell.chatSheet.composerDock)],
-
-    conversationStream {
-      overrides: [
-        insert(problem, after = .nil),
-        insert(errorBar, after = problem),
-        remove(projectWorktreeAgent.msgUser),
-        remove(projectWorktreeAgent.questionGate)
-      ],
-      layout.stack.justify-content: .center,
-      layout.stack.align-items: .center,
-      padding-top: 16px,
-      padding-bottom: 16px
     }
   }
 
@@ -274,8 +274,8 @@ export projectChatUnavailable = frame : projectWorktreeAgent {
     detail = text : t.caption {
       width: 100%,
       max-height: 48px,
-      fill: colorTokens.ink.primary,
-      contents: "Agent unavailable"
+      contents: "Agent unavailable",
+      fill[0].color: colorTokens.ink.primary
     }
 
     dismiss = frame {

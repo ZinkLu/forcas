@@ -2,17 +2,17 @@ import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
+import "controls/text.elyx" as t
 import "blocks/notch-dock.elyx" as notch
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/terminal.svg" as terminalIcon
+import "blocks/icon-rail.elyx" as railBlock
 import "resources/assets/chart.svg" as chartIcon
 import "resources/assets/folder.svg" as folderIcon
 import "resources/assets/mail.svg" as mailIcon
 import "resources/assets/pointer.svg" as pointerIcon
 import "resources/assets/settings.svg" as settingsIcon
 import "screens/companion-main.elyx" as windows
-import "controls/text.elyx" as t
-import "blocks/icon-rail.elyx" as railBlock
 
 // Notch dock scenes. The wallpaper, menu bar, Dock and camera lens are the sample desktop.
 // Forcas draws only the notch and the panel that unfolds from it.
@@ -207,9 +207,9 @@ menuStripTall = frame : menuStrip {
 
   menus {
     overrides: [
-      remove(menuStrip.go),
+      remove(menuStripFull.help),
       remove(menuStripFull.window),
-      remove(menuStripFull.help)
+      remove(menuStrip.go)
     ]
   }
 }
@@ -314,8 +314,8 @@ pointer = asset {
 caption = text : t.captionMediumTabular {
   left: 4480px,
   top: 784px,
-  fill: c.ink.secondary,
-  contents: "Rest"
+  contents: "Rest",
+  fill[0].color: c.ink.secondary
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -460,10 +460,10 @@ export menuBarClear = frame {
 }
 
 export menuBarHidden = frame : menuBarClear {
-  overrides: [remove(menuBarClear.bar)],
   doc: "Automatically hide the menu bar. The notch rests on the top edge itself: flat top, 16 pt lower corners, Liquid Glass. Full-screen spaces look the same.",
   left: 320px,
   top: 1056px,
+  overrides: [remove(menuBarClear.bar)],
 
   @with-variant(notch.topEdgeNotchUsage)
   item {
@@ -755,42 +755,10 @@ export stickyFoldedReply = frame {
       }
 
       panel = frame : notch.stickyPanel {
-        doc: .nil,
         left: 24px,
         top: 24px,
 
-        rail {
-          level1Stack {
-            @with-variant(railBlock.railItem)
-            item1Active {}
-
-            @with-variant(railBlock.railItemOn)
-            itemUnread {}
-          }
-        }
-
         sheet {
-          header {
-            titleCluster {
-              botBadge {
-                bIco {
-                  @with-variant(badges.avatarTileTeal)
-                  avatarBg {}
-                }
-
-                bName {
-                  contents: "puzle-bot"
-                }
-              }
-
-              sessionCluster {
-                sessionTitle {
-                  contents: "Release build"
-                }
-              }
-            }
-          }
-
           composerDock {
             composer {
               draftInput {
@@ -802,9 +770,15 @@ export stickyFoldedReply = frame {
 
           conversation {
             overrides: [
-              remove(notch.stickyPanel.sheet.conversation.followUp),
-              remove(notch.stickyPanel.sheet.conversation.live)
+              remove(notch.stickyPanel.sheet.conversation.live),
+              remove(notch.stickyPanel.sheet.conversation.followUp)
             ],
+
+            answer {
+              detail {
+                contents: "Signed and notarized Forcas-0.2.0.dmg. Checksums are ready to upload."
+              }
+            }
 
             question {
               bubble {
@@ -813,12 +787,37 @@ export stickyFoldedReply = frame {
                 }
               }
             }
+          }
 
-            answer {
-              detail {
-                contents: "Signed and notarized Forcas-0.2.0.dmg. Checksums are ready to upload."
+          header {
+            titleCluster {
+              sessionCluster {
+                sessionTitle {
+                  contents: "Release build"
+                }
+              }
+
+              botBadge {
+                bName {
+                  contents: "puzle-bot"
+                }
+
+                bIco {
+                  @with-variant(badges.avatarTileTeal)
+                  avatarBg {}
+                }
               }
             }
+          }
+        }
+
+        rail {
+          level1Stack {
+            @with-variant(railBlock.railItemOn)
+            itemUnread {}
+
+            @with-variant(railBlock.railItem)
+            item1Active {}
           }
         }
       }
@@ -968,8 +967,8 @@ export unfold = frame {
       view {
         overrides: [
           insert(shell, after = unfoldTile.view.bar),
-          remove(unfoldTile.view.hand),
-          remove(unfoldTile.view.item)
+          remove(unfoldTile.view.item),
+          remove(unfoldTile.view.hand)
         ]
       }
 
@@ -981,18 +980,18 @@ export unfold = frame {
         width: 185px,
         height: 222px,
 
-        rail {
-          overrides: [
-            remove(railBlock.iconRailBots.level1Stack),
-            remove(railBlock.iconRailBots.modeCapsule)
-          ]
-        }
-
         sheet {
           overrides: [
             remove(notch.stickyPanel.sheet.composerDock),
             remove(notch.stickyPanel.sheet.conversation),
             remove(notch.stickyPanel.sheet.header)
+          ]
+        }
+
+        rail {
+          overrides: [
+            remove(railBlock.iconRailBots.level1Stack),
+            remove(railBlock.iconRailBots.modeCapsule)
           ]
         }
       }
@@ -1011,8 +1010,8 @@ export unfold = frame {
       view {
         overrides: [
           insert(panel, after = unfoldTile.view.bar),
-          remove(unfoldTile.view.hand),
-          remove(unfoldTile.view.item)
+          remove(unfoldTile.view.item),
+          remove(unfoldTile.view.hand)
         ]
       }
 
@@ -1387,11 +1386,11 @@ dragTile = frame {
 
 // The right side of this crop is the edge of the screen.
 sideTile = frame : dragTile {
-  overrides: [remove(dragTile.bar)],
   left: 4560px,
   top: 832px,
   width: 264px,
-  height: 200px
+  height: 200px,
+  overrides: [remove(dragTile.bar)]
 }
 
 sketchRow = frame {
@@ -2210,7 +2209,7 @@ export notchPoppedOut = frame : menuPreview {
   width: 960px,
   height: 752px,
   overrides: [
-    insert(companion, after = menuPreview.notchAnchor),
+    insert(companion, after = menuPreview.bar),
     remove(menuPreview.notchAnchor)
   ],
 

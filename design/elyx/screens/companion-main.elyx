@@ -1,14 +1,14 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "blocks/window-shell.elyx" as shell
-import "blocks/sidebar.elyx" as sidebarBlock
+import "blocks/sheet-header.elyx" as headerBlock
+import "controls/badge.elyx" as badges
 import "resources/assets/terminal.svg" as run
 import "resources/assets/activity.svg" as watch
-import "blocks/sheet-header.elyx" as headerBlock
+import "blocks/composer.elyx" as composerBlock
+import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/activity-stack.elyx" as activity
 import "blocks/message-cards.elyx" as messages
-import "blocks/composer.elyx" as composerBlock
-import "controls/badge.elyx" as badges
 
 // One request with its activity strip and an empty composer. The other chat boards start here and add only what they show.
 export companionChat = frame : shell.windowShell {
@@ -26,7 +26,9 @@ export companionChat = frame : shell.windowShell {
   paper = frame : shell.chatSheet {
     width: 100%,
     height: 100%,
-    border: {color: c.border.strong, width: l.size.hairline, sides: .left},
+    border[0].color: c.border.strong,
+    border[0].sides: .left,
+    border[0].width: l.size.hairline,
 
     conversationStream {
       overrides: [insert(msgUser, after = .nil), insert(trail, after = msgUser)]
@@ -53,9 +55,6 @@ export companionMain = frame : companionChat {
   left: 320px,
   top: 80px,
 
-  @with-variant(sidebarBlock.sidebarBots)
-  leftSidebar {}
-
   paper {
     composerDock {
       overrides: [insert(personal, after = .nil)],
@@ -74,6 +73,9 @@ export companionMain = frame : companionChat {
       ]
     }
   }
+
+  @with-variant(sidebarBlock.sidebarBots)
+  leftSidebar {}
 
   workerResult = frame : messages.workerCallbackRow {
     doc: .nil,
@@ -155,9 +157,6 @@ export companionMainChat = frame : companionChat {
   left: 2720px,
   top: 80px,
 
-  @with-variant(sidebarBlock.sidebarBotsMainChat)
-  leftSidebar {}
-
   paper {
     composerDock {
       @with-variant(composerBlock.composerStreamingEmpty)
@@ -187,6 +186,9 @@ export companionMainChat = frame : companionChat {
       }
     }
   }
+
+  @with-variant(sidebarBlock.sidebarBotsMainChat)
+  leftSidebar {}
 
   plan = frame : messages.assistantMessageRow {
     summary {
@@ -237,9 +239,6 @@ export companionMainChatOnly = frame : companionMainChat {
   left: 3920px,
   top: 80px,
 
-  @with-variant(sidebarBlock.sidebarBotsMainOnly)
-  leftSidebar {}
-
   paper {
     composerDock {
       @with-variant(composerBlock.composerIdle)
@@ -248,8 +247,8 @@ export companionMainChatOnly = frame : companionMainChat {
 
     conversationStream {
       overrides: [
-        remove(companionMainChat.goAhead),
-        remove(companionMainChat.current)
+        remove(companionMainChat.current),
+        remove(companionMainChat.goAhead)
       ],
 
       plan {
@@ -270,8 +269,16 @@ export companionMainChatOnly = frame : companionMainChat {
     }
 
     sheetTopBar {
+      actionCluster {
+        overrides: [remove(headerBlock.hdr.headerActions.portsTrigger)]
+      }
+
       titleCluster {
         botBadge {
+          bName {
+            contents: "infra-watch"
+          }
+
           bIco {
             @with-variant(badges.avatarTile)
             avatarBg {
@@ -280,16 +287,11 @@ export companionMainChatOnly = frame : companionMainChat {
               }
             }
           }
-
-          bName {
-            contents: "infra-watch"
-          }
         }
-      }
-
-      actionCluster {
-        overrides: [remove(headerBlock.hdr.headerActions.portsTrigger)]
       }
     }
   }
+
+  @with-variant(sidebarBlock.sidebarBotsMainOnly)
+  leftSidebar {}
 }

@@ -16,9 +16,9 @@ terminal = frame : terminalScreens.companionTerminal {
   leftSidebar {
     topChrome {
       addTopPill {
-        connections: [
-          {target: connectHost, label: "+ Host ⌘T", route: [{y: -209px}]}
-        ]
+        connections[0].target: connectHost,
+        connections[0].label: "+ Host ⌘T",
+        connections[0].route: [{y: -209px}]
       }
     }
   }
@@ -30,13 +30,9 @@ connectHost = frame : terminalScreens.companionTerminalConnectHost {
 
   hostPicker {
     openBtn {
-      connections: [
-        {
-          target: hostIdle,
-          label: "Connect",
-          route: [{x: -1032px}, {y: 360px}, {x: -20px}]
-        }
-      ]
+      connections[0].target: hostIdle,
+      connections[0].label: "Connect",
+      connections[0].route: [{x: -1032px}, {y: 360px}, {x: -20px}]
     }
   }
 }
@@ -45,20 +41,18 @@ hostIdle = frame : terminalScreens.terminalHostIdle {
   doc: "Row and title show the remote directory.",
   left: 2800px,
   top: 80px,
-  connections: [{target: hostRunning, label: "Run a command"}]
+  connections[0].label: "Run a command",
+  connections[0].target: hostRunning
 }
 
 hostRunning = frame : terminalScreens.terminalHostRunning {
   left: 4040px,
   top: 80px,
-  connections: [
-    {target: hostReturned, label: "Command ends"},
-    {
-      target: reconnecting,
-      label: "Host drops",
-      route: [{y: -20px}, {x: -2528px}]
-    }
-  ]
+  connections[0].label: "Command ends",
+  connections[0].target: hostReturned,
+  connections[1].label: "Host drops",
+  connections[1].route: [{y: -20px}, {x: -2528px}],
+  connections[1].target: reconnecting
 }
 
 hostReturned = frame : terminalScreens.terminalHostReturned {
@@ -71,15 +65,14 @@ reconnecting = frame : terminalScreens.terminalHostReconnecting {
   doc: "The last screen stays, typing waits.",
   left: 320px,
   top: 952px,
-  connections: [
-    {target: resumed, label: "Same shell"},
-    {
-      target: snapshotSync,
-      label: "Resume refused",
-      route: [{y: -356px}, {x: 572px}]
-    },
-    {target: retryRequired, label: "Retries used up", route: [{y: -9px}]}
-  ]
+  connections[0].label: "Same shell",
+  connections[0].target: resumed,
+  connections[1].label: "Resume refused",
+  connections[1].route: [{y: -356px}, {x: 572px}],
+  connections[1].target: snapshotSync,
+  connections[2].label: "Retries used up",
+  connections[2].route: [{y: -9px}],
+  connections[2].target: retryRequired
 }
 
 resumed = frame : terminalScreens.terminalHostResumed {
@@ -123,7 +116,8 @@ findMatches = frame : terminalScreens.terminalSearchMatches {
 linkPlain = frame : terminalScreens.terminalLinkPlain {
   left: 1560px,
   top: 2652px,
-  connections: [{target: linkOpen, label: "Hold ⌘"}]
+  connections[0].label: "Hold ⌘",
+  connections[0].target: linkOpen
 }
 
 linkOpen = frame : terminalScreens.terminalLinkOSC8 {

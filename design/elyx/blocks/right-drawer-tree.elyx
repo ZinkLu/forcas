@@ -2,6 +2,7 @@ import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "tokens/file-icons.elyx" as files
 import "controls/file-icon.elyx" as kinds
+import "controls/text.elyx" as t
 import "controls/drawer-tabs.elyx" as switches
 import "controls/glass.elyx" as glass
 import "controls/icon-button.elyx" as buttons
@@ -19,7 +20,6 @@ import "resources/assets/check.svg" as doneIcon
 import "resources/assets/alert-circle.svg" as alertIcon
 import "resources/assets/pointer.svg" as handIcon
 import "controls/menu.elyx" as menus
-import "controls/text.elyx" as t
 
 // No disclosure arrows. The folder shape says open or closed, 12 pt of indent says depth,
 // and the whole row is the target. Every row is 24 pt, folder or file.
@@ -61,17 +61,17 @@ gitMark = text : t.micro {
   meta: {label: "Modified"},
   left: 520px,
   top: 40px,
-  fill: files.gitMark.modified,
   contents: "M",
-  font-style: "Semibold"
+  font-style: "Semibold",
+  fill[0].color: files.gitMark.modified
 }
 
 gitMarkAdded = text : gitMark {
   meta: {label: "Added"},
   left: 584px,
   top: 40px,
-  fill[0].color: files.gitMark.added,
-  contents: "A"
+  contents: "A",
+  fill[0].color: files.gitMark.added
 }
 
 cachedMark = asset {
@@ -369,8 +369,8 @@ export rightDrawerFiles = frame {
 
     fileBridge = frame : treeFile {
       width: 100%,
-      overrides: [insert(gitFlag, after = treeFile.name)],
       padding-left: 32px,
+      overrides: [insert(gitFlag, after = treeFile.name)],
 
       name {
         contents: "FilePreview.swift"
@@ -384,8 +384,8 @@ export rightDrawerFiles = frame {
 
     fileIsland = frame : treeFileSelected {
       width: 100%,
-      overrides: [insert(gitFlag, after = treeFile.name)],
       padding-left: 32px,
+      overrides: [insert(gitFlag, after = treeFile.name)],
 
       name {
         contents: "NotchIsland.swift"
@@ -424,8 +424,8 @@ export rightDrawerFiles = frame {
 
     fileSearch = frame : treeFile {
       width: 100%,
-      overrides: [insert(gitFlag, after = treeFile.name)],
       padding-left: 20px,
+      overrides: [insert(gitFlag, after = treeFile.name)],
 
       name {
         contents: "FileSearch.ts"
@@ -520,6 +520,16 @@ export rightDrawerFilesRemote = frame : rightDrawerFiles {
   left: 312px,
   top: 264px,
 
+  treeBody {
+    @with-variant(treeFile)
+    fileIsland {}
+
+    @with-variant(treeFileSelected)
+    filePdf {
+      overrides: [insert(cloudDot, after = treeFile.name)]
+    }
+  }
+
   treeHeader {
     rootAction {
       meta: {label: "Upload Files…"},
@@ -537,16 +547,6 @@ export rightDrawerFilesRemote = frame : rightDrawerFiles {
       rootDetail {
         contents: "lab-1"
       }
-    }
-  }
-
-  treeBody {
-    @with-variant(treeFile)
-    fileIsland {}
-
-    @with-variant(treeFileSelected)
-    filePdf {
-      overrides: [insert(cloudDot, after = treeFile.name)]
     }
   }
 
@@ -598,9 +598,9 @@ export rightDrawerFilesSearch = frame : rightDrawerFiles {
 
   treeHeader {
     overrides: [
+      insert(searchField, after = .nil),
       remove(rightDrawerFiles.treeHeader.rootAction),
-      remove(rightDrawerFiles.treeHeader.pathCluster),
-      insert(searchField, after = .nil)
+      remove(rightDrawerFiles.treeHeader.pathCluster)
     ],
 
     searchBtn {
@@ -674,8 +674,8 @@ export rightDrawerFilesSearch = frame : rightDrawerFiles {
     }
 
     query = text : t.caption {
-      fill: c.ink.primary,
-      contents: "file"
+      contents: "file",
+      fill[0].color: c.ink.primary
     }
   }
 }
@@ -692,8 +692,8 @@ treeMatch = frame {
   children: [ico, name, folder],
 
   name = text : t.caption {
-    fill: c.ink.primary,
-    contents: "FilePreview.swift"
+    contents: "FilePreview.swift",
+    fill[0].color: c.ink.primary
   }
 
   folder = text : t.micro {
@@ -733,8 +733,8 @@ export rightDrawerFilesError = frame : rightDrawerFiles {
     children: [message, retry],
 
     message = text : t.caption {
-      fill: c.accent.error,
-      contents: "Couldn’t refresh files"
+      contents: "Couldn’t refresh files",
+      fill[0].color: c.accent.error
     }
 
     retry = frame : buttons.iconButton {
@@ -752,11 +752,11 @@ export rightDrawerFilesBinary = frame : rightDrawerFiles {
   top: 264px,
 
   treeBody {
-    @with-variant(treeFile)
-    fileIsland {}
-
     @with-variant(treeFileSelected)
     fileArchive {}
+
+    @with-variant(treeFile)
+    fileIsland {}
   }
 }
 
@@ -777,7 +777,7 @@ export rightDrawerBotFiles = frame : rightDrawerFiles {
 
   treeHeader {
     overrides: [
-      insert(tabs, after = rightDrawerFiles.treeHeader.pathCluster),
+      insert(tabs, after = .nil),
       remove(rightDrawerFiles.treeHeader.pathCluster)
     ],
     padding-left: 12px
@@ -1134,8 +1134,8 @@ export transferRow = frame {
 
       name = text : t.caption {
         meta: {lineLimit: 1, truncation: "middle"},
-        fill: c.ink.primary,
-        contents: "architecture.pdf"
+        contents: "architecture.pdf",
+        fill[0].color: c.ink.primary
       }
 
       percent = text : t.microTabular {
@@ -1222,11 +1222,6 @@ export transferDone = frame : transferRow {
   left: 2000px,
   top: 40px,
 
-  way {
-    meta: {label: "Downloaded"},
-    contents: doneIcon
-  }
-
   actions {
     cancel {
       meta: {label: "Dismiss"}
@@ -1234,10 +1229,6 @@ export transferDone = frame : transferRow {
   }
 
   body {
-    line {
-      overrides: [remove(transferRow.body.line.percent)]
-    }
-
     slot {
       overrides: [remove(transferRow.body.slot.track)],
 
@@ -1245,6 +1236,15 @@ export transferDone = frame : transferRow {
         display: .visible
       }
     }
+
+    line {
+      overrides: [remove(transferRow.body.line.percent)]
+    }
+  }
+
+  way {
+    meta: {label: "Downloaded"},
+    contents: doneIcon
   }
 }
 
@@ -1253,10 +1253,12 @@ export transferFailed = frame : transferRow {
   left: 2000px,
   top: 124px,
 
-  way {
-    fill[0].color: c.accent.error,
-    meta: {label: "Failed"},
-    contents: alertIcon
+  actions {
+    overrides: [insert(retry, after = .nil)],
+
+    cancel {
+      meta: {label: "Dismiss"}
+    }
   }
 
   body {
@@ -1265,8 +1267,8 @@ export transferFailed = frame : transferRow {
 
       note {
         fill[0].color: c.accent.error,
-        contents: "Connection lost",
         display: .visible,
+        contents: "Connection lost",
         font-style: "Regular"
       }
     }
@@ -1280,12 +1282,10 @@ export transferFailed = frame : transferRow {
     }
   }
 
-  actions {
-    overrides: [insert(retry, after = .nil)],
-
-    cancel {
-      meta: {label: "Dismiss"}
-    }
+  way {
+    fill[0].color: c.accent.error,
+    meta: {label: "Failed"},
+    contents: alertIcon
   }
 
   retry = frame : buttons.iconButton {
@@ -1348,10 +1348,10 @@ export rightDrawerFilesDrop = frame : rightDrawerFilesRemote {
     overrides: [
       insert(target, after = .nil),
       remove(rightDrawerFiles.treeBody.dirTransport),
-      remove(rightDrawerFiles.treeBody.fileIsland),
       remove(rightDrawerFiles.treeBody.fileBridge),
       remove(rightDrawerFiles.treeBody.fileWindow),
-      remove(rightDrawerFiles.treeBody.dirCompanion)
+      remove(rightDrawerFiles.treeBody.dirCompanion),
+      remove(rightDrawerFiles.treeBody.fileIsland)
     ],
 
     @with-variant(treeFolder)
@@ -1462,10 +1462,10 @@ export rightDrawerFilesTransfers = frame : rightDrawerFilesRemote {
   treeBody {
     overrides: [
       remove(rightDrawerFiles.treeBody.dirTransport),
-      remove(rightDrawerFiles.treeBody.fileIsland),
       remove(rightDrawerFiles.treeBody.fileBridge),
       remove(rightDrawerFiles.treeBody.fileWindow),
-      remove(rightDrawerFiles.treeBody.dirCompanion)
+      remove(rightDrawerFiles.treeBody.dirCompanion),
+      remove(rightDrawerFiles.treeBody.fileIsland)
     ],
 
     @with-variant(treeFolder)

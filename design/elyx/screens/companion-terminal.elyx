@@ -75,8 +75,8 @@ export companionTerminalConnectHost = frame : companionTerminal {
         }
 
         lens {
-          fill[0].color: c.surface.lens-active,
-          border[0].color: c.accent.primary-border
+          border[0].color: c.accent.primary-border,
+          fill[0].color: c.surface.lens-active
         }
       }
     }

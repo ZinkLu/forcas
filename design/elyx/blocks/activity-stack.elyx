@@ -203,10 +203,10 @@ export activityStackThinking = frame : activityStack {
 
   steps {
     overrides: [
+      remove(activityStack.steps.s6),
       remove(activityStack.steps.s5),
       remove(activityStack.steps.s7),
       remove(activityStack.steps.s2),
-      remove(activityStack.steps.s6),
       remove(activityStack.steps.s4),
       remove(activityStack.steps.s8),
       remove(activityStack.steps.s3)
@@ -233,8 +233,8 @@ export activityStackRunning = frame : activityStack {
 
   steps {
     overrides: [
-      remove(activityStack.steps.s7),
       remove(activityStack.steps.s6),
+      remove(activityStack.steps.s7),
       remove(activityStack.steps.s8)
     ],
 
@@ -263,11 +263,11 @@ export activityStackWriting = frame : activityStack {
 }
 
 export activityStackFailed = frame : activityStack {
-  overrides: [insert(failure, after = activityStack.steps)],
   doc: "Unrecovered failure stays visible on the strip as micro, low-opacity text that never competes with chat copy.",
   left: 1200px,
   top: 400px,
   padding-right: 8px,
+  overrides: [insert(failure, after = activityStack.steps)],
 
   steps {
     @with-variant(activityStepFailed)
@@ -275,8 +275,8 @@ export activityStackFailed = frame : activityStack {
   }
 
   failure = text : t.microTabular {
-    fill: opacity(c.accent.error, 48%),
-    contents: "1 failed"
+    contents: "1 failed",
+    fill[0].color: opacity(c.accent.error, 48%)
   }
 }
 
@@ -304,9 +304,9 @@ export activityStackShort = frame : activityStack {
 
   steps {
     overrides: [
+      remove(activityStack.steps.s6),
       remove(activityStack.steps.s5),
       remove(activityStack.steps.s7),
-      remove(activityStack.steps.s6),
       remove(activityStack.steps.s4),
       remove(activityStack.steps.s8),
       remove(activityStack.steps.s3)
@@ -401,8 +401,8 @@ export activityStackLong = frame : activityStack {
     children: count,
 
     count = text : t.microMediumTabular {
-      fill: c.ink.tertiary,
-      contents: "+14"
+      contents: "+14",
+      fill[0].color: c.ink.tertiary
     }
   }
 }
@@ -474,13 +474,13 @@ export activityStepDetail = frame {
     children: [added, removed, detail],
 
     added = text : t.captionTabular {
-      fill: c.accent.diff-add-ink,
-      contents: "+18"
+      contents: "+18",
+      fill[0].color: c.accent.diff-add-ink
     }
 
     removed = text : t.captionTabular {
-      fill: c.accent.diff-del-ink,
-      contents: "−6"
+      contents: "−6",
+      fill[0].color: c.accent.diff-del-ink
     }
 
     detail = text : t.captionTabular {
@@ -490,9 +490,19 @@ export activityStepDetail = frame {
 }
 
 export activityStepThought = frame : activityStepDetail {
-  doc: .nil,
   left: 2080px,
   top: 704px,
+
+  result {
+    overrides: [
+      remove(activityStepDetail.result.removed),
+      remove(activityStepDetail.result.added)
+    ],
+
+    detail {
+      contents: "Rows above the anchor change height · 8s"
+    }
+  }
 
   title {
     overrides: [remove(activityStepDetail.title.target)],
@@ -501,33 +511,21 @@ export activityStepThought = frame : activityStepDetail {
       contents: "Thought"
     }
   }
-
-  result {
-    overrides: [
-      remove(activityStepDetail.result.added),
-      remove(activityStepDetail.result.removed)
-    ],
-
-    detail {
-      contents: "Rows above the anchor change height · 8s"
-    }
-  }
 }
 
 export activityStepRun = frame : activityStepDetail {
-  doc: .nil,
   left: 2960px,
   top: 704px,
 
   result {
     overrides: [remove(activityStepDetail.result.removed)],
 
-    added {
-      contents: "48 passed"
-    }
-
     detail {
       contents: "27s"
+    }
+
+    added {
+      contents: "48 passed"
     }
   }
 
@@ -625,8 +623,8 @@ export activityEvent = frame {
         children: [verb, target],
 
         verb = text : t.label {
-          fill: c.ink.secondary,
-          contents: "Read"
+          contents: "Read",
+          fill[0].color: c.ink.secondary
         }
 
         target = text : t.captionMono {
@@ -820,14 +818,14 @@ export activityThoughtOpen = frame : activityThought {
     overrides: [insert(body, after = activityEvent.content.line)],
 
     line {
-      main {
-        overrides: [remove(activityEvent.content.line.main.target)]
-      }
-
       result {
         disclosure {
           contents: opened
         }
+      }
+
+      main {
+        overrides: [remove(activityEvent.content.line.main.target)]
       }
     }
 
@@ -836,8 +834,8 @@ export activityThoughtOpen = frame : activityThought {
 
   body = text : t.label {
     width: 100%,
-    fill: c.ink.secondary,
-    contents: "Rows above the anchor change height when an image or a diff finishes loading, so the view jumps. Pinning the first visible row keeps the place without measuring every row."
+    contents: "Rows above the anchor change height when an image or a diff finishes loading, so the view jumps. Pinning the first visible row keeps the place without measuring every row.",
+    fill[0].color: c.ink.secondary
   }
 }
 
@@ -853,14 +851,14 @@ diffLine = frame {
 
   number = text : t.microMono {
     width: 24px,
-    fill: c.accent.diff-add-ink,
     contents: "252",
-    align: .right
+    align: .right,
+    fill[0].color: c.accent.diff-add-ink
   }
 
   code = text : t.captionMono {
-    fill: c.accent.diff-add-ink,
-    contents: "+ if isFollowing {"
+    contents: "+ if isFollowing {",
+    fill[0].color: c.accent.diff-add-ink
   }
 }
 
@@ -961,9 +959,9 @@ export activityEdit = frame : activityEvent {
     line {
       result {
         overrides: [
-          remove(activityEvent.content.line.result.detail),
           insert(added, after = .nil),
-          insert(removed, after = added)
+          insert(removed, after = added),
+          remove(activityEvent.content.line.result.detail)
         ],
 
         disclosure {
@@ -988,13 +986,13 @@ export activityEdit = frame : activityEvent {
   }
 
   added = text : t.captionTabular {
-    fill: c.accent.diff-add-ink,
-    contents: "+18"
+    contents: "+18",
+    fill[0].color: c.accent.diff-add-ink
   }
 
   removed = text : t.captionTabular {
-    fill: c.accent.diff-del-ink,
-    contents: "−6"
+    contents: "−6",
+    fill[0].color: c.accent.diff-del-ink
   }
 }
 
@@ -1090,8 +1088,8 @@ export activityTasks = frame : activityEvent {
       }
 
       name = text : t.label {
-        fill: c.ink.secondary,
-        contents: "Compare baseline timings"
+        contents: "Compare baseline timings",
+        fill[0].color: c.ink.secondary
       }
     }
 
@@ -1129,8 +1127,8 @@ export activityTasks = frame : activityEvent {
       }
 
       name = text : t.label {
-        fill: c.ink.secondary,
-        contents: "Collect the timing report"
+        contents: "Collect the timing report",
+        fill[0].color: c.ink.secondary
       }
     }
   }
@@ -1152,8 +1150,8 @@ export activityOutput = frame {
 
   o1 = text : t.captionMono {
     width: 100%,
-    fill: c.ink.secondary,
-    contents: "[142/160] Compiling ForcasChatUI ChatDiff.swift"
+    contents: "[142/160] Compiling ForcasChatUI ChatDiff.swift",
+    fill[0].color: c.ink.secondary
   }
 
   o2 = text : t.captionMono {
@@ -1212,8 +1210,8 @@ export activityLinkedWorker = frame {
     }
 
     action = text : t.label {
-      fill: c.ink.secondary,
-      contents: "Started"
+      contents: "Started",
+      fill[0].color: c.ink.secondary
     }
 
     name = text : t.labelMedium {
@@ -1249,8 +1247,8 @@ export activityLinkedWorker = frame {
       mark = frame : dots.statusDotRunning {}
 
       label = text : t.microMedium {
-        fill: c.ink.primary,
-        contents: "Working"
+        contents: "Working",
+        fill[0].color: c.ink.primary
       }
     }
 
@@ -1533,7 +1531,6 @@ export activityStackOpen = frame {
       }
 
       card = frame : activityLinkedWorker {
-        doc: .nil,
         width: 100%,
 
         header {
@@ -1586,8 +1583,7 @@ export activityStackOpen = frame {
         children: card,
 
         card = frame : activityLinkedPreview {
-          overrides: [remove(activityLinkedPreview.glyph)],
-          doc: .nil
+          overrides: [remove(activityLinkedPreview.glyph)]
         }
       }
     }
@@ -1614,9 +1610,8 @@ export activityStackOpen = frame {
       }
 
       card = frame : activityLinkedItemUpdate {
-        overrides: [remove(activityLinkedItemUpdate.lead)],
-        doc: .nil,
-        width: 100%
+        width: 100%,
+        overrides: [remove(activityLinkedItemUpdate.lead)]
       }
     }
 
@@ -1657,9 +1652,9 @@ export activityStackLive = frame : activityStackOpen {
     overrides: [
       remove(activityStackOpen.events.itemSlot),
       remove(activityStackOpen.events.words),
-      remove(activityStackOpen.events.check),
       remove(activityStackOpen.events.previewSlot),
-      remove(activityStackOpen.events.workerSlot)
+      remove(activityStackOpen.events.workerSlot),
+      remove(activityStackOpen.events.check)
     ],
 
     build {
@@ -1790,9 +1785,9 @@ export stepConnector = frame {
 }
 
 export stepConnectorLast = frame : stepConnector {
-  overrides: [remove(stepConnector.spine)],
   left: 1560px,
-  top: 40px
+  top: 40px,
+  overrides: [remove(stepConnector.spine)]
 }
 
 // Between history rows the connector also crosses the 12 pt gap above the card.
@@ -1812,9 +1807,9 @@ export stepConnectorStream = frame : stepConnector {
 }
 
 export stepConnectorStreamLast = frame : stepConnector {
-  overrides: [remove(stepConnector.spine)],
   left: 1720px,
   top: 40px,
+  overrides: [remove(stepConnector.spine)],
 
   elbow {
     top: -12px,

@@ -16,13 +16,9 @@ lightsHover = frame : windowScreens.companionGreenHover {
     topChrome {
       lights {
         centerButton {
-          connections: [
-            {
-              target: centered,
-              label: "Green",
-              route: [{x: -941px}, {y: -241px}, {x: 71px}]
-            }
-          ]
+          connections[0].target: centered,
+          connections[0].label: "Green",
+          connections[0].route: [{x: -941px}, {y: -241px}, {x: 71px}]
         }
       }
     }
