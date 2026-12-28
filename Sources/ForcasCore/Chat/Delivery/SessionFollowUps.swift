@@ -78,6 +78,7 @@ extension ForcasStore {
     guard previous != status else { return }
     let changed =
       previous?.publishedAgent != status?.publishedAgent
+      || previous?.stopping != status?.stopping
       || previous?.runtime?.phase != status?.runtime?.phase
       || previous?.runtime?.fence != status?.runtime?.fence
       || previous?.runtime?.steering != status?.runtime?.steering
@@ -89,16 +90,16 @@ extension ForcasStore {
     guard changed || status?.runtime?.steering != nil || runtimeOptions?.steering == .inject else { return }
     activeDraft.runtimeRevision &+= 1
     guard changed, let runtime = sessionRuntime, runtime.steering == nil, runtime.phase == "ready",
-      chatReady, allowsChatActions,
+      chatReady, allowsChatActions, !isStoppingTurn,
       let client = transport, let session = activeSessionId, followUpAgent != nil
     else { return }
     let scope = runtimeScope
+    let context = chatModelContext
     Task { [weak self] in
       guard
         let reply = try? await client.call(
           method: "agentSession.options", params: ["sessionId": .string(session)], timeoutSeconds: 7),
-        reply["ok"] != false, reply["sessionId"]?.stringValue.map({ $0 == session }) != false,
-        reply["agent"]?.stringValue.map({ $0 == scope.agent }) != false
+        reply["ok"] != false, context.matches(reply)
       else { return }
       self?.acceptRuntimeOptions(OrcaComposerOptions(reply), scope: scope)
     }

@@ -66,19 +66,20 @@ extension ForcasStore {
   /// This stays clear of `loadModels`, which locks the model menu and voids a send in progress.
   func recountContext() {
     let draft = activeDraft
-    guard draft.contextLedger.needsRecount, let client = transport, let session = activeSessionId else {
+    guard draft.contextLedger.needsRecount, !isStoppingTurn, let client = transport,
+      let session = activeSessionId
+    else {
       return
     }
-    let selection = selectionID
+    let context = chatModelContext
     let asked = draft.contextLedger.epoch
     let scope = runtimeScope
     Task { [weak self] in
       let reply = try? await client.call(
         method: "agentSession.options", params: ["sessionId": .string(session)], timeoutSeconds: 7)
-      guard let self, selection == selectionID, let reply,
-        reply["sessionId"]?.stringValue.map({ $0 == session }) != false
+      guard let self, let reply, reply["ok"] != false, context.matches(reply), scope == runtimeScope,
+        !isStoppingTurn
       else { return }
-      guard reply["ok"] != false, scope == runtimeScope else { return }
       let options = OrcaComposerOptions(reply)
       acceptRuntimeOptions(options, scope: scope)
       draft.contextLedger.answer(options, asked: asked)

@@ -1592,6 +1592,8 @@ public final class ForcasStore: ObservableObject {
   public func stopActiveTurn() async {
     let draft = activeDraft
     guard allowsChatActions, let sessionId = activeSessionId, !draft.stopping else { return }
+    // Invalidate reads even if cancel finishes before a new fence is published.
+    draft.runtimeRevision &+= 1
     draft.stopping = true
     defer { draft.stopping = false }
     let epoch = connectionID

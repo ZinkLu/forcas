@@ -262,7 +262,8 @@ extension ForcasStore {
 
   /// The models of the next Agent, from the chat's own host.
   private func loadNextModels(for draft: ChatDraft) async {
-    guard draft === activeDraft, let next = nextAgent, let client = transport, let session = activeSessionId
+    guard draft === activeDraft, !isStoppingTurn, let next = nextAgent, let client = transport,
+      let session = activeSessionId
     else { return }
     let agent = next.target.agent
     if draft.agentMenu.modelsAgent != agent {
@@ -273,20 +274,23 @@ extension ForcasStore {
     let epoch = connectionID
     // Rows that are already there stay usable while the host lists them again.
     let isKnown = draft.agentMenu.models.epoch == epoch && draft.agentMenu.models.canChoose
-    let ticket = draft.agentMenu.models.begin(epoch, quietly: isKnown)
+    let ticket = draft.agentMenu.models.begin(epoch, mode: isKnown ? .quiet : .replace)
+    let scope = runtimeScope
     let isCurrent = { [weak self] in
       guard let self else { return false }
-      return draft === activeDraft && epoch == connectionID && draft.agentMenu.models.request == ticket
-        && nextAgent?.target.agent == agent
+      return !Task.isCancelled && draft === activeDraft && scope == runtimeScope && !isStoppingTurn
+        && draft.agentMenu.models.request == ticket && nextAgent?.target == next.target
     }
     defer { if draft.agentMenu.models.request == ticket { draft.agentMenu.models.loading = false } }
     do {
       let catalog = try await modelService.models(
-        of: agent, in: session, on: client, epoch: epoch, selected: next.target.selection?.model)
+        of: agent, in: session, on: client, epoch: epoch, selected: next.target.selection?.model,
+        fence: scope.fence)
       guard isCurrent() else { return }
       draft.agentMenu.models.install(catalog, writable: true)
     } catch {
-      guard isCurrent() else { return }
+      guard isCurrent(), !(error is CancellationError) else { return }
+      if case ChatConfigurationError.superseded = error { return }
       draft.agentMenu.models.error = ChatConfigurationError.display(error)
     }
   }

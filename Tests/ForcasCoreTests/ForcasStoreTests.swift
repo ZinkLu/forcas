@@ -71,6 +71,14 @@ actor MockWebSocketTransport: OrcaTerminalTransport {
   var isConnected = false
   private var delays: [String: Duration] = [:]
   private var methodDelays: [String: Duration] = [:]
+  private var pending: [String: AsyncStream<JSONValue>] = [:]
+
+  /// Release a single response after later requests have completed, without racing a timer.
+  func holdNextReply(to method: String) -> AsyncStream<JSONValue>.Continuation {
+    let (stream, reply) = AsyncStream<JSONValue>.makeStream()
+    pending[method] = stream
+    return reply
+  }
 
   func setDelay(method: String, duration: Duration) {
     methodDelays[method] = duration
@@ -142,6 +150,11 @@ actor MockWebSocketTransport: OrcaTerminalTransport {
     timeoutSeconds: TimeInterval
   ) async throws -> JSONValue {
     calls.append(RecordedCall(method: method, params: params))
+    if let stream = pending.removeValue(forKey: method) {
+      var replies = stream.makeAsyncIterator()
+      guard let reply = await replies.next() else { throw CancellationError() }
+      return reply
+    }
     if let delay = methodDelays[method] { try await Task.sleep(for: delay) }
     if let id = params?["sessionId"]?.stringValue, let delay = delays[id] {
       do { try await Task.sleep(for: delay) } catch {
@@ -1696,7 +1709,8 @@ extension ForcasStoreTests {
     await ws.on("agentSession.history") { _ in ["page": ["sessionId": "sid", "fence": 3, "working": true]] }
     await session.submit(draft)
     XCTAssertEqual(draft.text, "held")
-    XCTAssertEqual(draft.models.error, ChatConfigurationError.busy.localizedDescription)
+    XCTAssertEqual(session.lastErrorMessage, ChatConfigurationError.busy.localizedDescription)
+    XCTAssertNil(draft.models.error)
     let attempts = await ws.calls.filter { $0.method == "agentSession.send" }
     XCTAssertTrue(attempts.isEmpty)
     await session.choose(nil, for: draft)

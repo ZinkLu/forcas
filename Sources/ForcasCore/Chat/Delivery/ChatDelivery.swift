@@ -75,10 +75,23 @@ extension ForcasStore {
     let draft = activeDraft
     let epoch = connectionID
     let fence = currentFence
-    let next = nextAgent?.target.agent
+    let context = chatModelContext
+    let target = nextAgent?.target
+    let next = target?.agent
     let pick = delivery == .steer ? nil : ownChoice
     let modelRequest = draft.models.request
     let surface = navigation.surface
+    // Capture the recipient at submit time. Discovery, staging and uploads can all suspend.
+    var sameRecipient: Bool {
+      selection == selectionID && epoch == connectionID && draft === activeDraft
+        && navigation.surface == surface && allowsChatActions && !isStoppingTurn && !waitingForAction
+        && chatModelContext == context && nextAgent?.target == target
+        && (delivery == .steer || ownChoice == pick) && (pick == nil || draft.models.agent == context.agent)
+    }
+    func checkRecipient() throws {
+      try Task.checkCancellation()
+      guard sameRecipient else { throw ChatConfigurationError.changed }
+    }
     isSendingMessage = true
     draft.submitting = true
     let queueVersion = draft.queue.version
@@ -95,20 +108,13 @@ extension ForcasStore {
       _ = await draft.staging?.value
       // Never guess what the host can parse. A failed read ends here, before anything is sent.
       let capabilities = try await modelService.capabilities(client, epoch: epoch)
-      guard selection == selectionID, draft === activeDraft, epoch == connectionID,
-        navigation.surface == surface, delivery == .steer || ownChoice == pick,
-        nextAgent?.target.agent == next, allowsChatActions, !Task.isCancelled
-      else { return false }
+      try checkRecipient()
       var fields = delivery.fields(text)
       if let pick {
-        let context = chatModelContext
         let (key, value) = try await modelService.validatedFields(
           client, epoch: epoch, context: context, choice: pick)
         fields[key] = value
-        guard selection == selectionID, draft === activeDraft, epoch == connectionID,
-          navigation.surface == surface, ownChoice == pick, allowsChatActions,
-          !Task.isCancelled
-        else { return false }
+        try checkRecipient()
       }
       if !images.isEmpty {
         let references = try await prepareImages(
@@ -125,41 +131,35 @@ extension ForcasStore {
         case .steer: page = try? await newestPage(of: sessionId, on: client)
         case .queue: break
         }
-        guard selection == selectionID, epoch == connectionID, draft === activeDraft,
-          navigation.surface == surface, allowsChatActions, !waitingForAction, !draft.stopping,
-          activeSessionStatus?.stopping != true,
-          delivery == .steer || next != nil
-            || (ownChoice == pick && draft.models.request == modelRequest && !draft.models.invalid),
-          !Task.isCancelled
-        else { return false }
-        if delivery == .message {
-          guard let page, page["sessionId"]?.stringValue == sessionId,
-            page["fence"]?.intValue == fence, currentFence == fence,
+        try checkRecipient()
+        if let page {
+          guard context.matches(page),
             (page["actionablePromptIds"]?.arrayValue ?? []).isEmpty
               || onlyNewerPrompts(Set(page["actionablePromptIds"]?.stringArrayValue ?? []))
+          else { throw ChatConfigurationError.changed }
+        }
+        if delivery == .message {
+          guard let page, page["sessionId"]?.stringValue == sessionId,
+            page["fence"]?.intValue == fence
           else { throw ChatConfigurationError.changed }
           guard page["working"]?.boolValue != true, !isActiveSessionWorking else {
             throw ChatConfigurationError.busy
           }
         } else if delivery == .steer {
-          guard page?["fence"]?.intValue.map({ $0 == fence }) != false,
-            page?["sessionId"]?.stringValue.map({ $0 == sessionId }) != false,
-            (page?["actionablePromptIds"]?.arrayValue ?? []).isEmpty
-              || onlyNewerPrompts(Set(page?["actionablePromptIds"]?.stringArrayValue ?? []))
-          else { throw ChatConfigurationError.changed }
           if compacting || page?["activity"]?["text"]?.stringValue == "Compacting the conversation" {
             throw ChatConfigurationError.compacting
           }
         }
-      }
-      if delivery == .steer {
-        guard currentFence == fence, followUps?.steer == true, !compacting, draft.queue.pause == nil
+        guard
+          delivery == .steer || next != nil
+            || (draft.models.request == modelRequest && !draft.models.invalid)
         else { return false }
       }
-      try Task.checkCancellation()
-      guard allowsChatActions, draft === activeDraft, epoch == connectionID, selection == selectionID,
-        navigation.surface == .gui, navigation.surface == surface, nextAgent?.target.agent == next
-      else { return false }
+      if delivery == .steer {
+        guard followUps?.steer == true, !compacting, draft.queue.pause == nil
+        else { return false }
+      }
+      guard surface == .gui else { return false }
       if let composer,
         composer.messageText != rawText || composer.attachments.items != images || !composer.attachments.ready
       {
@@ -178,7 +178,7 @@ extension ForcasStore {
         fields["body"] = .object(body)
       }
       OrcaSendTarget.name(
-        in: &fields, agent: activeSessionStatus?.publishedAgent, target: nextAgent?.target,
+        in: &fields, agent: activeSessionStatus?.publishedAgent, target: target,
         capabilities: capabilities)
       // Older hosts give no word on what they do with an ID they have seen before.
       if capabilities.answersRepeats, let earlier = draft.operation(repeating: fields) {
@@ -186,7 +186,7 @@ extension ForcasStore {
         repeats = true
       }
       let params = OrcaChatMutation.parameters(
-        method: "agentSession.send", session: sessionId, fence: currentFence,
+        method: "agentSession.send", session: sessionId, fence: fence,
         operation: operation, fields: fields)
       // Orca journals this same key. The authoritative row replaces the temporary one.
       let nextSeq = (chatItems.last?.sequence ?? 0) + 1
@@ -328,11 +328,25 @@ extension ForcasStore {
         }
       }
       guard selection == selectionID else { return false }
+      if !handedOff {
+        guard !Task.isCancelled, epoch == connectionID, draft === activeDraft, allowsChatActions else {
+          return false
+        }
+        let issue = error as? ChatConfigurationError
+        if !sameRecipient || issue == .changed || issue == .unverified || issue == .superseded {
+          lastErrorMessage = ChatConfigurationError.changed.localizedDescription
+          return false
+        }
+        if issue == .busy {
+          lastErrorMessage = error.localizedDescription
+          return false
+        }
+      }
       let neverLeft = (error as? OrcaRpcError)?.neverLeft == true
       if let failure = error as? OrcaChatUpload.Failure {
         lastErrorMessage = failure.localizedDescription
       } else if !handedOff && pick != nil && !neverLeft {
-        draft.models.error = ChatConfigurationError.display(error)
+        if draft.models.request == modelRequest { draft.models.error = ChatConfigurationError.display(error) }
       } else if draft.deliveryWarning == nil {
         // A warning is taken back once Orca turns out to have the message. A copy of it here would stay.
         lastErrorMessage = neverLeft ? "Not sent. This host isn’t connected." : error.localizedDescription
