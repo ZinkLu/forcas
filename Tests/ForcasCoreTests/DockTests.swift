@@ -182,6 +182,31 @@ final class DockTests: XCTestCase {
     XCTAssertFalse(DockMetrics(bare, bar: .hidden, others: [above]).accepts(.top, at: point))
   }
 
+  func testMainWindowCrossesOnlyTheSharedPartOfTheTopEdgeWithoutDocking() throws {
+    let upper = DisplayGeometry(
+      id: "upper", frame: CGRect(x: 400, y: 800, width: 1280, height: 800),
+      visible: CGRect(x: 400, y: 800, width: 1280, height: 776), scale: 1)
+    let displays = [plain, upper]
+    func sample(_ x: CGFloat, _ y: CGFloat, captured: Bool = false) throws -> MagneticSnapEngine.Sample {
+      let point = CGPoint(x: x, y: y)
+      let screen = try XCTUnwrap(MagneticSnapEngine.screen(at: point, on: displays))
+      let metrics = DockMetrics(screen, bar: .clear, others: displays.map(\.frame))
+      return MagneticSnapEngine.drag(
+        initial: plain.companion(minimal: false, files: false), start: .init(x: 640, y: 600), pointer: point,
+        velocity: .zero, on: metrics, extent: three, wasCaptured: captured)
+    }
+    XCTAssertEqual(try sample(300, 799).placement?.display, plain.id)
+    XCTAssertNil(try sample(401, 799, captured: true).placement, "Sliding onto the seam cancels the preview")
+    for y: CGFloat in [798, 799.5, 800, 801] {
+      let crossing = try sample(640, y)
+      XCTAssertNil(crossing.target)
+      XCTAssertNil(crossing.placement)
+      XCTAssertEqual(crossing.attraction, 0)
+    }
+    XCTAssertEqual(try sample(640, 1600).placement?.display, upper.id)
+    XCTAssertEqual(try sample(640, 1600).target?.maxY, upper.visible.maxY)
+  }
+
   func testPlacesSurviveARestartAndAnUnpluggedDisplay() throws {
     let place = DockPlacement(edge: .right, position: 0.3, display: "desk")
     XCTAssertEqual(DockPlacement(stored: place.stored), place)

@@ -8,6 +8,70 @@ import XCTest
 
 final class WindowInteractionTests: XCTestCase {
   @MainActor
+  func testPanelTracksThePointerThroughTheMenuBarWithoutMoveNotifications() throws {
+    let display = try XCTUnwrap(NSScreen.screens.max { $0.frame.maxY < $1.frame.maxY }).displayGeometry
+    let top = display.frame.maxY
+    let store = CompanionStore(preferences: WindowPreferences(), preview: .init())
+    let ui = CompanionUI(store: store)
+    var pointer = CGPoint.zero
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui, dragLocation: { pointer }))
+    defer { controller.stop() }
+    let panel = controller.panel
+    // Simulate a panel blocked by the menu bar. Only pointer events can drive the remaining drag.
+    NotificationCenter.default.removeObserver(controller, name: NSWindow.didMoveNotification, object: panel)
+    func route(_ type: NSEvent.EventType) throws {
+      let event = try XCTUnwrap(
+        NSEvent.mouseEvent(
+          with: type, location: .init(x: panel.frame.width / 2, y: panel.frame.height - 22),
+          modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: panel.windowNumber,
+          context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+      _ = panel.route?(event)
+    }
+    func begin() throws {
+      pointer = CGPoint(x: panel.frame.midX, y: panel.frame.maxY - 22)
+      try route(.leftMouseDown)
+      pointer = CGPoint(x: display.frame.midX, y: display.visible.maxY - 22)
+      ui.onDrag()
+      XCTAssertEqual(controller.state.sample.pose.frame.maxY, display.visible.maxY)
+      XCTAssertEqual(controller.state.sample.pull, 0)
+    }
+
+    try begin()
+    pointer.y = top
+    try route(.leftMouseDragged)
+    XCTAssertGreaterThan(controller.state.sample.pull, 0)
+    pointer.y = top - 5
+    try route(.leftMouseDragged)
+    XCTAssertGreaterThan(controller.state.sample.pull, 0)
+    pointer.y = top - 12
+    try route(.leftMouseDragged)
+    XCTAssertEqual(controller.state.sample.pull, 0)
+    pointer.y = top - 4
+    try route(.leftMouseUp)
+    XCTAssertEqual(controller.presentation, .window)
+    XCTAssertEqual(controller.state.sample.pull, 0)
+    XCTAssertNil(store.notchPlace)
+
+    // A release may be the only event at the final location, in either direction.
+    try begin()
+    pointer.y = top
+    try route(.leftMouseDragged)
+    pointer.y = top - 12
+    ui.onRelease()
+    XCTAssertEqual(controller.presentation, .window)
+    XCTAssertNil(store.notchPlace)
+
+    try begin()
+    pointer.y = top
+    try route(.leftMouseUp)
+    XCTAssertEqual(controller.presentation, .notch)
+    XCTAssertEqual(store.notchPlace?.display, display.id)
+    XCTAssertEqual(store.notchPlace?.edge, .top)
+    XCTAssertEqual(store.notchPlace?.onHousing, display.notch != nil)
+  }
+
+  @MainActor
   func testTerminalIMEComposesAndCommitsAttributedTextWithoutAWindow() throws {
     _ = NSApplication.shared
     let screen = try TerminalScreen.decode(Data("prompt".utf8), viewport: .init(columns: 80, rows: 24))

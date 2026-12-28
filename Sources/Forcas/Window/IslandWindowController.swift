@@ -106,6 +106,7 @@ final class IslandWindowController: NSObject {
   private var animation: IslandTransition?
   private var transitionSignpost: ForcasSignposts.Interval?
   private var drag: Drag?
+  private let dragLocation: () -> CGPoint
   private var stretch: Stretch?
   private var dividerDrag: DividerDrag?
   /// The grip under the pointer.
@@ -138,9 +139,10 @@ final class IslandWindowController: NSObject {
     private var devInitiallyHidden = false
   #endif
 
-  init?(ui: CompanionUI) {
+  init?(ui: CompanionUI, dragLocation: @escaping () -> CGPoint = { NSEvent.mouseLocation }) {
     guard let display = (NSScreen.main ?? NSScreen.screens.first)?.displayGeometry else { return nil }
     self.ui = ui
+    self.dragLocation = dragLocation
     active = display
     let frame = place.frame(
       minimal: ui.store.minimal, files: ui.store.showingFiles,
@@ -1131,7 +1133,7 @@ final class IslandWindowController: NSObject {
   private func trackDrag() {
     guard animation == nil, stretch == nil, dividerDrag == nil, !sticky, let press else { return }
     let now = CACurrentMediaTime()
-    let mouse = NSEvent.mouseLocation
+    let mouse = dragLocation()
     let screen = MagneticSnapEngine.screen(at: mouse, on: screens) ?? active
     if let drag, drag.last == mouse { return }
     var current = drag ?? beginDrag(from: press, on: screen)
@@ -1156,10 +1158,11 @@ final class IslandWindowController: NSObject {
       }
       current.subject = .notch(notch, sample)
     case .window(let initial, let last):
+      let wasCaptured = last?.placement != nil && current.display.frame == screen.frame
       let sample = WindowDragSample(
         initial: initial, start: current.start, pointer: mouse, velocity: current.velocity, metrics: metrics,
-        extent: NotchExtent(ui.store.notch), reduceMotion: isReduced)
-      if sample.target != nil, last?.target == nil { tap() }
+        extent: NotchExtent(ui.store.notch), reduceMotion: isReduced, wasCaptured: wasCaptured)
+      if sample.target != nil, !wasCaptured { tap() }
       current.subject = .window(initial, sample)
     }
     current.display = screen
@@ -1227,6 +1230,9 @@ final class IslandWindowController: NSObject {
   }
 
   private func endDrag() {
+    guard drag != nil else { return }
+    // Both AppKit and SwiftUI can end the gesture. Sample the release even without a final drag event.
+    trackDrag()
     guard let current = drag else { return }
     cancelDrag()
     switch current.subject {
@@ -1380,15 +1386,12 @@ final class IslandWindowController: NSObject {
       ui.cancelComposerFocus()
     }
     if event.type == .leftMouseDown {
-      press = (NSEvent.mouseLocation, CACurrentMediaTime())
+      press = (dragLocation(), CACurrentMediaTime())
     } else if event.type == .leftMouseUp {
-      if drag != nil {
-        trackDrag()
-        endDrag()
-      }
+      endDrag()
       press = nil
     } else if event.type == .leftMouseDragged, drag != nil {
-      // Keep tracking even when the SwiftUI view that began the gesture changes form.
+      // Keep sampling when the panel stops moving or the originating SwiftUI view changes form.
       trackDrag()
     }
     let local = CGPoint(x: event.locationInWindow.x, y: panel.frame.height - event.locationInWindow.y)

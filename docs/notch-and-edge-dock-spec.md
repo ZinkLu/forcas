@@ -764,9 +764,9 @@ static func nearest(_ lifts: [DockEdge: CGFloat], keeping current: DockEdge?) ->
 
 ### 5.6 从主窗口拖回来
 
-保留现有规则：只有顶边吸附，40 以内，外壳附近 64 以内（`Sources/ForcasCore/Companion/MagneticSnapEngine.swift:36-53`）。左、右和底边不吸，因为 macOS 自己的窗口平铺也在用这些边。
+拖动主窗口时，指针进入屏幕物理顶边（`screen.frame.maxY`）以内 2 pt 才显示吸附预览。窗口碰到菜单栏、指针进入菜单栏或快速向上拖动都不会提前触发。预览出现后，指针离顶边超过 6 pt 即取消。上方接有另一块屏幕的区段允许跨屏拖动，不触发吸附。左、右和底边留给 macOS 窗口平铺。
 
-松手后停在顶边的指针位置，靠近外壳就停到外壳上。用黄色按钮最小化时，回到记住的位置。
+拖动和松手时都读取 `NSEvent.mouseLocation`，即使窗口不再移动也继续判定。松手时仍有预览就停在菜单栏下沿（`visibleFrame.maxY`），靠近外壳就停到外壳上，菜单栏隐藏时停在屏幕顶边。没有预览时保留主窗口。用黄色按钮最小化时，回到记住的位置。
 
 ### 5.7 不用拖动的办法
 
@@ -910,7 +910,7 @@ extension NSScreen {
 | 文件 | 测试 | 为什么 |
 |---|---|---|
 | `Tests/ForcasCoreTests/CompanionStateTests.swift` | `testTopEdgeCameraClearanceAndStickyFootprint`（`:17`）、`testDampedDetachmentMovesFreelyAfterThreshold`（`:79`） | 旧宽度、躲开外壳、384 × 336 都不再成立 |
-| 同上 | `testCaptureRespondsToVelocityAndMenuBarOffset`（`:63`） | 从主窗口拖回来的规则保留，目标尺寸变了 |
+| 同上 | `testOnlyThePointerAtTheScreenTopArmsTheWindow` | 主窗口按指针到物理顶边的距离触发，落点仍在菜单栏下沿 |
 | 同上 | `testIndicatorUsesLatestPerWingAndCyclesNeedsAheadOfDone`（`:208`） | 改成最多 3 个 Bot |
 | `Tests/ForcasTests/IndicatorsAndShellPolishTests.swift` | `testDockingPreviewAndContinuousBreakawayAcrossDisplays`（`:66`）、`testTickerHonorsPauseAndChangesInPinOrder`（`:107`）、`testRetinaIndicatorAndShellSurfaces`（`:239`）、`testTransparentAnimatedCanvasMatchesVisibleShape`（`:285`） | 拖动方向、轮播和外形都变了 |
 | `Tests/ForcasTests/WindowContractTests.swift` | `testClickTogglesStickyChatAndOnlyVisibleShapesInterceptMouseEvents`（`:32`）、`testNativeNotchClickAndQuotaShortcut`（`:65`）、`testDragGeometryAndHandoffUseIndependentProgress`（`:104`） | 小窗不再在 Notch 下方 4 pt；点圆环不再单独打开 Subscriptions |

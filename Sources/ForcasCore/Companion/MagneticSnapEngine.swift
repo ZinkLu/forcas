@@ -7,7 +7,7 @@ public enum MagneticSnapEngine {
     /// Where the window becomes the notch when it is let go.
     public let target: CGRect?
     public let placement: DockPlacement?
-    public let attraction: CGFloat
+    public var attraction: CGFloat { target == nil ? 0 : 1 }
   }
 
   public static func screen(at point: CGPoint, on displays: [DisplayGeometry]) -> DisplayGeometry? {
@@ -20,38 +20,30 @@ public enum MagneticSnapEngine {
     return displays.min { distance($0.frame) < distance($1.frame) }
   }
 
-  /// The main window on its way back into the notch. Only the top edge takes it. macOS tiles windows at the
-  /// other three.
+  /// The main window only docks at the exposed top edge. The other three belong to macOS tiling.
+  /// - Parameter wasCaptured: The previous sample in this drag was armed on this display.
   public static func drag(
     initial: CGRect, start: CGPoint, pointer: CGPoint, velocity: CGPoint, on metrics: DockMetrics,
-    extent: NotchExtent
+    extent: NotchExtent, wasCaptured: Bool = false
   ) -> Sample {
     let screen = metrics.display
-    let projectedX = pointer.x + max(-56, min(56, velocity.x * 0.04))
-    let projectedY = pointer.y + max(-32, min(32, velocity.y * 0.04))
-    let nearHousing = screen.notch.map { abs(projectedX - $0.midX) <= $0.width / 2 + 104 } ?? false
-    // Near the physical housing, snap around the camera bezel at screen.frame.maxY. Elsewhere along the
-    // top edge, snap around the real macOS Menu Bar lower edge (visibleFrame.maxY) so docking feels
-    // immediate and natural without forcing the pointer past the Menu Bar.
-    let dockReferenceY =
-      nearHousing ? screen.frame.maxY : (metrics.hasMenuBar ? screen.visible.maxY : screen.frame.maxY)
-    let reach = nearHousing ? max(64, screen.barHeight + 24) : 44
-    let zone = nearHousing ? max(96, reach + 24) : 80
-    let vertical = max(0, dockReferenceY - projectedY)
-    let isOpen = metrics.accepts(.top, at: pointer)
-    let strength: CGFloat = isOpen ? pow(max(0, 1 - vertical / zone), 2) : 0
     let free = initial.offsetBy(dx: pointer.x - start.x, dy: pointer.y - start.y)
+    // Only actual pointer contact can arm the preview. Allow a little jitter after contact.
+    let tolerance: CGFloat = wasCaptured ? 6 : 2
+    guard (0...tolerance).contains(screen.frame.maxY - pointer.y),
+      (screen.frame.minX...screen.frame.maxX).contains(pointer.x),
+      !metrics.isShared(.top, along: pointer.x)
+    else { return Sample(frame: free, target: nil, placement: nil) }
+
+    // Horizontal motion still helps choose the housing. The menu bar only sets the landing height.
+    let projectedX = pointer.x + max(-56, min(56, velocity.x * 0.04))
+    let nearHousing = screen.notch.map { abs(projectedX - $0.midX) <= $0.width / 2 + 104 } ?? false
     let placement =
       nearHousing ? DockPlacement.first(on: screen) : metrics.placement(.top, middle: pointer.x)
     let target = metrics.rest(extent, at: placement)
-    let centerPull = (target.midX - free.midX) * strength * 0.38
-    let rise = (target.maxY - free.maxY) * strength * 0.48
-    let preview = free.offsetBy(dx: screen.pixel(centerPull), dy: screen.pixel(rise))
-    let capture = isOpen && vertical < reach && velocity.y > -550
     return Sample(
-      frame: preview, target: capture ? target : nil,
-      placement: capture ? metrics.placement(.top, middle: target.midX, onHousing: nearHousing) : nil,
-      attraction: strength)
+      frame: free, target: target,
+      placement: metrics.placement(.top, middle: target.midX, onHousing: nearHousing))
   }
 
   /// Closed-form, under-damped spring in real seconds. Frame rate does not change travel or settling time.

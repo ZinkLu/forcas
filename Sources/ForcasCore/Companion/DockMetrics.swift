@@ -192,6 +192,11 @@ public struct DockMetrics: Equatable, Sendable {
       if along > all.low + quarter, along < all.high - quarter { return false }
     }
     if edge == .top, display.barHeight > 0 { return true }
+    return !isShared(edge, along: along)
+  }
+
+  /// Only the segment opposite another display is a crossing.
+  func isShared(_ edge: DockEdge, along: CGFloat) -> Bool {
     let beyond: CGPoint
     switch edge {
     case .top: beyond = .init(x: along, y: frame.maxY + 1)
@@ -199,7 +204,7 @@ public struct DockMetrics: Equatable, Sendable {
     case .left: beyond = .init(x: frame.minX - 1, y: along)
     case .right: beyond = .init(x: frame.maxX + 1, y: along)
     }
-    return !others.contains { $0.contains(beyond) }
+    return others.contains { $0.contains(beyond) }
   }
 
   // MARK: - The resting notch

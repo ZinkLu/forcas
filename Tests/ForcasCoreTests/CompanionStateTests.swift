@@ -155,21 +155,35 @@ final class CompanionStateTests: XCTestCase {
     XCTAssertFalse(place.isEnlarged)
   }
 
-  func testAWindowThatTouchesTheMenuBarGoesIntoIt() throws {
+  func testOnlyThePointerAtTheScreenTopArmsTheWindow() {
     let metrics = DockMetrics(retina, bar: .clear)
     let initial = retina.companion(minimal: false, files: false)
     // Held in the middle of its 44 pt header, away from the camera.
-    let start = CGPoint(x: 300, y: initial.maxY - 22)
-    func placement(gap: CGFloat) -> DockPlacement? {
-      let pointer = CGPoint(x: 300, y: retina.visible.maxY - gap - 22)
-      return MagneticSnapEngine.drag(
-        initial: initial, start: start, pointer: pointer, velocity: .zero, on: metrics,
-        extent: NotchExtent(avatars: 2)
-      ).placement
+    let start = CGPoint(x: 400, y: initial.maxY - 22)
+    let top = retina.frame.maxY
+    let bar = retina.visible.maxY
+    func sample(_ y: CGFloat, captured: Bool = false) -> MagneticSnapEngine.Sample {
+      MagneticSnapEngine.drag(
+        initial: initial, start: start, pointer: .init(x: start.x, y: y), velocity: .init(x: 0, y: 3000),
+        on: metrics, extent: NotchExtent(avatars: 2), wasCaptured: captured)
     }
-    XCTAssertEqual(placement(gap: 0)?.edge, .top)
-    XCTAssertEqual(placement(gap: 21)?.edge, .top)
-    XCTAssertNil(placement(gap: 22), "Capture stops 44 points below the menu bar")
+    XCTAssertEqual(sample(bar - 22).frame.maxY, bar)
+    for y in [bar - 22, bar, (top + bar) / 2, top - 2.5] {
+      let motion = sample(y)
+      XCTAssertEqual(motion.frame, initial.offsetBy(dx: 0, dy: y - start.y))
+      XCTAssertEqual(motion.attraction, 0)
+      XCTAssertNil(motion.target)
+      XCTAssertNil(motion.placement)
+    }
+    for y in [top - 2, top - 0.5, top] {
+      XCTAssertEqual(sample(y).target?.maxY, bar)
+      XCTAssertEqual(sample(y).placement?.edge, .top)
+    }
+    XCTAssertEqual(sample(top - 6, captured: true).target?.maxY, bar)
+    let cancelled = sample(top - 6.5, captured: true)
+    XCTAssertNil(cancelled.target)
+    XCTAssertNil(cancelled.placement)
+    XCTAssertEqual(cancelled.attraction, 0)
   }
 
   func testTheWindowGoesBackIntoTheTopEdgeWhereThePointerIs() throws {
@@ -184,13 +198,14 @@ final class CompanionStateTests: XCTestCase {
     let island = metrics.rest(extent, at: .first(on: retina))
     XCTAssertNil(sample(756, 890).target)
     XCTAssertNil(sample(756, 890).placement)
-    XCTAssertEqual(sample(756, 890, velocity: 820).target, island)
-    XCTAssertEqual(sample(756, 890, velocity: 820).placement?.onHousing, true)
-    XCTAssertGreaterThan(sample(756, 976).attraction, sample(756, 918).attraction)
+    XCTAssertNil(sample(756, 890, velocity: 820).target)
+    XCTAssertNil(sample(756, 979, velocity: 820).placement)
+    XCTAssertEqual(sample(756, 982).target, island)
+    XCTAssertEqual(sample(756, 980, velocity: -560).placement?.onHousing, true)
     XCTAssertNil(sample(756, 978, velocity: -560).target)
     // Away from the camera it stands under the pointer, but never in a corner.
     for (x, middle): (CGFloat, CGFloat) in [(5, 108), (210, 210), (1500, 1404)] {
-      let drop = sample(x, 970)
+      let drop = sample(x, retina.frame.maxY)
       XCTAssertEqual(drop.target?.midX, middle)
       let place = try XCTUnwrap(drop.placement)
       XCTAssertFalse(place.onHousing)
@@ -198,6 +213,7 @@ final class CompanionStateTests: XCTestCase {
     }
     // The other three edges belong to the tiling of macOS.
     XCTAssertNil(sample(2, 400).target)
+    XCTAssertNil(sample(1512, 400).target)
     XCTAssertNil(sample(756, 2).target)
   }
 

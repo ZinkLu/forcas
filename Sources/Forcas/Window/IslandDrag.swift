@@ -1,7 +1,7 @@
 import AppKit
 import ForcasCore
 
-/// The window under the pointer. Near the top edge it leans towards the notch it would become.
+/// The window under the pointer. At the top edge it leans towards the notch it would become.
 /// A drag of the notch itself is a `DockDrag`.
 struct WindowDragSample {
   let pose: IslandPose
@@ -14,11 +14,12 @@ struct WindowDragSample {
 
   init(
     initial: IslandPose, start: CGPoint, pointer: CGPoint, velocity: CGPoint, metrics: DockMetrics,
-    extent: NotchExtent, reduceMotion: Bool
+    extent: NotchExtent, reduceMotion: Bool, wasCaptured: Bool = false
   ) {
     let display = metrics.display
     let motion = MagneticSnapEngine.drag(
-      initial: initial.frame, start: start, pointer: pointer, velocity: velocity, on: metrics, extent: extent)
+      initial: initial.frame, start: start, pointer: pointer, velocity: velocity, on: metrics, extent: extent,
+      wasCaptured: wasCaptured)
     free = motion.frame
     placement = motion.placement
     attraction = motion.attraction
@@ -30,8 +31,7 @@ struct WindowDragSample {
     var moving = initial
     moving.frame.origin = CGPoint(x: display.pixel(free.minX), y: display.pixel(free.minY))
     if let target, !reduceMotion {
-      pose = moving.interpolated(
-        to: target, progress: max(0, (attraction - 0.16) / 0.84) * 0.1, screen: display)
+      pose = moving.interpolated(to: target, progress: 0.1, screen: display)
     } else {
       pose = moving
     }
