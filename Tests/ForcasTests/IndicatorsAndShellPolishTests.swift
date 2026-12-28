@@ -73,7 +73,7 @@ final class IndicatorsAndShellPolishTests: XCTestCase {
       return WindowDragSample(
         initial: window, start: origin, pointer: point, velocity: velocity,
         metrics: DockMetrics(display, bar: .clear, others: [laptop.frame, monitor.frame]), extent: extent,
-        reduceMotion: reduced)
+        reduceMotion: reduced, at: 0)
     }
     let island = DockMetrics(laptop, bar: .clear).rest(extent, at: .first(on: laptop))
     let camera = try approach(.init(x: 760, y: 980))

@@ -8,6 +8,188 @@ import XCTest
 
 final class WindowInteractionTests: XCTestCase {
   @MainActor
+  private final class StackedDrag {
+    var time: CFTimeInterval = 0
+    var pointer = CGPoint.zero
+    let lower: DisplayGeometry
+
+    init(housing: Bool = false) {
+      lower = DisplayGeometry(
+        id: "lower", frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+        visible: CGRect(x: 0, y: 0, width: 1440, height: housing ? 866 : 876), scale: 2,
+        safeTop: housing ? 34 : 0,
+        leftArea: CGRect(x: 0, y: 866, width: 620, height: 34),
+        rightArea: CGRect(x: 820, y: 866, width: 620, height: 34))
+    }
+
+    func begin(straddling: Bool = false) throws -> IslandWindowController {
+      let upper = DisplayGeometry(
+        id: "upper", frame: lower.frame.offsetBy(dx: 0, dy: 900),
+        visible: lower.visible.offsetBy(dx: 0, dy: 900), scale: 2)
+      let ui = CompanionUI(store: CompanionStore(preferences: WindowPreferences(), preview: .init()))
+      let controller = try XCTUnwrap(
+        IslandWindowController(
+          ui: ui, dragLocation: { self.pointer }, mediaTime: { self.time }, displays: { [upper, self.lower] })
+      )
+      let panel = controller.panel
+      if straddling {
+        panel.alphaValue = 0
+        panel.orderFrontRegardless()
+      }
+      let grab = CGPoint(x: panel.frame.width / 2, y: straddling ? 60 : panel.frame.height - 22)
+      pointer = panel.convertPoint(toScreen: grab)
+      let press = try XCTUnwrap(
+        NSEvent.mouseEvent(
+          with: .leftMouseDown, location: grab, modifierFlags: [], timestamp: time,
+          windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+      _ = panel.route?(press)
+      pointer = CGPoint(x: lower.frame.midX, y: lower.visible.maxY)
+      ui.onDrag()
+      XCTAssertTrue(controller.isMotionClockRunning)
+      return controller
+    }
+  }
+
+  @MainActor
+  func testStationaryDwellPreviewsAndSpringsToTheLowerMenuBarEvenAtTheSeam() throws {
+    let drag = StackedDrag()
+    let controller = try drag.begin(straddling: true)
+    defer { controller.stop() }
+    let free = controller.state.sample.pose
+    XCTAssertGreaterThan(free.frame.midY, drag.lower.frame.maxY)
+    // No mouse events between entering the band and the middle of the preview spring.
+    controller.advanceMotion(at: 0.249)
+    XCTAssertEqual(controller.state.sample.pose, free)
+    controller.advanceMotion(at: 0.25)
+    controller.advanceMotion(at: 0.33)
+    let preview = controller.state.sample.pose
+    let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    if reduced {
+      XCTAssertEqual(preview.pull, 1)
+    } else {
+      XCTAssertEqual(
+        preview.pull, MagneticSnapEngine.progress(elapsed: 0.08, response: 0.28, damping: 0.8),
+        accuracy: 0.001)
+      XCTAssertLessThan(preview.frame.height, free.frame.height)
+    }
+
+    drag.time = 0.33
+    drag.pointer.y = drag.lower.frame.maxY
+    controller.ui.onDrag()
+    let releasing = controller.state.sample.pose
+    controller.ui.onRelease()
+    XCTAssertEqual(controller.presentation, .notch)
+    XCTAssertEqual(controller.ui.store.notchPlace, .first(on: drag.lower))
+    if !reduced {
+      XCTAssertEqual(controller.state.sample.pose, releasing)
+      XCTAssertTrue(controller.state.sample.transition)
+      controller.advanceMotion(at: 0.39)
+      XCTAssertLessThan(controller.state.sample.pose.frame.height, releasing.frame.height)
+      XCTAssertGreaterThan(controller.state.sample.pose.pull, 0)
+    }
+    controller.advanceMotion(at: 1)
+    XCTAssertEqual(controller.state.sample.pose.host, .menuBar)
+    XCTAssertEqual(controller.state.sample.pose.frame.maxY, drag.lower.visible.maxY)
+    XCTAssertFalse(controller.isMotionClockRunning)
+  }
+
+  @MainActor
+  func testStationaryReleaseDocksOnTheLowerHousingWithoutAnotherDragEvent() throws {
+    let drag = StackedDrag(housing: true)
+    let controller = try drag.begin()
+    defer { controller.stop() }
+    controller.advanceMotion(at: 0.25)
+    controller.advanceMotion(at: 0.35)
+    XCTAssertGreaterThan(controller.state.sample.pose.pull, 0)
+    drag.time = 0.35
+    controller.ui.onRelease()
+    XCTAssertEqual(controller.presentation, .notch)
+    XCTAssertEqual(controller.ui.store.notchPlace, .first(on: drag.lower))
+    XCTAssertEqual(controller.state.sample.pose.host, .hardware)
+    XCTAssertEqual(controller.state.sample.pose.frame.maxY, drag.lower.frame.maxY)
+    XCTAssertFalse(controller.isMotionClockRunning)
+  }
+
+  @MainActor
+  func testCrossingOrPullingBelowTheBandReversesTheSharedPreview() throws {
+    for cross in [true, false] {
+      let drag = StackedDrag()
+      let controller = try drag.begin()
+      defer { controller.stop() }
+      let size = controller.state.sample.pose.frame.size
+      controller.advanceMotion(at: 0.25)
+      controller.advanceMotion(at: 0.8)
+      XCTAssertEqual(controller.state.sample.pose.pull, 1)
+      drag.time = 0.81
+      if cross {
+        drag.pointer.y = drag.lower.frame.maxY + 0.5
+      } else {
+        drag.pointer.y = drag.lower.visible.maxY - 6
+        controller.ui.onDrag()
+        XCTAssertEqual(controller.state.sample.pose.pull, 1)
+        drag.pointer.y -= 0.5
+      }
+      controller.ui.onDrag()
+      controller.advanceMotion(at: 0.89)
+      if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        XCTAssertGreaterThan(controller.state.sample.pose.pull, 0)
+        XCTAssertLessThan(controller.state.sample.pose.pull, 1)
+      }
+      controller.advanceMotion(at: 1.5)
+      XCTAssertEqual(controller.state.sample.pose.pull, 0)
+      XCTAssertEqual(controller.state.sample.pose.frame.size, size)
+      drag.time = 1.5
+      controller.ui.onRelease()
+      XCTAssertEqual(controller.presentation, .window)
+      XCTAssertNil(controller.ui.store.notchPlace)
+    }
+  }
+
+  @MainActor
+  func testDwellTickRechecksThePointerAndCancellationStopsTheClock() throws {
+    let drag = StackedDrag()
+    let controller = try drag.begin()
+    defer { controller.stop() }
+    drag.pointer.y = drag.lower.frame.maxY + 1
+    controller.advanceMotion(at: 0.25)
+    XCTAssertFalse(controller.isMotionClockRunning)
+    XCTAssertEqual(controller.state.sample.pose.pull, 0)
+    drag.time = 0.3
+    drag.pointer.y = drag.lower.visible.maxY
+    controller.ui.onDrag()
+    XCTAssertTrue(controller.isMotionClockRunning)
+    controller.hide()
+    XCTAssertFalse(controller.isMotionClockRunning)
+    controller.advanceMotion(at: 1)
+    XCTAssertEqual(controller.state.sample.pose.pull, 0)
+    XCTAssertNil(controller.ui.store.notchPlace)
+  }
+
+  @MainActor
+  func testFastCrossingAndEarlyReleaseDiscardTheDwell() throws {
+    let drag = StackedDrag()
+    let controller = try drag.begin()
+    defer { controller.stop() }
+    drag.time = 0.1
+    drag.pointer.y = drag.lower.frame.maxY + 1
+    controller.ui.onDrag()
+    XCTAssertFalse(controller.isMotionClockRunning)
+    controller.advanceMotion(at: 0.4)
+    XCTAssertEqual(controller.state.sample.pose.pull, 0)
+    drag.time = 0.5
+    drag.pointer.y = drag.lower.frame.maxY
+    controller.ui.onDrag()
+    XCTAssertTrue(controller.isMotionClockRunning)
+    drag.time = 0.749
+    controller.ui.onRelease()
+    XCTAssertFalse(controller.isMotionClockRunning)
+    controller.advanceMotion(at: 2)
+    XCTAssertEqual(controller.presentation, .window)
+    XCTAssertNil(controller.ui.store.notchPlace)
+    XCTAssertEqual(controller.state.sample.pose.pull, 0)
+  }
+
+  @MainActor
   func testPanelTracksThePointerThroughTheMenuBarWithoutMoveNotifications() throws {
     let display = try XCTUnwrap(NSScreen.screens.max { $0.frame.maxY < $1.frame.maxY }).displayGeometry
     let top = display.frame.maxY

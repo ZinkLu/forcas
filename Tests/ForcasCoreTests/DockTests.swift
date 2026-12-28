@@ -182,29 +182,73 @@ final class DockTests: XCTestCase {
     XCTAssertFalse(DockMetrics(bare, bar: .hidden, others: [above]).accepts(.top, at: point))
   }
 
-  func testMainWindowCrossesOnlyTheSharedPartOfTheTopEdgeWithoutDocking() throws {
+  func testOnlyTheSharedPartOfTheTopEdgeRequiresADwell() throws {
     let upper = DisplayGeometry(
       id: "upper", frame: CGRect(x: 400, y: 800, width: 1280, height: 800),
       visible: CGRect(x: 400, y: 800, width: 1280, height: 776), scale: 1)
     let displays = [plain, upper]
-    func sample(_ x: CGFloat, _ y: CGFloat, captured: Bool = false) throws -> MagneticSnapEngine.Sample {
+    func sample(
+      _ x: CGFloat, _ y: CGFloat, after previous: MagneticSnapEngine.Capture = .free,
+      at time: TimeInterval = 0
+    ) throws -> MagneticSnapEngine.Sample {
       let point = CGPoint(x: x, y: y)
-      let screen = try XCTUnwrap(MagneticSnapEngine.screen(at: point, on: displays))
+      let screen = try XCTUnwrap(MagneticSnapEngine.windowScreen(at: point, on: displays))
       let metrics = DockMetrics(screen, bar: .clear, others: displays.map(\.frame))
       return MagneticSnapEngine.drag(
         initial: plain.companion(minimal: false, files: false), start: .init(x: 640, y: 600), pointer: point,
-        velocity: .zero, on: metrics, extent: three, wasCaptured: captured)
+        velocity: .zero, on: metrics, extent: three, previous: previous, at: time)
     }
-    XCTAssertEqual(try sample(300, 799).placement?.display, plain.id)
-    XCTAssertNil(try sample(401, 799, captured: true).placement, "Sliding onto the seam cancels the preview")
+    XCTAssertEqual(try sample(300, 798).placement?.display, plain.id)
+    XCTAssertEqual(try sample(300, 794, after: .exposed).capture, .exposed)
+    XCTAssertEqual(try sample(300, 793.5, after: .exposed).capture, .free)
+    let waiting = try sample(401, 799, after: .exposed)
+    XCTAssertNil(waiting.placement, "Sliding onto the seam cancels the preview")
+    XCTAssertEqual(waiting.capture, .waiting(until: 0.25))
+    XCTAssertEqual(try sample(300, 798, after: waiting.capture).capture, .exposed)
+    XCTAssertEqual(try sample(640, 776, after: waiting.capture, at: 0.249).capture, waiting.capture)
+    XCTAssertEqual(try sample(640, 775.5, after: waiting.capture, at: 0.249).capture, .free)
+    let held = try sample(640, 800, after: waiting.capture, at: 0.25)
+    XCTAssertEqual(held.capture, .shared)
+    XCTAssertEqual(held.placement?.display, plain.id)
+    XCTAssertEqual(held.target?.maxY, plain.visible.maxY)
+    XCTAssertEqual(try sample(640, 770, after: held.capture).capture, .shared)
+    XCTAssertEqual(try sample(640, 769.5, after: held.capture).capture, .free)
     for y: CGFloat in [798, 799.5, 800, 801] {
       let crossing = try sample(640, y)
       XCTAssertNil(crossing.target)
       XCTAssertNil(crossing.placement)
       XCTAssertEqual(crossing.attraction, 0)
     }
-    XCTAssertEqual(try sample(640, 1600).placement?.display, upper.id)
+    XCTAssertEqual(try sample(640, 1598).placement?.display, upper.id)
+    XCTAssertEqual(try sample(640, 1594, after: .exposed).capture, .exposed)
+    XCTAssertEqual(try sample(640, 1593.5, after: .exposed).capture, .free)
     XCTAssertEqual(try sample(640, 1600).target?.maxY, upper.visible.maxY)
+  }
+
+  func testSharedTopUsesTheFullHousingOr28PointsWithoutAMenuBar() throws {
+    for lower in [laptop, display(plain.frame)] {
+      let above = lower.frame.offsetBy(dx: 0, dy: lower.frame.height)
+      let metrics = DockMetrics(lower, bar: .hidden, others: [above])
+      let bottom = lower.notch?.minY ?? lower.frame.maxY - 28
+      func sample(_ y: CGFloat, after previous: MagneticSnapEngine.Capture = .free, at time: TimeInterval = 0)
+        -> MagneticSnapEngine.Sample
+      {
+        MagneticSnapEngine.drag(
+          initial: lower.companion(minimal: false, files: false), start: .zero,
+          pointer: .init(x: lower.frame.midX, y: y), velocity: .zero, on: metrics, extent: three,
+          previous: previous, at: time)
+      }
+      XCTAssertEqual(sample(bottom - 0.5).capture, .free)
+      let waiting = sample(bottom)
+      XCTAssertEqual(waiting.capture, .waiting(until: 0.25))
+      let held = sample(bottom, after: waiting.capture, at: 0.25)
+      let placement = try XCTUnwrap(held.placement)
+      XCTAssertEqual(placement, .first(on: lower))
+      XCTAssertEqual(placement.host(on: lower, bar: .hidden), lower.notch == nil ? .glass(.top) : .hardware)
+      XCTAssertEqual(held.target?.maxY, lower.frame.maxY)
+      XCTAssertEqual(sample(bottom - 6, after: held.capture).capture, .shared)
+      XCTAssertEqual(sample(bottom - 6.5, after: held.capture).capture, .free)
+    }
   }
 
   func testPlacesSurviveARestartAndAnUnpluggedDisplay() throws {
