@@ -1,0 +1,45 @@
+import "tokens/colors.elyx" as c
+import "controls/glass.elyx" as glass
+
+// A 32 × 16 pt switch. The knob sits at the end while it is on.
+@variants(toggleSwitchOn)
+export toggleSwitch = frame {
+  left: 40px,
+  top: 40px,
+  width: 32px,
+  height: 16px,
+  layout: {stack: {align-items: .center}},
+  padding: [0px, 2px],
+  children: [toggleSurface, knob],
+
+  toggleSurface = frame : glass.inkButton {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    fill[0].color: c.border.strong,
+    filter[0].visible: .false
+  }
+
+  knob = shape {
+    width: 12px,
+    height: 12px,
+    fill: c.ink.primary,
+    type: .ellipse
+  }
+}
+
+export toggleSwitchOn = frame : toggleSwitch {
+  left: 136px,
+  top: 40px,
+  layout.stack.justify-content: .end,
+
+  toggleSurface {
+    fill[0].color: c.surface.lens-tint
+  }
+
+  knob {
+    fill[0].color: c.ink.on-accent
+  }
+}

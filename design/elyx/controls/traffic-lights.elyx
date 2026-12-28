@@ -9,6 +9,45 @@ import "resources/assets/move-diagonal.svg" as centerIcon
 import "controls/glass.elyx" as glass
 import "controls/text.elyx" as t
 
+// One 12 pt light in its 20 pt hit area.
+@variants(trafficLightHover)
+trafficLight = frame {
+  left: 368px,
+  top: 200px,
+  width: 20px,
+  height: 20px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  children: dot,
+
+  dot = shape {
+    width: lengthTokens.size.traffic-dot,
+    height: lengthTokens.size.traffic-dot,
+    fill: colorTokens.chrome.traffic-red,
+    border: {
+      color: colorTokens.chrome.traffic-stroke,
+      width: lengthTokens.size.hairline
+    },
+    type: .ellipse
+  }
+}
+
+trafficLightHover = frame : trafficLight {
+  left: 448px,
+  top: 200px,
+  overrides: [insert(glyph, after = trafficLight.dot)],
+
+  glyph = asset {
+    left: 4px,
+    top: 4px,
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    opacity: 0.62,
+    ignore-stack: .true,
+    fill: colorTokens.primary.black,
+    contents: closeIcon
+  }
+}
+
 // Each 12 pt light is centered in a 20 pt hit area, which leaves 8 pt between lights.
 @variants(trafficLightsHover, trafficLightsRail)
 export trafficLights = frame {
@@ -25,96 +64,23 @@ export trafficLights = frame {
   layout: {stack: {justify-content: .center, align-items: .center}},
   children: [closeButton, minimizeButton, centerButton],
 
-  closeButton = frame {
-    meta: {help: "Hide Window"},
-    width: 20px,
-    height: 20px,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: [closeDot, glyph],
-
-    closeDot = shape {
-      width: lengthTokens.size.traffic-dot,
-      height: lengthTokens.size.traffic-dot,
-      fill: colorTokens.chrome.traffic-red,
-      border: {
-        color: colorTokens.chrome.traffic-stroke,
-        width: lengthTokens.size.hairline
-      },
-      type: .ellipse
-    }
-
-    glyph = asset {
-      left: 4px,
-      top: 4px,
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      display: .none,
-      opacity: 0.62,
-      ignore-stack: .true,
-      fill: colorTokens.primary.black,
-      contents: closeIcon
-    }
+  closeButton = frame : trafficLight {
+    meta: {help: "Hide Window"}
   }
 
-  minimizeButton = frame {
+  minimizeButton = frame : trafficLight {
     meta: {help: "Minimize to Notch"},
-    width: 20px,
-    height: 20px,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: [minimizeDot, glyph],
 
-    minimizeDot = shape {
-      width: lengthTokens.size.traffic-dot,
-      height: lengthTokens.size.traffic-dot,
-      fill: colorTokens.chrome.traffic-yellow,
-      border: {
-        color: colorTokens.chrome.traffic-stroke,
-        width: lengthTokens.size.hairline
-      },
-      type: .ellipse
-    }
-
-    glyph = asset {
-      left: 4px,
-      top: 4px,
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      display: .none,
-      opacity: 0.62,
-      ignore-stack: .true,
-      fill: colorTokens.primary.black,
-      contents: minimizeIcon
+    dot {
+      fill[0].color: colorTokens.chrome.traffic-yellow
     }
   }
 
-  centerButton = frame {
+  centerButton = frame : trafficLight {
     meta: {help: "Center and Enlarge"},
-    width: 20px,
-    height: 20px,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: [centerDot, glyph],
 
-    centerDot = shape {
-      width: lengthTokens.size.traffic-dot,
-      height: lengthTokens.size.traffic-dot,
-      fill: colorTokens.chrome.traffic-green,
-      border: {
-        color: colorTokens.chrome.traffic-stroke,
-        width: lengthTokens.size.hairline
-      },
-      type: .ellipse
-    }
-
-    glyph = asset {
-      left: 4px,
-      top: 4px,
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      display: .none,
-      opacity: 0.62,
-      ignore-stack: .true,
-      fill: colorTokens.primary.black,
-      contents: centerIcon
+    dot {
+      fill[0].color: colorTokens.chrome.traffic-green
     }
   }
 }
@@ -124,21 +90,20 @@ export trafficLightsHover = frame : trafficLights {
   left: 368px,
   top: 120px,
 
-  closeButton {
-    glyph {
-      display: .visible
-    }
-  }
+  @with-variant(trafficLightHover)
+  closeButton {}
 
+  @with-variant(trafficLightHover)
   minimizeButton {
-    glyph {
-      display: .visible
+    trafficLightHover.glyph {
+      contents: minimizeIcon
     }
   }
 
+  @with-variant(trafficLightHover)
   centerButton {
-    glyph {
-      display: .visible
+    trafficLightHover.glyph {
+      contents: centerIcon
     }
   }
 }
@@ -150,25 +115,20 @@ export trafficLightsRail = frame : trafficLights {
   left: 520px,
   top: 40px,
   layout.stack.direction: .column,
-
-  centerButton {
-    display: .none
-  }
+  overrides: [remove(trafficLights.centerButton)]
 }
 
 export trafficLightsRailHover = frame : trafficLightsRail {
   left: 600px,
   top: 40px,
 
-  closeButton {
-    glyph {
-      display: .visible
-    }
-  }
+  @with-variant(trafficLightHover)
+  closeButton {}
 
+  @with-variant(trafficLightHover)
   minimizeButton {
-    glyph {
-      display: .visible
+    trafficLightHover.glyph {
+      contents: minimizeIcon
     }
   }
 }

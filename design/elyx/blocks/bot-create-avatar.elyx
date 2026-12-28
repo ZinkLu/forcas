@@ -50,6 +50,7 @@ import "resources/assets/hanger.svg" as hangerIcon
 import "resources/assets/plus.svg" as plusIcon
 import "controls/glass.elyx" as glass
 import "controls/text.elyx" as t
+import "controls/menu.elyx" as menus
 
 // BotAvatarDialog.swift#mascots. OrcaBotMascot.choices in product order, with 40 pt hit areas.
 mascotCell = frame {
@@ -315,24 +316,20 @@ colorSwatches = frame {
 }
 
 // Opens under the + swatch. Only Use Avatar saves the color.
-export avatarColorPopover = frame {
+export avatarColorPopover = frame : menus.floatingPanel {
   doc: "+ on the swatch row opens a custom background color. The tile updates live and the outfit stays. Dark colors add a light rim around dark mascots.",
   left: 744px,
   top: 2480px,
   width: 224px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  corner-radius: l.radius.card,
-  corner-smoothing: 0.6,
   padding: 10px,
-  children: [panel, spectrum, hueTrack, hexRow],
+  overrides: [
+    insert(spectrum, after = menus.floatingPanel.panel),
+    insert(hueTrack, after = spectrum),
+    insert(hexRow, after = hueTrack)
+  ],
 
-  panel = frame : glass.compactPanel {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  @with-variant(glass.compactPanel)
+  panel {}
 
   spectrum = frame {
     width: 100%,
@@ -757,7 +754,7 @@ export chooseAvatar = frame : add.createBotModal {
   left: 40px,
   top: 160px,
   overrides: [
-    insert(avatarBody, after = add.createBotModal.heading),
+    insert(avatarBody, after = add.dialogPanel.heading),
     remove(add.createBotModal.form)
   ],
 

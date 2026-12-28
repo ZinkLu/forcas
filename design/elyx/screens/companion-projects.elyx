@@ -3,7 +3,6 @@ import "tokens/lengths.elyx" as lengthTokens
 import "controls/action-button.elyx" as buttons
 import "controls/glass.elyx" as glass
 import "resources/assets/plus.svg" as plusIcon
-import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/settings.svg" as settingsIcon
 import "resources/assets/refresh.svg" as refreshIcon
 import "resources/assets/x-close.svg" as dismissIcon
@@ -33,20 +32,8 @@ export projectWorktreeAgent = frame : shell.windowShell {
       projForcas {
         wtGroupMain {
           rowsCol {
-            @with-variant(subrows.projectSessionRowNeedsYou)
-            sessClaude {
-              sessionGlyph {
-                contents: claudeIcon
-              }
-
-              sessionTitle {
-                contents: "Phase 0 architecture"
-              }
-
-              selection {
-                display: .visible
-              }
-            }
+            @with-variant(subrows.projectSessionRowSelectedNeedsYou)
+            sessClaude {}
           }
         }
       }
@@ -237,9 +224,9 @@ export projectChatUnavailable = frame : projectWorktreeAgent {
           rowsCol {
             sessClaude {
               statusWrap {
-                dot {
-                  display: .none
-                }
+                overrides: [
+                  remove(subrows.projectSessionRowSelectedNeedsYou.dot)
+                ]
               }
             }
           }

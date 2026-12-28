@@ -1023,7 +1023,7 @@ export itemRowMenu = frame : menus.contextMenu {
   left: 1072px,
   top: 488px,
   overrides: [
-    insert(openChat, after = menus.contextMenu.material),
+    insert(openChat, after = menus.floatingPanel.panel),
     insert(openWorker, after = openChat),
     insert(openPR, after = openWorker),
     insert(rule1, after = openPR),

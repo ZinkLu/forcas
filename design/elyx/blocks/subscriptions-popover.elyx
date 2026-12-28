@@ -1,7 +1,6 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
 import "controls/sidebar-row.elyx" as rows
 import "resources/assets/server.svg" as serverIcon
@@ -16,8 +15,11 @@ import "resources/assets/refresh-cw.svg" as refreshIcon
 import "resources/assets/grip-vertical.svg" as gripIcon
 import "controls/menu.elyx" as menus
 import "controls/text.elyx" as t
+import "controls/segments.elyx" as segments
+import "controls/switch.elyx" as switches
 
 // A quota window is one label/value line and a fractional track.
+@variants(quotaWindowWarn)
 quotaWindow = frame {
   left: 1720px,
   top: 624px,
@@ -62,6 +64,25 @@ quotaWindow = frame {
       height: 100%,
       fill: c.accent.quota-fill,
       corner-radius: l.radius.pill
+    }
+  }
+}
+
+// From 80% a reading turns amber.
+quotaWindowWarn = frame : quotaWindow {
+  left: 1920px,
+  top: 624px,
+
+  lblRow {
+    v {
+      fill[0].color: c.accent.quota-warn-ink,
+      font-style: "Semibold"
+    }
+  }
+
+  track {
+    fillBar {
+      fill[0].color: c.accent.quota-warn
     }
   }
 }
@@ -127,7 +148,7 @@ subscriptionAccount = frame {
     }
 
     hostsTag = frame {
-      meta: {accessibilityLabel: "Signed in on lab-1 and gpu-01"},
+      meta: {accessibilityLabel: "Signed in on lab-1, gpu-01"},
       height: l.size.chip-h,
       max-width: 152px,
       layout: {stack: {align-items: .center, item-gap: 4px}},
@@ -150,7 +171,7 @@ subscriptionAccount = frame {
     }
 
     watchBtn = frame {
-      meta: {help: "Show in Sidebar", shownInSidebar: .false},
+      meta: {help: "Hide from Sidebar", shownInSidebar: .true},
       width: l.size.slot,
       height: l.size.slot,
       layout: {stack: {justify-content: .center, align-items: .center}},
@@ -160,8 +181,8 @@ subscriptionAccount = frame {
       glyph = asset {
         width: l.size.icon,
         height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: unwatchedIcon
+        fill: c.ink.primary,
+        contents: watchedIcon
       }
     }
   }
@@ -173,26 +194,7 @@ subscriptionAccount = frame {
     children: [win5h, win7d],
 
     win5h = frame : quotaWindow {
-      width: 100%,
-
-      lblRow {
-        v {
-          fill[0].color: c.accent.quota-warn-ink,
-          contents: "84%",
-          font-style: "Semibold"
-        }
-
-        k {
-          contents: "5h · resets 32m"
-        }
-      }
-
-      track {
-        fillBar {
-          fill[0].color: c.accent.quota-warn,
-          width: 84%
-        }
-      }
+      width: 100%
     }
 
     win7d = frame : quotaWindow {
@@ -211,6 +213,32 @@ subscriptionAccount = frame {
   }
 }
 
+codexAccount = frame : subscriptionAccount {
+  left: 1720px,
+  top: 700px,
+
+  barsRow {
+    @with-variant(quotaWindowWarn)
+    win5h {
+      lblRow {
+        v {
+          contents: "84%"
+        }
+
+        k {
+          contents: "5h · resets 32m"
+        }
+      }
+
+      track {
+        fillBar {
+          width: 84%
+        }
+      }
+    }
+  }
+}
+
 // Opens above the sidebar footer, or beside the readings on the rail.
 @variants(
   subscriptionsWatched,
@@ -219,7 +247,7 @@ subscriptionAccount = frame {
   subscriptionsRefreshing,
   subscriptionsRefreshFailed
 )
-export subscriptionsPopover = frame {
+export subscriptionsPopover = frame : menus.floatingPanel {
   doc: "Drag cards to order lower-left Usage. The eye toggles sidebar and rail visibility. Shown filters the list. Show in Notch controls only the notch.",
   meta: {
     code: "Sources/Forcas/Workspace/Subscriptions.swift#SubscriptionsPanel",
@@ -231,28 +259,15 @@ export subscriptionsPopover = frame {
   left: 304px,
   top: 56px,
   width: 376px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  corner-radius: l.radius.sheet,
-  corner-smoothing: 0.6,
-  padding: 12px,
-  children: [
-    panel,
-    topBar,
-    mergeLine,
-    div1,
-    subList,
-    div2,
-    refreshIssue,
-    footerToggle
+  overrides: [
+    insert(topBar, after = menus.floatingPanel.panel),
+    insert(mergeLine, after = topBar),
+    insert(div1, after = mergeLine),
+    insert(subList, after = div1),
+    insert(div2, after = subList),
+    insert(refreshIssue, after = div2),
+    insert(footerToggle, after = refreshIssue)
   ],
-
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
 
   topBar = frame {
     width: 100%,
@@ -281,47 +296,25 @@ export subscriptionsPopover = frame {
       padding: [0px, 4px],
       children: [fAll, fWatched],
 
-      fAll = frame {
+      fAll = frame : segments.segmentOn {
         width: 32px,
         height: 20px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        children: [thumbLens, txt],
 
-        thumbLens = frame : glass.thumb {
-          left: 0px,
-          top: 0px,
-          width: 100%,
-          height: 100%,
-          ignore-stack: .true,
-          filter[0].visible: .false
-        }
-
-        txt = text : t.microMedium {
-          fill: c.ink.primary,
+        txt {
           contents: "All",
-          align: .center
+          font-size: n.typeSize.micro,
+          line-height: n.lineHeight.micro
         }
       }
 
-      fWatched = frame {
+      fWatched = frame : segments.segment {
         width: 48px,
         height: 20px,
-        layout: {stack: {justify-content: .center, align-items: .center}},
-        children: [thumbLens, txt],
 
-        thumbLens = frame : glass.thumb {
-          left: 0px,
-          top: 0px,
-          width: 100%,
-          height: 100%,
-          display: .none,
-          ignore-stack: .true,
-          filter[0].visible: .false
-        }
-
-        txt = text : t.micro {
+        txt {
           contents: "Shown",
-          align: .center
+          font-size: n.typeSize.micro,
+          line-height: n.lineHeight.micro
         }
       }
     }
@@ -386,91 +379,8 @@ export subscriptionsPopover = frame {
       cardClaudeRemote
     ],
 
-    cardCodex = frame : subscriptionAccount {
-      width: 100%,
-
-      headRow {
-        watchBtn {
-          glyph {
-            fill[0].color: c.ink.primary,
-            contents: watchedIcon
-          }
-
-          meta: {help: "Hide from Sidebar", shownInSidebar: .true}
-        }
-
-        hostsTag {
-          meta: {accessibilityLabel: "Signed in on lab-1, gpu-01"},
-
-          hIco {
-            contents: serverIcon
-          }
-
-          hTxt {
-            contents: "lab-1 · gpu-01"
-          }
-        }
-
-        leading {
-          ico {
-            contents: codexIcon
-          }
-        }
-
-        nameWrap {
-          pName {
-            contents: "Codex Pro"
-          }
-
-          acct {
-            contents: "dev@"
-          }
-        }
-      }
-
-      barsRow {
-        win5h {
-          lblRow {
-            v {
-              fill[0].color: c.accent.quota-warn-ink,
-              contents: "84%",
-              font-style: "Semibold"
-            }
-
-            k {
-              contents: "5h · resets 32m"
-            }
-          }
-
-          track {
-            fillBar {
-              fill[0].color: c.accent.quota-warn,
-              width: 84%
-            }
-          }
-        }
-
-        win7d {
-          lblRow {
-            v {
-              fill[0].color: c.ink.secondary,
-              contents: "52%",
-              font-style: "Regular"
-            }
-
-            k {
-              contents: "7d weekly"
-            }
-          }
-
-          track {
-            fillBar {
-              fill[0].color: c.accent.quota-fill,
-              width: 52%
-            }
-          }
-        }
-      }
+    cardCodex = frame : codexAccount {
+      width: 100%
     }
 
     ruleCodex = frame : menus.panelRule {
@@ -482,15 +392,6 @@ export subscriptionsPopover = frame {
       width: 100%,
 
       headRow {
-        watchBtn {
-          glyph {
-            fill[0].color: c.ink.primary,
-            contents: watchedIcon
-          }
-
-          meta: {help: "Hide from Sidebar", shownInSidebar: .true}
-        }
-
         hostsTag {
           meta: {accessibilityLabel: "Signed in on Local, lab-1"},
 
@@ -524,9 +425,7 @@ export subscriptionsPopover = frame {
         win5h {
           lblRow {
             v {
-              fill[0].color: c.ink.secondary,
-              contents: "68%",
-              font-style: "Regular"
+              contents: "68%"
             }
 
             k {
@@ -536,7 +435,6 @@ export subscriptionsPopover = frame {
 
           track {
             fillBar {
-              fill[0].color: c.accent.quota-fill,
               width: 68%
             }
           }
@@ -545,9 +443,7 @@ export subscriptionsPopover = frame {
         win7d {
           lblRow {
             v {
-              fill[0].color: c.ink.secondary,
-              contents: "41%",
-              font-style: "Regular"
+              contents: "41%"
             }
 
             k {
@@ -557,7 +453,6 @@ export subscriptionsPopover = frame {
 
           track {
             fillBar {
-              fill[0].color: c.accent.quota-fill,
               width: 41%
             }
           }
@@ -574,15 +469,6 @@ export subscriptionsPopover = frame {
       width: 100%,
 
       headRow {
-        watchBtn {
-          glyph {
-            fill[0].color: c.ink.primary,
-            contents: watchedIcon
-          }
-
-          meta: {help: "Hide from Sidebar", shownInSidebar: .true}
-        }
-
         hostsTag {
           meta: {accessibilityLabel: "Signed in on Local, lab-1, gpu-01"},
 
@@ -616,9 +502,7 @@ export subscriptionsPopover = frame {
         win5h {
           lblRow {
             v {
-              fill[0].color: c.ink.secondary,
-              contents: "46%",
-              font-style: "Regular"
+              contents: "46%"
             }
 
             k {
@@ -628,7 +512,6 @@ export subscriptionsPopover = frame {
 
           track {
             fillBar {
-              fill[0].color: c.accent.quota-fill,
               width: 46%
             }
           }
@@ -637,9 +520,7 @@ export subscriptionsPopover = frame {
         win7d {
           lblRow {
             v {
-              fill[0].color: c.ink.secondary,
-              contents: "9%",
-              font-style: "Regular"
+              contents: "9%"
             }
 
             k {
@@ -649,7 +530,6 @@ export subscriptionsPopover = frame {
 
           track {
             fillBar {
-              fill[0].color: c.accent.quota-fill,
               width: 9%
             }
           }
@@ -657,11 +537,11 @@ export subscriptionsPopover = frame {
       }
 
       oddWindow {
+        display: .visible,
+
         lblRow {
           v {
-            fill[0].color: c.ink.secondary,
-            contents: "31%",
-            font-style: "Regular"
+            contents: "31%"
           }
 
           k {
@@ -671,12 +551,9 @@ export subscriptionsPopover = frame {
 
         track {
           fillBar {
-            fill[0].color: c.accent.quota-fill,
             width: 31%
           }
         }
-
-        display: .visible
       }
     }
 
@@ -687,45 +564,12 @@ export subscriptionsPopover = frame {
 
     cardClaudeRemote = frame : subscriptionAccount {
       width: 100%,
-
-      oddWindow {
-        lblRow {
-          v {
-            fill[0].color: c.ink.secondary,
-            contents: "19%",
-            font-style: "Regular"
-          }
-
-          k {
-            contents: "5h · resets 4h15m"
-          }
-        }
-
-        track {
-          fillBar {
-            fill[0].color: c.accent.quota-fill,
-            width: 19%
-          }
-        }
-
-        opacity: 0.52,
-        display: .visible
-      }
+      overrides: [remove(subscriptionAccount.barsRow)],
 
       headRow {
-        watchBtn {
-          glyph {
-            fill[0].color: c.ink.tertiary
-          }
-        }
-
         hostsTag {
           meta: {accessibilityLabel: "Signed in on gpu-01"},
           opacity: 0.52,
-
-          hIco {
-            contents: serverIcon
-          }
 
           hTxt {
             contents: "gpu-01"
@@ -751,10 +595,36 @@ export subscriptionsPopover = frame {
             contents: "ops@"
           }
         }
+
+        watchBtn {
+          meta: {help: "Show in Sidebar", shownInSidebar: .false},
+
+          glyph {
+            fill[0].color: c.ink.tertiary,
+            contents: unwatchedIcon
+          }
+        }
       }
 
-      barsRow {
-        display: .none
+      oddWindow {
+        display: .visible,
+        opacity: 0.52,
+
+        lblRow {
+          v {
+            contents: "19%"
+          }
+
+          k {
+            contents: "5h · resets 4h15m"
+          }
+        }
+
+        track {
+          fillBar {
+            width: 19%
+          }
+        }
       }
     }
   }
@@ -803,40 +673,7 @@ export subscriptionsPopover = frame {
       }
     }
 
-    switchPill = frame {
-      width: 32px,
-      height: 16px,
-      layout: {
-        grid: {
-          columns: [1fr, 1fr],
-          rows: 1fr,
-          justify-items: .center,
-          align-items: .center
-        }
-      },
-      children: [toggleSurface, spacer, knob],
-
-      toggleSurface = frame : glass.inkButton {
-        left: 0px,
-        top: 0px,
-        width: 100%,
-        height: 100%,
-        ignore-stack: .true,
-        filter[0].visible: .false
-      }
-
-      spacer = frame {
-        width: 16px,
-        height: 16px
-      }
-
-      knob = shape {
-        width: 12px,
-        height: 12px,
-        fill: c.ink.on-accent,
-        type: .ellipse
-      }
-    }
+    switchPill = frame : switches.toggleSwitchOn {}
   }
 }
 
@@ -855,15 +692,11 @@ export subscriptionsReorder = frame : subscriptionsPopover {
   ],
 
   subList {
-    overrides: [insert(slot, after = subscriptionsPopover.subList.ruleClaude)],
-
-    cardCodex {
-      display: .none
-    }
-
-    ruleCodex {
-      display: .none
-    }
+    overrides: [
+      insert(slot, after = subscriptionsPopover.subList.ruleClaude),
+      remove(subscriptionsPopover.subList.cardCodex),
+      remove(subscriptionsPopover.subList.ruleCodex)
+    ]
   }
 
   slot = frame : rows.reorderDropSlot {
@@ -871,7 +704,7 @@ export subscriptionsReorder = frame : subscriptionsPopover {
     height: 72px
   }
 
-  lifted = frame : subscriptionAccount {
+  lifted = frame : codexAccount {
     left: 16px,
     top: 160px,
     width: 344px,
@@ -892,15 +725,6 @@ export subscriptionsReorder = frame : subscriptionsPopover {
           fill[0].color: c.ink.secondary,
           opacity: 0.9
         }
-      }
-
-      watchBtn {
-        glyph {
-          fill[0].color: c.ink.primary,
-          contents: watchedIcon
-        }
-
-        meta: {help: "Hide from Sidebar", shownInSidebar: .true}
       }
     }
   }
@@ -925,54 +749,24 @@ export subscriptionsWatched = frame : subscriptionsPopover {
 
   topBar {
     filterSeg {
-      fAll {
-        txt {
-          fill[0].color: c.ink.secondary,
-          font-style: "Regular"
-        }
+      @with-variant(segments.segment)
+      fAll {}
 
-        thumbLens {
-          display: .none
-        }
-      }
-
-      fWatched {
-        txt {
-          fill[0].color: c.ink.primary,
-          font-style: "Medium"
-        }
-
-        thumbLens {
-          display: .visible
-        }
-      }
+      @with-variant(segments.segmentOn)
+      fWatched {}
     }
   }
 
   footerToggle {
-    switchPill {
-      toggleSurface {
-        fill[0].color: c.border.strong
-      }
-
-      knob {
-        fill[0].color: c.ink.primary
-      }
-
-      spacer {
-        display: .none
-      }
-    }
+    @with-variant(switches.toggleSwitch)
+    switchPill {}
   }
 
   subList {
-    ruleAntigravity {
-      display: .none
-    }
-
-    cardClaudeRemote {
-      display: .none
-    }
+    overrides: [
+      remove(subscriptionsPopover.subList.ruleAntigravity),
+      remove(subscriptionsPopover.subList.cardClaudeRemote)
+    ]
   }
 
   mergeLine {
@@ -986,18 +780,11 @@ export subscriptionsNoneWatched = frame : subscriptionsWatched {
   doc: "An empty filter removes the list and the second divider.",
   left: 1012px,
   top: 480px,
-
-  mergeLine {
-    display: .none
-  }
-
-  subList {
-    display: .none
-  }
-
-  div2 {
-    display: .none
-  }
+  overrides: [
+    remove(subscriptionsPopover.mergeLine),
+    remove(subscriptionsPopover.subList),
+    remove(subscriptionsPopover.div2)
+  ]
 }
 
 export subscriptionsHostOffline = frame : subscriptionsPopover {
@@ -1051,26 +838,51 @@ export subscriptionsRefreshFailed = frame : subscriptionsPopover {
   doc: "Failed refresh with no saved readings. Retry from the header.",
   left: 1720px,
   top: 56px,
-
-  mergeLine {
-    display: .none
-  }
-
-  subList {
-    display: .none
-  }
-
-  div2 {
-    display: .none
-  }
+  overrides: [
+    remove(subscriptionsPopover.mergeLine),
+    remove(subscriptionsPopover.subList),
+    remove(subscriptionsPopover.div2)
+  ],
 
   refreshIssue {
     display: .visible
   }
 }
 
+sourceRow = frame {
+  left: 1720px,
+  top: 392px,
+  width: 176px,
+  height: 16px,
+  layout: {
+    grid: {
+      columns: [12px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  children: [glyph, host, seen],
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: serverIcon
+  }
+
+  host = text : t.microTabular {
+    meta: {lineLimit: 1, truncation: "tail"},
+    contents: "lab-1"
+  }
+
+  seen = text : t.microTabular {
+    contents: "1m ago"
+  }
+}
+
 // Hover a usage item for 90 ms. It names the account, its fullest window and every host behind the reading.
-export usageTooltip = frame {
+export usageTooltip = frame : menus.floatingPanel {
   meta: {
     code: "Sources/Forcas/Workspace/Subscriptions.swift#UsageTooltip (new)",
     hoverEnterMs: 90
@@ -1078,19 +890,18 @@ export usageTooltip = frame {
   left: 1720px,
   top: 240px,
   width: 200px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  corner-radius: l.radius.card,
-  corner-smoothing: 0.6,
+  layout.stack.item-gap: 4px,
   padding: [8px, 12px],
-  children: [lens, title, window, rule, first, second],
+  overrides: [
+    insert(title, after = menus.floatingPanel.panel),
+    insert(window, after = title),
+    insert(rule, after = window),
+    insert(first, after = rule),
+    insert(second, after = first)
+  ],
 
-  lens = frame : glass.compactPanel {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  @with-variant(glass.compactPanel)
+  panel {}
 
   title = frame {
     width: 100%,
@@ -1132,62 +943,18 @@ export usageTooltip = frame {
     width: 100%
   }
 
-  first = frame {
-    width: 100%,
-    height: 16px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    children: [glyph, host, seen],
-
-    glyph = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: serverIcon
-    }
-
-    host = text : t.microTabular {
-      meta: {lineLimit: 1, truncation: "tail"},
-      contents: "lab-1"
-    }
-
-    seen = text : t.microTabular {
-      contents: "1m ago"
-    }
+  first = frame : sourceRow {
+    width: 100%
   }
 
-  second = frame {
+  second = frame : sourceRow {
     width: 100%,
-    height: 16px,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    children: [glyph, host, seen],
 
-    glyph = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: serverIcon
-    }
-
-    host = text : t.microTabular {
-      meta: {lineLimit: 1, truncation: "tail"},
+    host {
       contents: "gpu-01"
     }
 
-    seen = text : t.microTabular {
+    seen {
       contents: "4m ago"
     }
   }

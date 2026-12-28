@@ -4,12 +4,7 @@ import "resources/assets/external-open.svg" as defaultIcon
 import "controls/glass.elyx" as glass
 
 // 12 pt glyph in a 28 pt slot. Give compact rows the 24 pt slot instead of a smaller glyph.
-@variants(
-  iconButtonHover,
-  iconButtonActive,
-  iconButtonDisabled,
-  iconButtonSmall
-)
+@variants(iconButtonHover, iconButtonDisabled, iconButtonSmall)
 export iconButton = frame {
   meta: {code: "Sources/Forcas/Components/Chrome.swift#IconAction"},
   left: 40px,
@@ -19,7 +14,7 @@ export iconButton = frame {
   layout: {stack: {justify-content: .center, align-items: .center}},
   corner-radius: lengthTokens.radius.pill,
   corner-smoothing: 0.6,
-  children: [iconLens, glyph],
+  children: glyph,
 
   glyph = asset {
     width: lengthTokens.size.icon,
@@ -27,31 +22,29 @@ export iconButton = frame {
     fill: colorTokens.ink.secondary,
     contents: defaultIcon
   }
+}
+
+// On its own glass. At rest a button is only its glyph.
+@variants(iconButtonActive, iconButtonFloating)
+export iconButtonHover = frame : iconButton {
+  left: 200px,
+  top: 40px,
+  overrides: [insert(iconLens, after = .nil)],
+
+  glyph {
+    fill[0].color: colorTokens.ink.primary
+  }
 
   iconLens = frame : glass.controlLens {
     left: 0px,
     top: 0px,
     width: 100%,
     height: 100%,
-    display: .none,
     ignore-stack: .true
   }
 }
 
-export iconButtonHover = frame : iconButton {
-  left: 200px,
-  top: 40px,
-
-  glyph {
-    fill[0].color: colorTokens.ink.primary
-  }
-
-  iconLens {
-    display: .visible
-  }
-}
-
-export iconButtonActive = frame : iconButton {
+export iconButtonActive = frame : iconButtonHover {
   left: 360px,
   top: 40px,
 
@@ -61,8 +54,7 @@ export iconButtonActive = frame : iconButton {
 
   iconLens {
     border[0].color: colorTokens.accent.primary-border,
-    fill[0].color: colorTokens.surface.lens-active,
-    display: .visible
+    fill[0].color: colorTokens.surface.lens-active
   }
 }
 
@@ -81,4 +73,17 @@ export iconButtonSmall = frame : iconButton {
   top: 40px,
   width: lengthTokens.size.slot,
   height: lengthTokens.size.slot
+}
+
+// Floats at the foot of the sidebar and the rail.
+export iconButtonFloating = frame : iconButtonHover {
+  meta: {code: "Sources/Forcas/Components/Lens.swift#GlassIconButton"},
+  left: 840px,
+  top: 40px,
+
+  glyph {
+    width: 14px,
+    height: 14px,
+    fill[0].color: colorTokens.ink.on-glass
+  }
 }

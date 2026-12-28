@@ -1,5 +1,4 @@
 import "tokens/colors.elyx" as c
-import "tokens/lengths.elyx" as l
 import "blocks/sidebar.elyx" as sidebar
 import "controls/sidebar-subrow.elyx" as subrows
 import "controls/action-button.elyx" as buttons
@@ -8,6 +7,7 @@ import "blocks/new-task-panel.elyx" as add
 import "screens/companion-main.elyx" as main
 import "screens/companion-projects.elyx" as projects
 import "blocks/window-shell.elyx" as shell
+import "controls/sidebar-row.elyx" as rows
 
 // The three row + entries. Every state behind them is a variant of
 // blocks/new-task-panel.elyx#launchPanel, compared side by side at #rowLaunchStates.
@@ -23,15 +23,8 @@ export companionBotAdd = frame : main.companionMain {
       botForcass {
         botRow {
           trailingSlot {
-            newChatBtn {
-              fill[0].color: c.surface.lens-active,
-              border[0].color: c.accent.primary-border,
-              border[0].width: l.size.hairline,
-
-              plusGlyph {
-                fill[0].color: c.ink.primary
-              }
-            }
+            @with-variant(rows.rowActionOpen)
+            addBtn {}
           }
         }
       }
@@ -61,11 +54,8 @@ export projectNewFromWorktree = frame : projects.projectWorktreeAgent {
             @with-variant(subrows.worktreeRailCapRemoteHover)
             wtCap {
               trailingCluster {
-                hoverAddBtn {
-                  border[0].color: c.accent.primary-border,
-                  fill[0].color: c.surface.lens-active,
-                  border[0].width: l.size.hairline
-                }
+                @with-variant(rows.rowActionOpen)
+                subrows.worktreeRailCapRemoteHover.addBtn {}
               }
             }
           }
@@ -94,16 +84,8 @@ export projectNewFromProject = frame : projects.projectWorktreeAgent {
       projForcas {
         projRow {
           trailingSlot {
-            newTaskBtn {
-              fill[0].color: c.surface.lens-active,
-              border[0].color: c.accent.primary-border,
-
-              plusGlyph {
-                fill[0].color: c.ink.primary
-              }
-
-              border[0].width: l.size.hairline
-            }
+            @with-variant(rows.rowActionOpen)
+            addBtn {}
           }
         }
       }

@@ -1,11 +1,9 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "controls/status-dot.elyx" as dots
-import "controls/glass.elyx" as glass
 import "controls/icon-button.elyx" as icons
 import "blocks/message-cards.elyx" as messages
 import "resources/assets/codex.svg" as codexIcon
-import "resources/assets/terminal.svg" as runIcon
 import "blocks/activity-stack.elyx" as strips
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/x-close.svg" as xCloseIcon
@@ -13,6 +11,7 @@ import "screens/companion-workers.elyx" as workers
 import "blocks/window-shell.elyx" as shell
 import "controls/text.elyx" as t
 import "screens/companion-main.elyx" as main
+import "controls/menu.elyx" as menus
 
 export chatAgentDetail = frame : workers.companionProviderOnly {
   doc: "Only rows from the selected agentId appear in the sheet. Close or Esc restores the parent head, scroll anchor and draft.",
@@ -36,7 +35,7 @@ export chatAgentDetail = frame : workers.companionProviderOnly {
   }
 }
 
-export subagentSheet = frame {
+export subagentSheet = frame : menus.floatingPanel {
   meta: {
     agentId: "focus-review",
     countAsWorker: .false,
@@ -45,17 +44,12 @@ export subagentSheet = frame {
   left: 1520px,
   top: 220px,
   width: 560px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
+  layout.stack.item-gap: 16px,
   padding: [16px, 20px, 20px],
-  children: [material, header, activity],
-
-  material = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  overrides: [
+    insert(header, after = menus.floatingPanel.panel),
+    insert(activity, after = header)
+  ],
 
   header = frame {
     width: 100%,
@@ -168,22 +162,6 @@ export subagentSheet = frame {
             opacity: 0
           }
         }
-
-        content {
-          line {
-            main {
-              target {
-                contents: "ChatTranscript.swift"
-              }
-            }
-
-            result {
-              detail {
-                contents: "312 lines"
-              }
-            }
-          }
-        }
       }
 
       bubble = frame : strips.activityEvent {
@@ -238,60 +216,32 @@ export subagentSheet = frame {
         }
       }
 
-      build = frame : strips.activityEvent {
+      build = frame : strips.activityCommand {
         width: 100%,
-
-        rail {
-          mark {
-            glyph {
-              contents: runIcon
-            }
-          }
-        }
 
         content {
           line {
             main {
-              verb {
-                contents: "Ran"
-              }
-
               target {
                 contents: "swift build --target ForcasChatUI"
-              }
-            }
-
-            result {
-              detail {
-                contents: "Exit 0"
               }
             }
           }
         }
       }
 
-      check = frame : strips.activityEvent {
+      check = frame : strips.activityCommand {
         width: 100%,
 
         rail {
           below {
             opacity: 0
           }
-
-          mark {
-            glyph {
-              contents: runIcon
-            }
-          }
         }
 
         content {
           line {
             main {
-              verb {
-                contents: "Ran"
-              }
-
               target {
                 contents: "swift test --filter KeyboardFocusTests"
               }

@@ -12,6 +12,7 @@ import "blocks/notch-dock.elyx" as notch
 import "blocks/subscriptions-popover.elyx" as usage
 import "./companion-notch-dock.elyx" as desktop
 import "./companion-needs-you.elyx" as review
+import "controls/sidebar-subrow.elyx" as subrows
 
 // A shared desktop under every sample. No prototype navigation or tier controls.
 export glassTierMatrix = frame {
@@ -482,7 +483,7 @@ frost = frame : liquid {
     }
 
     hover {
-      lens {
+      panel {
         frostPass {
           filter[0]: .nil,
           filter[0].type: .background-blur,
@@ -493,7 +494,7 @@ frost = frame : liquid {
     }
 
     compact {
-      lens {
+      panel {
         frostPass {
           filter[0]: .nil,
           filter[0].type: .background-blur,
@@ -633,7 +634,7 @@ solid = frame : liquid {
     }
 
     hover {
-      lens {
+      panel {
         frostPass {
           fill[0].color: opacity(c.surface.popover, 100%),
           filter[0].visible: .false
@@ -642,7 +643,7 @@ solid = frame : liquid {
     }
 
     compact {
-      lens {
+      panel {
         frostPass {
           fill[0].color: opacity(c.surface.popover, 100%),
           filter[0].visible: .false
@@ -660,7 +661,7 @@ solid = frame : liquid {
       }
 
       tabBots {
-        botsLens {
+        lens {
           fill[0].color: opacity(c.surface.sheet, 100%)
         }
       }
@@ -767,7 +768,7 @@ normal = frame : desktop.menuPreview {
           chatsRailWrap {
             chatsRail {
               chatNeeds {
-                selection {
+                subrows.botChatRowSelected.selection {
                   filter[0].visible: .false
                 }
               }
@@ -859,7 +860,7 @@ increaseContrast = frame : normal {
           chatsRailWrap {
             chatsRail {
               chatNeeds {
-                selection {
+                subrows.botChatRowSelected.selection {
                   fill[0].color: c.ink.primary,
                   border[0].color: c.ink.primary,
                   border[0].width: l.size.rule,
@@ -883,7 +884,7 @@ increaseContrast = frame : normal {
       footer {
         bar {
           toggleBtn {
-            lens {
+            iconLens {
               border[0].color: c.ink.secondary,
               border[0].width: l.size.rule
             }
@@ -909,12 +910,6 @@ increaseContrast = frame : normal {
                     fill[0].color: c.ink.primary
                   }
                 }
-
-                fourth {
-                  percent {
-                    fill[0].color: c.ink.primary
-                  }
-                }
               }
             }
 
@@ -922,7 +917,7 @@ increaseContrast = frame : normal {
           }
 
           searchBtn {
-            lens {
+            iconLens {
               border[0].color: c.ink.secondary,
               border[0].width: l.size.rule
             }
@@ -1223,19 +1218,19 @@ export glassUnfocused = frame : normal {
       topChrome {
         lights {
           closeButton {
-            closeDot {
+            dot {
               fill[0].color: opacity(c.ink.secondary, 32%)
             }
           }
 
           minimizeButton {
-            minimizeDot {
+            dot {
               fill[0].color: opacity(c.ink.secondary, 32%)
             }
           }
 
           centerButton {
-            centerDot {
+            dot {
               fill[0].color: opacity(c.ink.secondary, 32%)
             }
           }
@@ -1255,7 +1250,7 @@ export glassUnfocused = frame : normal {
                   fill[0].color: c.ink.on-glass
                 }
 
-                selection {
+                subrows.botChatRowSelected.selection {
                   opacity: 0.52
                 }
               }
@@ -1267,7 +1262,7 @@ export glassUnfocused = frame : normal {
       tabsWrap {
         seg {
           tabBots {
-            botsLens {
+            lens {
               opacity: 0.56
             }
           }

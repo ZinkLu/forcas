@@ -1054,7 +1054,7 @@ export fileMenu = frame : menus.contextMenu {
   left: 768px,
   top: 40px,
   overrides: [
-    insert(reveal, after = menus.contextMenu.material),
+    insert(reveal, after = menus.floatingPanel.panel),
     insert(copyPath, after = reveal)
   ],
 
@@ -1095,7 +1095,7 @@ export fileMenuRemote = frame : fileMenu {
   left: 1248px,
   top: 40px,
   overrides: [
-    insert(fetch, after = menus.contextMenu.material),
+    insert(fetch, after = menus.floatingPanel.panel),
     insert(fetchTo, after = fetch),
     remove(fileMenu.reveal)
   ],

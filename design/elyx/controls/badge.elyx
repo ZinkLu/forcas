@@ -217,7 +217,7 @@ export avatarTile = frame {
   fill: colorTokens.surface.shell-hover,
   corner-radius: lengthTokens.radius.avatar,
   corner-smoothing: 0.6,
-  children: [tileEdge, leadingIcon, cutout],
+  children: [tileEdge, leadingIcon],
 
   // Keep the edge below the cutout. A border on the group itself would cross the hole.
   tileEdge = frame {
@@ -239,12 +239,6 @@ export avatarTile = frame {
     height: lengthTokens.size.icon,
     fill: colorTokens.ink.secondary,
     contents: botIcon
-  }
-
-  cutout = shape : knockoutCutout {
-    left: 12px,
-    top: 12px,
-    display: .none
   }
 }
 
@@ -292,6 +286,7 @@ export avatarTileTeal = frame : avatarTile {
 
 // One avatar for Bots, projects and hosts in every density. Swap the whole variant so the
 // mark and its cutout always change together. The mark describes the item's own conversation.
+// Without a mark there is neither a slot nor a cutout.
 @variants(avatarWorking, avatarNeedsYou, avatarUnread, avatarRail, avatarNotch)
 export avatar = frame {
   meta: {
@@ -303,7 +298,7 @@ export avatar = frame {
   top: 600px,
   width: lengthTokens.size.avatar,
   height: lengthTokens.size.avatar,
-  children: [avatarBg, statusPip],
+  children: avatarBg,
 
   avatarBg = frame : avatarTile {
     left: 0px,
@@ -311,65 +306,65 @@ export avatar = frame {
     width: 100%,
     height: 100%
   }
-
-  statusPip = frame : railBadge {
-    left: 14px,
-    top: 14px,
-    display: .none
-  }
 }
 
 export avatarWorking = frame : avatar {
   left: 400px,
   top: 600px,
-
-  @with-variant(railBadgeWorking)
-  statusPip {
-    display: .visible
-  }
+  overrides: [insert(statusPip, after = avatar.avatarBg)],
 
   avatarBg {
-    cutout {
-      display: .visible
-    }
+    overrides: [insert(cutout, after = avatarTile.leadingIcon)]
+  }
+
+  statusPip = frame : railBadgeWorking {
+    left: 14px,
+    top: 14px
+  }
+
+  cutout = shape : knockoutCutout {
+    left: 12px,
+    top: 12px
   }
 }
 
 export avatarNeedsYou = frame : avatar {
   left: 584px,
   top: 600px,
-
-  @with-variant(railBadgeNeedsYou)
-  statusPip {
-    display: .visible
-  }
+  overrides: [insert(statusPip, after = avatar.avatarBg)],
 
   avatarBg {
-    @with-variant(knockoutNeedsYou)
-    cutout {
-      left: 13px,
-      top: 13px,
-      display: .visible
-    }
+    overrides: [insert(cutout, after = avatarTile.leadingIcon)]
+  }
+
+  statusPip = frame : railBadgeNeedsYou {
+    left: 14px,
+    top: 14px
+  }
+
+  cutout = shape : knockoutNeedsYou {
+    left: 13px,
+    top: 13px
   }
 }
 
 export avatarUnread = frame : avatar {
   left: 768px,
   top: 600px,
-
-  @with-variant(railBadgeUnread)
-  statusPip {
-    display: .visible
-  }
+  overrides: [insert(statusPip, after = avatar.avatarBg)],
 
   avatarBg {
-    @with-variant(knockoutUnread)
-    cutout {
-      left: 14px,
-      top: 14px,
-      display: .visible
-    }
+    overrides: [insert(cutout, after = avatarTile.leadingIcon)]
+  }
+
+  statusPip = frame : railBadgeUnread {
+    left: 14px,
+    top: 14px
+  }
+
+  cutout = shape : knockoutUnread {
+    left: 14px,
+    top: 14px
   }
 }
 
@@ -378,72 +373,66 @@ export avatarRail = frame : avatar {
   left: 40px,
   top: 680px,
   width: lengthTokens.size.avatar-rail,
-  height: lengthTokens.size.avatar-rail,
-
-  avatarBg {
-    cutout {
-      left: 10px,
-      top: 10px
-    }
-  }
-
-  statusPip {
-    left: 12px,
-    top: 12px
-  }
+  height: lengthTokens.size.avatar-rail
 }
 
 export avatarRailWorking = frame : avatarRail {
   left: 400px,
   top: 680px,
-
-  @with-variant(railBadgeWorking)
-  statusPip {
-    display: .visible
-  }
+  overrides: [insert(statusPip, after = avatar.avatarBg)],
 
   avatarBg {
-    cutout {
-      display: .visible
-    }
+    overrides: [insert(cutout, after = avatarTile.leadingIcon)]
+  }
+
+  statusPip = frame : railBadgeWorking {
+    left: 12px,
+    top: 12px
+  }
+
+  cutout = shape : knockoutCutout {
+    left: 10px,
+    top: 10px
   }
 }
 
 export avatarRailNeedsYou = frame : avatarRail {
   left: 584px,
   top: 680px,
-
-  @with-variant(railBadgeNeedsYou)
-  statusPip {
-    display: .visible
-  }
+  overrides: [insert(statusPip, after = avatar.avatarBg)],
 
   avatarBg {
-    @with-variant(knockoutNeedsYou)
-    cutout {
-      left: 11px,
-      top: 11px,
-      display: .visible
-    }
+    overrides: [insert(cutout, after = avatarTile.leadingIcon)]
+  }
+
+  statusPip = frame : railBadgeNeedsYou {
+    left: 12px,
+    top: 12px
+  }
+
+  cutout = shape : knockoutNeedsYou {
+    left: 11px,
+    top: 11px
   }
 }
 
 export avatarRailUnread = frame : avatarRail {
   left: 768px,
   top: 680px,
-
-  @with-variant(railBadgeUnread)
-  statusPip {
-    display: .visible
-  }
+  overrides: [insert(statusPip, after = avatar.avatarBg)],
 
   avatarBg {
-    @with-variant(knockoutUnread)
-    cutout {
-      left: 12px,
-      top: 12px,
-      display: .visible
-    }
+    overrides: [insert(cutout, after = avatarTile.leadingIcon)]
+  }
+
+  statusPip = frame : railBadgeUnread {
+    left: 12px,
+    top: 12px
+  }
+
+  cutout = shape : knockoutUnread {
+    left: 12px,
+    top: 12px
   }
 }
 
@@ -452,72 +441,66 @@ export avatarNotch = frame : avatar {
   left: 40px,
   top: 760px,
   width: lengthTokens.size.avatar-notch,
-  height: lengthTokens.size.avatar-notch,
-
-  avatarBg {
-    cutout {
-      left: 8px,
-      top: 8px
-    }
-  }
-
-  statusPip {
-    left: 10px,
-    top: 10px
-  }
+  height: lengthTokens.size.avatar-notch
 }
 
 export avatarNotchWorking = frame : avatarNotch {
   left: 400px,
   top: 760px,
-
-  @with-variant(railBadgeWorking)
-  statusPip {
-    display: .visible
-  }
+  overrides: [insert(statusPip, after = avatar.avatarBg)],
 
   avatarBg {
-    cutout {
-      display: .visible
-    }
+    overrides: [insert(cutout, after = avatarTile.leadingIcon)]
+  }
+
+  statusPip = frame : railBadgeWorking {
+    left: 10px,
+    top: 10px
+  }
+
+  cutout = shape : knockoutCutout {
+    left: 8px,
+    top: 8px
   }
 }
 
 export avatarNotchNeedsYou = frame : avatarNotch {
   left: 584px,
   top: 760px,
-
-  @with-variant(railBadgeNeedsYou)
-  statusPip {
-    display: .visible
-  }
+  overrides: [insert(statusPip, after = avatar.avatarBg)],
 
   avatarBg {
-    @with-variant(knockoutNeedsYou)
-    cutout {
-      left: 9px,
-      top: 9px,
-      display: .visible
-    }
+    overrides: [insert(cutout, after = avatarTile.leadingIcon)]
+  }
+
+  statusPip = frame : railBadgeNeedsYou {
+    left: 10px,
+    top: 10px
+  }
+
+  cutout = shape : knockoutNeedsYou {
+    left: 9px,
+    top: 9px
   }
 }
 
 export avatarNotchUnread = frame : avatarNotch {
   left: 768px,
   top: 760px,
-
-  @with-variant(railBadgeUnread)
-  statusPip {
-    display: .visible
-  }
+  overrides: [insert(statusPip, after = avatar.avatarBg)],
 
   avatarBg {
-    @with-variant(knockoutUnread)
-    cutout {
-      left: 10px,
-      top: 10px,
-      display: .visible
-    }
+    overrides: [insert(cutout, after = avatarTile.leadingIcon)]
+  }
+
+  statusPip = frame : railBadgeUnread {
+    left: 10px,
+    top: 10px
+  }
+
+  cutout = shape : knockoutUnread {
+    left: 10px,
+    top: 10px
   }
 }
 

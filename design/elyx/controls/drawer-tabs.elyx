@@ -1,9 +1,6 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
-import "controls/glass.elyx" as glass
-import "controls/text.elyx" as t
+import "controls/segments.elyx" as segments
 
 // The sidebar's Bots, Projects and Term switch at header size: 28 pt track, 24 pt thumb, words only.
 @variants(drawerTabsQuiet, drawerTabsItems)
@@ -30,41 +27,25 @@ export drawerTabs = frame {
   padding: 2px,
   children: [filesTab, itemsTab],
 
-  filesTab = frame {
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    corner-radius: l.radius.pill,
-    children: [thumb, label],
+  filesTab = frame : segments.segmentOn {
+    width: 100%,
+    height: 100%,
 
-    thumb = frame : glass.thumb {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true
+    thumb {
+      filter[0].visible: .true
     }
 
-    label = text : t.captionMedium {
+    txt {
       contents: "Files"
     }
   }
 
-  itemsTab = frame {
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    corner-radius: l.radius.pill,
-    children: [thumb, label, needsYou],
+  itemsTab = frame : segments.segment {
+    width: 100%,
+    height: 100%,
+    overrides: [insert(needsYou, after = segments.segment.txt)],
 
-    thumb = frame : glass.thumb {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      display: .none,
-      ignore-stack: .true
-    }
-
-    label = text : t.caption {
+    txt {
       contents: "Items"
     }
 
@@ -98,25 +79,13 @@ export drawerTabsItems = frame : drawerTabs {
   left: 40px,
   top: 100px,
 
-  filesTab {
-    label {
-      fill[0].color: c.ink.secondary,
-      font-style: "Regular"
-    }
+  @with-variant(segments.segment)
+  filesTab {}
 
-    thumb {
-      display: .none
-    }
-  }
-
+  @with-variant(segments.segmentOn)
   itemsTab {
-    label {
-      fill[0].color: c.ink.primary,
-      font-style: "Medium"
-    }
-
-    thumb {
-      display: .visible
+    segments.segmentOn.thumb {
+      filter[0].visible: .true
     }
   }
 }

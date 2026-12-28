@@ -33,6 +33,7 @@ import "resources/mascots/f1-scientist.png" as dressedF1
 import "resources/mascots/mascot-f1.png" as mascotF1
 import "controls/menu.elyx" as menus
 import "controls/text.elyx" as t
+import "controls/segments.elyx" as segments
 
 // A 28 pt row for menus, agents and hosts. The panel supplies the only glass pass.
 @variants(choiceRowSelected)
@@ -122,22 +123,37 @@ export choiceRowSelected = frame : choiceRow {
 }
 
 // The panel of every choice list. A list inserts its rows after the lens.
-export choiceMenu = frame {
+export choiceMenu = frame : menus.floatingPanel {
   left: 320px,
   top: 4720px,
   width: 208px,
-  layout: {stack: {direction: .column, align-items: .stretch}},
-  corner-radius: l.radius.card,
-  corner-smoothing: 0.6,
+  layout.stack.item-gap: 0px,
   padding: 4px,
-  children: lens,
+  overrides: [],
 
-  lens = frame : glass.compactPanel {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
+  @with-variant(glass.compactPanel)
+  panel {}
+}
+
+// A paired Orca host.
+hostChoice = frame : choiceRow {
+  left: 40px,
+  top: 4788px,
+
+  ico {
+    contents: serverIcon
+  }
+
+  lbl {
+    contents: "gpu-01",
+    font-family: f.family.mono
+  }
+
+  trail {
+    note {
+      display: .visible,
+      contents: "Orca"
+    }
   }
 }
 
@@ -146,7 +162,7 @@ hostChoices = frame : choiceMenu {
   left: 560px,
   top: 4720px,
   overrides: [
-    insert(local, after = choiceMenu.lens),
+    insert(local, after = menus.floatingPanel.panel),
     insert(lab, after = local),
     insert(gpu, after = lab)
   ],
@@ -170,44 +186,16 @@ hostChoices = frame : choiceMenu {
     }
   }
 
-  lab = frame : choiceRow {
+  lab = frame : hostChoice {
     width: 100%,
 
-    ico {
-      contents: serverIcon
-    }
-
     lbl {
-      contents: "lab-1",
-      font-family: f.family.mono
-    }
-
-    trail {
-      note {
-        display: .visible,
-        contents: "Orca"
-      }
+      contents: "lab-1"
     }
   }
 
-  gpu = frame : choiceRow {
-    width: 100%,
-
-    ico {
-      contents: serverIcon
-    }
-
-    lbl {
-      contents: "gpu-01",
-      font-family: f.family.mono
-    }
-
-    trail {
-      note {
-        display: .visible,
-        contents: "Orca"
-      }
-    }
+  gpu = frame : hostChoice {
+    width: 100%
   }
 }
 
@@ -329,10 +317,10 @@ inputFieldRest = frame : inputField {
   }
 }
 
-// Compact forms use 48 pt labels. Centered dialogs allow 56 pt.
-formRow = frame {
-  left: 40px,
-  top: 244px,
+// A row of a form. The control follows the label. Compact forms use 48 pt labels, centered dialogs allow 56 pt.
+fieldRow = frame {
+  left: 660px,
+  top: 312px,
   width: 264px,
   layout: {
     grid: {
@@ -342,132 +330,70 @@ formRow = frame {
       align-items: .center
     }
   },
-  children: [lbl, field],
+  children: lbl,
 
   lbl = text : t.caption {
     contents: "Host"
   }
+}
+
+formRow = frame : fieldRow {
+  left: 40px,
+  top: 244px,
+  overrides: [insert(field, after = fieldRow.lbl)],
 
   field = frame : selectField {
     width: 100%
   }
 }
 
-@variants(segmentPairSecond)
-export segmentPair = frame {
-  left: 40px,
-  top: 312px,
-  width: 264px,
-  height: 32px,
-  layout: {
-    grid: {
-      columns: [1fr, 1fr],
-      rows: 1fr,
-      column-gap: 4px,
-      align-items: .stretch
-    }
-  },
-  fill: c.surface.segment-track,
-  border: {color: c.border.hairline, width: l.size.hairline},
-  corner-radius: l.radius.pill,
-  padding: 4px,
-  children: [first, second],
+hostRow = frame : formRow {
+  left: 660px,
+  top: 244px,
 
-  first = frame {
-    width: 100%,
-    height: 100%,
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    children: [thumb, ico, txt],
+  field {
+    value {
+      ico {
+        display: .visible
+      }
 
-    thumb = frame : glass.thumb {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true,
-      filter[0].visible: .false
-    }
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      display: .none,
-      fill: c.ink.primary,
-      contents: terminalIcon
-    }
-
-    txt = text : t.captionMedium {
-      contents: "First",
-      align: .center
-    }
-  }
-
-  second = frame {
-    width: 100%,
-    height: 100%,
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    children: [thumb, ico, txt],
-
-    thumb = frame : glass.thumb {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      display: .none,
-      ignore-stack: .true,
-      filter[0].visible: .false
-    }
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      display: .none,
-      fill: c.ink.secondary,
-      contents: sparklesIcon
-    }
-
-    txt = text : t.caption {
-      contents: "Second",
-      align: .center
+      val {
+        contents: "Local"
+      }
     }
   }
 }
 
-segmentPairSecond = frame : segmentPair {
-  left: 880px,
-  top: 4864px,
+@variants(pathRow)
+inputRow = frame : fieldRow {
+  left: 1560px,
+  top: 4860px,
+  overrides: [insert(field, after = fieldRow.lbl)],
 
-  first {
-    ico {
-      fill[0].color: c.ink.secondary
-    }
-
-    txt {
-      fill[0].color: c.ink.secondary,
-      font-style: "Regular"
-    }
-
-    thumb {
-      display: .none
-    }
+  lbl {
+    contents: "Path"
   }
 
-  second {
-    ico {
-      fill[0].color: c.ink.primary
-    }
+  field = frame : inputField {
+    width: 100%,
 
-    txt {
-      fill[0].color: c.ink.primary,
-      font-style: "Medium"
+    val {
+      contents: "~/projects/fireside"
     }
+  }
+}
 
-    thumb {
-      display: .visible
+pathRow = frame : inputRow {
+  left: 1560px,
+  top: 4928px,
+  layout.grid.columns: [48px, 1fr, .auto],
+  overrides: [insert(browseBtn, after = inputRow.field)],
+
+  browseBtn = frame : icons.iconButton {
+    meta: {help: "Choose Folder", visible: "Local host only"},
+
+    glyph {
+      contents: folderIcon
     }
   }
 }
@@ -513,194 +439,8 @@ branchDot = frame {
   }
 }
 
-@variants(segmentTripleSecond, segmentTripleThird)
-segmentTriple = frame {
-  left: 340px,
-  top: 312px,
-  width: 264px,
-  height: 32px,
-  layout: {
-    grid: {
-      columns: [1fr, 1fr, 1fr],
-      rows: 1fr,
-      column-gap: 4px,
-      align-items: .stretch
-    }
-  },
-  fill: c.surface.segment-track,
-  border: {color: c.border.hairline, width: l.size.hairline},
-  corner-radius: l.radius.pill,
-  padding: 4px,
-  children: [first, second, third],
-
-  first = frame {
-    width: 100%,
-    height: 100%,
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    children: [thumb, ico, txt],
-
-    thumb = frame : glass.thumb {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true,
-      filter[0].visible: .false
-    }
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      display: .none,
-      fill: c.ink.primary,
-      contents: chatIcon
-    }
-
-    txt = text : t.captionMedium {
-      contents: "First",
-      align: .center
-    }
-  }
-
-  second = frame {
-    width: 100%,
-    height: 100%,
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    children: [thumb, ico, txt],
-
-    thumb = frame : glass.thumb {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      display: .none,
-      ignore-stack: .true,
-      filter[0].visible: .false
-    }
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      display: .none,
-      fill: c.ink.secondary,
-      contents: sparklesIcon
-    }
-
-    txt = text : t.caption {
-      contents: "Second",
-      align: .center
-    }
-  }
-
-  third = frame {
-    width: 100%,
-    height: 100%,
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    children: [thumb, ico, txt],
-
-    thumb = frame : glass.thumb {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      display: .none,
-      ignore-stack: .true,
-      filter[0].visible: .false
-    }
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      display: .none,
-      fill: c.ink.secondary,
-      contents: terminalIcon
-    }
-
-    txt = text : t.caption {
-      contents: "Third",
-      align: .center
-    }
-  }
-}
-
-segmentTripleSecond = frame : segmentTriple {
-  left: 880px,
-  top: 4720px,
-
-  first {
-    ico {
-      fill[0].color: c.ink.secondary
-    }
-
-    txt {
-      fill[0].color: c.ink.secondary,
-      font-style: "Regular"
-    }
-
-    thumb {
-      display: .none
-    }
-  }
-
-  second {
-    ico {
-      fill[0].color: c.ink.primary
-    }
-
-    txt {
-      fill[0].color: c.ink.primary,
-      font-style: "Medium"
-    }
-
-    thumb {
-      display: .visible
-    }
-  }
-}
-
-segmentTripleThird = frame : segmentTriple {
-  left: 880px,
-  top: 4792px,
-
-  first {
-    ico {
-      fill[0].color: c.ink.secondary
-    }
-
-    txt {
-      fill[0].color: c.ink.secondary,
-      font-style: "Regular"
-    }
-
-    thumb {
-      display: .none
-    }
-  }
-
-  third {
-    ico {
-      fill[0].color: c.ink.primary
-    }
-
-    txt {
-      fill[0].color: c.ink.primary,
-      font-style: "Medium"
-    }
-
-    thumb {
-      display: .visible
-    }
-  }
-}
-
 @variants(mediumEffort)
-effortStrip = frame {
+export effortStrip = frame {
   left: 340px,
   top: 244px,
   width: 208px,
@@ -714,70 +454,39 @@ effortStrip = frame {
   padding: 4px,
   children: [low, medium, high, max],
 
-  low = frame {
+  low = frame : segments.segment {
     width: 100%,
     height: 100%,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: txt,
 
-    txt = text : t.caption {
-      contents: "Low",
-      align: .center
+    txt {
+      contents: "Low"
     }
   }
 
-  medium = frame {
+  medium = frame : segments.segment {
     width: 100%,
     height: 100%,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: [thumb, txt],
 
-    thumb = frame : glass.thumb {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      display: .none,
-      ignore-stack: .true,
-      filter[0].visible: .false
-    }
-
-    txt = text : t.caption {
-      contents: "Medium",
-      align: .center
+    txt {
+      contents: "Medium"
     }
   }
 
-  high = frame {
+  high = frame : segments.segmentOn {
     width: 100%,
     height: 100%,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: [thumb, txt],
 
-    thumb = frame : glass.thumb {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true,
-      filter[0].visible: .false
-    }
-
-    txt = text : t.captionMedium {
-      contents: "High",
-      align: .center
+    txt {
+      contents: "High"
     }
   }
 
-  max = frame {
+  max = frame : segments.segment {
     width: 100%,
     height: 100%,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: txt,
 
-    txt = text : t.caption {
-      contents: "Max",
-      align: .center
+    txt {
+      contents: "Max"
     }
   }
 }
@@ -786,27 +495,11 @@ mediumEffort = frame : effortStrip {
   left: 660px,
   top: 380px,
 
-  medium {
-    txt {
-      fill[0].color: c.ink.primary,
-      font-style: "Medium"
-    }
+  @with-variant(segments.segmentOn)
+  medium {}
 
-    thumb {
-      display: .visible
-    }
-  }
-
-  high {
-    txt {
-      fill[0].color: c.ink.secondary,
-      font-style: "Regular"
-    }
-
-    thumb {
-      display: .none
-    }
-  }
+  @with-variant(segments.segment)
+  high {}
 }
 
 agentBadge = frame {
@@ -825,6 +518,89 @@ agentBadge = frame {
     height: 14px,
     fill: c.ink.agent-icon,
     contents: claudeIcon
+  }
+}
+
+// The filter of a picker, with the focus.
+searchField = frame {
+  left: 660px,
+  top: 108px,
+  width: 264px,
+  height: l.size.icon-button,
+  layout: {
+    grid: {
+      columns: [12px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  padding: [0px, 8px],
+  children: [searchSurface, ico, queryCluster, escChip],
+
+  searchSurface = frame : glass.fieldLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    border[0].color: c.border.drop-slot,
+    border[0].width: l.size.rule,
+    filter[0].visible: .false
+  }
+
+  ico = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: searchIcon
+  }
+
+  queryCluster = frame {
+    layout: {stack: {align-items: .center, item-gap: 1px}},
+    children: [caret, queryTxt],
+
+    caret = frame {
+      width: l.size.rule,
+      height: 14px,
+      fill: c.ink.primary
+    }
+
+    queryTxt = text : t.caption {
+      contents: "Filter"
+    }
+  }
+
+  escChip = frame : badges.kbdChip {
+    keyLabel {
+      contents: "Esc"
+    }
+  }
+}
+
+pickerFooter = frame {
+  left: 660px,
+  top: 176px,
+  width: 264px,
+  height: 16px,
+  layout: {
+    grid: {
+      columns: [1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  padding: [0px, 4px],
+  children: [countTxt, hintTxt],
+
+  countTxt = text : t.microTabular {
+    contents: "4 available"
+  }
+
+  hintTxt = text : t.micro {
+    fill: c.ink.tertiary,
+    contents: "↑↓ · ↩ · Esc"
   }
 }
 
@@ -892,7 +668,7 @@ agentPickerRow = frame {
 
 // One host catalog, scoped for either row launches or the New Bot draft.
 @variants(newBotAgentPicker, botAddAgentPicker)
-export agentPickerModal = frame {
+export agentPickerModal = frame : menus.floatingPanel {
   doc: "Search the target host. Launchers offer mode filters. New Bot includes Default and only compatible agents.",
   meta: {
     code: "Sources/Forcas/Workspace/AgentPickerModal.swift#AgentPickerModal",
@@ -900,29 +676,15 @@ export agentPickerModal = frame {
   },
   left: 1852px,
   top: 640px,
-  width: 288px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  corner-radius: l.radius.sheet,
-  corner-smoothing: 0.6,
-  padding: 12px,
-  children: [
-    panel,
-    header,
-    divider1,
-    searchBar,
-    filterSeg,
-    agentsList,
-    divider2,
-    footerMeta
+  overrides: [
+    insert(header, after = menus.floatingPanel.panel),
+    insert(divider1, after = header),
+    insert(searchBar, after = divider1),
+    insert(filterSeg, after = searchBar),
+    insert(agentsList, after = filterSeg),
+    insert(divider2, after = agentsList),
+    insert(footerMeta, after = divider2)
   ],
-
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
 
   header = frame {
     width: 100%,
@@ -979,61 +741,17 @@ export agentPickerModal = frame {
     width: 100%
   }
 
-  searchBar = frame {
+  searchBar = frame : searchField {
     width: 100%,
-    height: l.size.icon-button,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 8px],
-    children: [searchSurface, ico, queryCluster, escChip],
 
-    searchSurface = frame : glass.fieldLens {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true,
-      border[0].color: c.border.drop-slot,
-      border[0].width: l.size.rule,
-      filter[0].visible: .false
-    }
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: searchIcon
-    }
-
-    queryCluster = frame {
-      layout: {stack: {align-items: .center, item-gap: 1px}},
-      children: [caret, queryTxt],
-
-      caret = frame {
-        width: l.size.rule,
-        height: 14px,
-        fill: c.ink.primary
-      }
-
-      queryTxt = text : t.caption {
+    queryCluster {
+      queryTxt {
         contents: "Filter agents…"
-      }
-    }
-
-    escChip = frame : badges.kbdChip {
-      keyLabel {
-        contents: "Esc"
       }
     }
   }
 
-  filterSeg = frame : segmentTriple {
+  filterSeg = frame : segments.segmentTriple {
     width: 100%,
     height: 24px,
     padding-top: 2px,
@@ -1234,27 +952,11 @@ export agentPickerModal = frame {
     width: 100%
   }
 
-  footerMeta = frame {
+  footerMeta = frame : pickerFooter {
     width: 100%,
-    height: 16px,
-    layout: {
-      grid: {
-        columns: [1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 4px],
-    children: [countTxt, hintTxt],
 
-    countTxt = text : t.microTabular {
+    countTxt {
       contents: "5 available"
-    }
-
-    hintTxt = text : t.micro {
-      fill: c.ink.tertiary,
-      contents: "↑↓ · ↩ · Esc"
     }
   }
 }
@@ -1403,8 +1105,8 @@ export newBotPickerSearch = frame : newBotAgentPicker {
     queryCluster {
       overrides: [
         move(
-          agentPickerModal.searchBar.queryCluster.caret,
-          after = agentPickerModal.searchBar.queryCluster.queryTxt
+          searchField.queryCluster.caret,
+          after = searchField.queryCluster.queryTxt
         )
       ],
 
@@ -1486,39 +1188,28 @@ export newBotPickerRemote = frame : newBotAgentPicker {
 
 // The two-way selector is identical on Project and Worktree rows.
 @variants(terminalType)
-agentType = frame : segmentPair {
+agentType = frame : segments.segmentPair {
   left: 1344px,
   top: 40px,
 
   first {
     ico {
-      fill[0].color: c.ink.primary,
-      contents: sparklesIcon,
       display: .visible
     }
 
     txt {
-      fill[0].color: c.ink.primary,
-      contents: "Agent",
-      font-style: "Medium"
+      contents: "Agent"
     }
   }
 
   second {
     ico {
-      fill[0].color: c.ink.secondary,
       contents: terminalIcon,
       display: .visible
     }
 
     txt {
-      fill[0].color: c.ink.secondary,
-      contents: "Terminal",
-      font-style: "Regular"
-    }
-
-    thumb {
-      display: .none
+      contents: "Terminal"
     }
   }
 }
@@ -1527,35 +1218,11 @@ terminalType = frame : agentType {
   left: 1344px,
   top: 112px,
 
-  first {
-    ico {
-      fill[0].color: c.ink.secondary
-    }
+  @with-variant(segments.segment)
+  first {}
 
-    txt {
-      fill[0].color: c.ink.secondary,
-      font-style: "Regular"
-    }
-
-    thumb {
-      display: .none
-    }
-  }
-
-  second {
-    ico {
-      fill[0].color: c.ink.primary
-    }
-
-    txt {
-      fill[0].color: c.ink.primary,
-      font-style: "Medium"
-    }
-
-    thumb {
-      display: .visible
-    }
-  }
+  @with-variant(segments.segmentOn)
+  second {}
 }
 
 // Shared by the three row + scopes, New Bot and the compact rail.
@@ -1707,23 +1374,15 @@ export agentSettings = frame {
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     children: [modeRow, modelRow, effortRow, accessRow],
 
-    modeRow = frame {
+    modeRow = frame : fieldRow {
       width: 100%,
-      layout: {
-        grid: {
-          columns: [48px, 1fr],
-          rows: .auto,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      children: [lbl, modeSeg],
+      overrides: [insert(modeSeg, after = fieldRow.lbl)],
 
-      lbl = text : t.caption {
+      lbl {
         contents: "Mode"
       }
 
-      modeSeg = frame : segmentPair {
+      modeSeg = frame : segments.segmentPair {
         width: 100%,
         height: 28px,
 
@@ -1757,19 +1416,14 @@ export agentSettings = frame {
       }
     }
 
-    effortRow = frame {
+    effortRow = frame : fieldRow {
       width: 100%,
-      layout: {
-        grid: {
-          columns: [48px, 1fr],
-          rows: .auto,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      children: [lbl, strip, emptyField],
+      overrides: [
+        insert(strip, after = fieldRow.lbl),
+        insert(emptyField, after = strip)
+      ],
 
-      lbl = text : t.caption {
+      lbl {
         contents: "Effort"
       }
 
@@ -2095,7 +1749,7 @@ agentModelMenu = frame : choiceMenu {
   top: 3640px,
   width: 208px,
   overrides: [
-    insert(opus, after = choiceMenu.lens),
+    insert(opus, after = menus.floatingPanel.panel),
     insert(sonnet, after = opus),
     insert(haiku, after = sonnet)
   ],
@@ -2156,7 +1810,7 @@ agentModelMenu = frame : choiceMenu {
 
 // Single source for the three row + scopes. Keep context and type controls separate from the shared launcher.
 @variants(launchWorktree, launchProject, botAddPopover)
-export launchPanel = frame {
+export launchPanel = frame : menus.floatingPanel {
   doc: "Row + uses a 288 pt panel. Switch type in place, easing the height to the visible rows. Preserve the context, agent choices and hover path.",
   meta: {
     code: "Sources/Forcas/Workspace/CreationPopovers.swift#LaunchPanel",
@@ -2171,35 +1825,21 @@ export launchPanel = frame {
   },
   left: 960px,
   top: 40px,
-  width: 288px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  corner-radius: l.radius.sheet,
-  corner-smoothing: 0.6,
-  padding: 12px,
-  children: [
-    panel,
-    projectsTabSeg,
-    projectField,
-    sourceSeg,
-    contextBar,
-    worktreeField,
-    worktreeForm,
-    divider,
-    targetSeg,
-    settings,
-    startBtn
+  overrides: [
+    insert(projectsTabSeg, after = menus.floatingPanel.panel),
+    insert(projectField, after = projectsTabSeg),
+    insert(sourceSeg, after = projectField),
+    insert(contextBar, after = sourceSeg),
+    insert(worktreeField, after = contextBar),
+    insert(worktreeForm, after = worktreeField),
+    insert(divider, after = worktreeForm),
+    insert(targetSeg, after = divider),
+    insert(settings, after = targetSeg),
+    insert(startBtn, after = settings)
   ],
 
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-
   // Projects tab + switcher: New Task | Add Project.
-  projectsTabSeg = frame : segmentPair {
+  projectsTabSeg = frame : segments.segmentPair {
     width: 100%,
     display: .none,
 
@@ -2245,7 +1885,7 @@ export launchPanel = frame {
     }
   }
 
-  sourceSeg = frame : segmentPair {
+  sourceSeg = frame : segments.segmentPair {
     meta: {scope: "project"},
     width: 100%,
     display: .none,
@@ -2362,14 +2002,13 @@ export launchPanel = frame {
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     children: [hostRow, branchRow, issue, baseRow],
 
-    hostRow = frame : formRow {
+    hostRow = frame : ::hostRow {
       width: 100%,
 
       field {
         value {
           ico {
-            contents: serverIcon,
-            display: .visible
+            contents: serverIcon
           }
 
           val {
@@ -2378,31 +2017,16 @@ export launchPanel = frame {
           }
         }
       }
-
-      lbl {
-        contents: "Host"
-      }
     }
 
-    branchRow = frame {
+    branchRow = frame : inputRow {
       width: 100%,
-      layout: {
-        grid: {
-          columns: [48px, 1fr],
-          rows: .auto,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      children: [lbl, field],
 
-      lbl = text : t.caption {
+      lbl {
         contents: "Branch"
       }
 
-      field = frame : inputField {
-        width: 100%,
-
+      field {
         val {
           contents: "feat/launch-panel"
         }
@@ -2452,18 +2076,11 @@ export launchPanel = frame {
     width: 100%
   }
 
-  startBtn = frame : buttons.actionButton {
-    meta: {shortcut: "Return"},
+  startBtn = frame : buttons.returnButton {
     width: 100%,
-    overrides: [insert(returnKey, after = buttons.actionButton.label)],
 
     label {
       contents: "Start"
-    }
-
-    returnKey = text : t.label {
-      fill: c.ink.on-accent,
-      contents: "↩"
     }
   }
 }
@@ -2496,7 +2113,7 @@ export launchSingleMode = frame : launchWorktree {
   settings {
     config {
       modeRow {
-        @with-variant(segmentPairSecond)
+        @with-variant(segments.segmentPairSecond)
         modeSeg {
           first {
             txt {
@@ -2642,7 +2259,7 @@ export launchProjectWorktrees = frame : launchProject {
     width: 264px,
     ignore-stack: .true,
     overrides: [
-      insert(main, after = choiceMenu.lens),
+      insert(main, after = menus.floatingPanel.panel),
       insert(notch, after = main),
       insert(rule1, after = notch),
       insert(create, after = rule1)
@@ -2734,7 +2351,7 @@ export launchNewWorktree = frame : launchProject {
   left: 1248px,
   top: 1144px,
 
-  @with-variant(segmentPairSecond)
+  @with-variant(segments.segmentPairSecond)
   sourceSeg {}
 
   worktreeField {
@@ -2783,10 +2400,23 @@ export launchNewWorktreeHosts = frame : launchNewWorktree {
     top: 84px,
     ignore-stack: .true,
 
-    @with-variant(choiceRowSelected)
     lab {
+      highlight {
+        display: .visible
+      }
+
       lbl {
         font-style: "Bold"
+      }
+
+      trail {
+        note {
+          fill[0].color: c.ink.on-glass
+        }
+
+        mark {
+          display: .visible
+        }
       }
     }
   }
@@ -2811,11 +2441,7 @@ export launchBranchConflict = frame : launchNewWorktree {
   top: 1144px,
 
   @with-variant(buttons.disabledButton)
-  startBtn {
-    returnKey {
-      display: .none
-    }
-  }
+  startBtn {}
 
   worktreeForm {
     branchRow {
@@ -2860,7 +2486,7 @@ export launchBases = frame : launchNewWorktree {
     width: 208px,
     ignore-stack: .true,
     overrides: [
-      insert(main, after = choiceMenu.lens),
+      insert(main, after = menus.floatingPanel.panel),
       insert(remote, after = main),
       insert(custom, after = remote)
     ],
@@ -2922,7 +2548,7 @@ export launchRail = frame : launchProject {
 }
 
 @variants(projectsAddClone)
-export projectsAddPanel = frame {
+export projectsAddPanel = frame : menus.floatingPanel {
   doc: "Add Project tab inside the unified Projects + popover. Existing Path or Clone URL on Local or paired Orca hosts.",
   meta: {
     code: "Sources/Forcas/Workspace/CreationPopovers.swift#ProjectsCreatePanel",
@@ -2930,22 +2556,13 @@ export projectsAddPanel = frame {
   },
   left: 2616px,
   top: 640px,
-  width: 288px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  corner-radius: l.radius.sheet,
-  corner-smoothing: 0.6,
-  padding: 12px,
-  children: [panel, projectsTabSeg, form, addBtn],
+  overrides: [
+    insert(projectsTabSeg, after = menus.floatingPanel.panel),
+    insert(form, after = projectsTabSeg),
+    insert(addBtn, after = form)
+  ],
 
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-
-  projectsTabSeg = frame : segmentPairSecond {
+  projectsTabSeg = frame : segments.segmentPairSecond {
     width: 100%,
 
     first {
@@ -2976,28 +2593,11 @@ export projectsAddPanel = frame {
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
     children: [hostField, sourceSeg, pathField, cloneFields],
 
-    hostField = frame : formRow {
-      width: 100%,
-
-      field {
-        value {
-          ico {
-            contents: laptopIcon,
-            display: .visible
-          }
-
-          val {
-            contents: "Local"
-          }
-        }
-      }
-
-      lbl {
-        contents: "Host"
-      }
+    hostField = frame : hostRow {
+      width: 100%
     }
 
-    sourceSeg = frame : segmentPair {
+    sourceSeg = frame : segments.segmentPair {
       width: 100%,
       height: 28px,
 
@@ -3014,38 +2614,8 @@ export projectsAddPanel = frame {
       }
     }
 
-    pathField = frame {
-      width: 100%,
-      layout: {
-        grid: {
-          columns: [48px, 1fr, 28px],
-          rows: .auto,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      children: [lbl, field, browseBtn],
-
-      lbl = text : t.caption {
-        contents: "Path"
-      }
-
-      field = frame : inputField {
-        width: 100%,
-
-        val {
-          contents: "~/projects/fireside"
-        }
-      }
-
-      browseBtn = frame : icons.iconButton {
-        width: l.size.icon-button,
-        height: l.size.icon-button,
-
-        glyph {
-          contents: folderIcon
-        }
-      }
+    pathField = frame : pathRow {
+      width: 100%
     }
 
     cloneFields = frame {
@@ -3056,80 +2626,39 @@ export projectsAddPanel = frame {
       },
       children: [urlRow, destRow],
 
-      urlRow = frame {
+      // The compact field shows the end of a long address, beside the caret.
+      urlRow = frame : inputRow {
         width: 100%,
-        layout: {
-          grid: {
-            columns: [48px, 1fr],
-            rows: .auto,
-            column-gap: 8px,
-            align-items: .center
-          }
-        },
-        children: [lbl, field],
 
-        lbl = text : t.caption {
+        lbl {
           contents: "Repo"
         }
 
-        // The compact field shows the end of a long address, beside the caret.
-        field = frame : inputField {
-          width: 100%,
-
+        field {
           val {
             contents: "…example.com/fireside.git"
           }
         }
       }
 
-      destRow = frame {
+      destRow = frame : inputRow {
         width: 100%,
-        layout: {
-          grid: {
-            columns: [48px, 1fr],
-            rows: .auto,
-            column-gap: 8px,
-            align-items: .center
-          }
-        },
-        children: [lbl, field],
 
-        lbl = text : t.caption {
+        lbl {
           contents: "Clone to"
         }
 
-        field = frame : inputField {
-          width: 100%,
-
-          surface {
-            border[0].color: c.border.strong,
-            border[0].width: l.size.hairline
-          }
-
-          caret {
-            display: .none
-          }
-
-          val {
-            contents: "~/projects/fireside"
-          }
-        }
+        @with-variant(inputFieldRest)
+        field {}
       }
     }
   }
 
-  addBtn = frame : buttons.actionButton {
-    meta: {shortcut: "Return"},
+  addBtn = frame : buttons.returnButton {
     width: 100%,
-    overrides: [insert(returnKey, after = buttons.actionButton.label)],
 
     label {
       contents: "Add Project"
-    }
-
-    returnKey = text : t.label {
-      fill: c.ink.on-accent,
-      contents: "↩"
     }
   }
 }
@@ -3140,7 +2669,7 @@ export projectsAddClone = frame : projectsAddPanel {
   top: 1144px,
 
   form {
-    @with-variant(segmentPairSecond)
+    @with-variant(segments.segmentPairSecond)
     sourceSeg {}
 
     pathField {
@@ -3174,7 +2703,7 @@ export launchRailProjects = frame : launchRail {
     width: 264px,
     ignore-stack: .true,
     overrides: [
-      insert(forcas, after = choiceMenu.lens),
+      insert(forcas, after = menus.floatingPanel.panel),
       insert(fireside, after = forcas),
       insert(orca, after = fireside),
       insert(charts, after = orca),
@@ -3314,7 +2843,7 @@ export botAddPopover = frame : launchPanel {
     }
   }
 
-  modeSeg = frame : segmentTriple {
+  modeSeg = frame : segments.segmentTriple {
     width: 100%,
 
     first {
@@ -3357,7 +2886,7 @@ export botAddAgent = frame : botAddPopover {
   left: 644px,
   top: 1760px,
 
-  @with-variant(segmentTripleSecond)
+  @with-variant(segments.segmentTripleSecond)
   modeSeg {}
 
   startBtn {
@@ -3376,7 +2905,7 @@ export botAddTerminal = frame : botAddPopover {
   left: 2484px,
   top: 1760px,
 
-  @with-variant(segmentTripleThird)
+  @with-variant(segments.segmentTripleThird)
   modeSeg {}
 
   startBtn {
@@ -3476,27 +3005,20 @@ botFields = frame {
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
   children: [hostField, nameField, divider, settings],
 
-  hostField = frame : formRow {
+  hostField = frame : hostRow {
     width: 100%,
     layout.grid.columns: [56px, 1fr],
 
+    lbl {
+      font-style: "Medium"
+    }
+
     field {
       value {
-        ico {
-          contents: laptopIcon,
-          display: .visible
-        }
-
         val {
-          contents: "Local",
           font-style: "Medium"
         }
       }
-    }
-
-    lbl {
-      contents: "Host",
-      font-style: "Medium"
     }
   }
 
@@ -3609,32 +3131,17 @@ botFieldsAgent = frame : botFields {
   settings {}
 }
 
-// Center the inherited draft at y=184. Conditional rows grow down from that anchor.
-@variants(createBotHosts, createBotNamed)
-export createBotModal = frame {
-  doc: "Bots toolbar + Bot opens a centered dialog. A usable host and nonblank name enable Create Bot when idle.",
-  meta: {
-    code: "Sources/Forcas/Workspace/CreationDialogs.swift#CreateBotDialog",
-    dismiss: "Cancel, close or Esc",
-    submit: "Create Bot or Return. Keep the draft after failure."
-  },
-  left: 40px,
-  top: 2320px,
+// A centered dialog. A dialog inserts its form after the heading.
+export dialogPanel = frame : menus.floatingPanel {
+  left: 4120px,
+  top: 4240px,
   width: 384px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
-  corner-radius: l.radius.sheet,
-  corner-smoothing: 0.6,
+  layout.stack.item-gap: 16px,
   padding: 16px,
-  children: [panel, heading, form, problem, actions],
-
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    fill[0].opacity: 0.72
-  }
+  overrides: [
+    insert(heading, after = menus.floatingPanel.panel),
+    insert(actions, after = heading)
+  ],
 
   heading = frame {
     width: 100%,
@@ -3651,8 +3158,7 @@ export createBotModal = frame {
 
     title = text : t.title {
       meta: {lineLimit: 1, truncation: "tail"},
-      contents: "New Bot",
-      font-style: "Semibold"
+      contents: "Dialog"
     }
 
     closeBtn = frame : icons.iconButton {
@@ -3663,6 +3169,58 @@ export createBotModal = frame {
       glyph {
         contents: closeIcon
       }
+    }
+  }
+
+  actions = frame {
+    width: 100%,
+    layout: {
+      stack: {justify-content: .end, align-items: .center, item-gap: 8px}
+    },
+    children: [cancelBtn, createBtn],
+
+    cancelBtn = frame : buttons.secondaryButton {
+      width: 76px,
+
+      label {
+        contents: "Cancel"
+      }
+    }
+
+    createBtn = frame : buttons.actionButton {
+      width: 108px,
+
+      label {
+        contents: "Continue"
+      }
+    }
+  }
+}
+
+// Center the inherited draft at y=184. Conditional rows grow down from that anchor.
+@variants(createBotHosts, createBotNamed)
+export createBotModal = frame : dialogPanel {
+  doc: "Bots toolbar + Bot opens a centered dialog. A usable host and nonblank name enable Create Bot when idle.",
+  meta: {
+    code: "Sources/Forcas/Workspace/CreationDialogs.swift#CreateBotDialog",
+    dismiss: "Cancel, close or Esc",
+    submit: "Create Bot or Return. Keep the draft after failure."
+  },
+  left: 40px,
+  top: 2320px,
+  overrides: [
+    insert(form, after = dialogPanel.heading),
+    insert(problem, after = form)
+  ],
+
+  panel {
+    fill[0].opacity: 0.72
+  }
+
+  heading {
+    title {
+      contents: "New Bot",
+      font-style: "Semibold"
     }
   }
 
@@ -3678,23 +3236,15 @@ export createBotModal = frame {
     contents: "Couldn’t create the Bot"
   }
 
-  actions = frame {
-    width: 100%,
-    layout: {
-      stack: {justify-content: .end, align-items: .center, item-gap: 8px}
-    },
-    children: [cancelBtn, createBtn],
-
-    cancelBtn = frame : buttons.secondaryButton {
-      width: 76px,
-
+  actions {
+    cancelBtn {
       label {
-        contents: "Cancel",
         font-style: "Semibold"
       }
     }
 
-    createBtn = frame : buttons.disabledButton {
+    @with-variant(buttons.disabledButton)
+    createBtn {
       width: 100px,
 
       label {
@@ -3709,7 +3259,7 @@ export createBotHosts = frame : createBotModal {
   doc: "SSH-only targets such as jump never appear here. Switching host reloads its agents.",
   left: 740px,
   top: 2320px,
-  overrides: [insert(hostMenu, after = createBotModal.actions)],
+  overrides: [insert(hostMenu, after = dialogPanel.actions)],
 
   form {
     hostField {
@@ -3729,7 +3279,7 @@ export createBotHosts = frame : createBotModal {
     width: 288px,
     ignore-stack: .true,
 
-    lens {
+    panel {
       fill[0].opacity: 0.72
     }
 
@@ -3953,7 +3503,7 @@ export createBotSonnet = frame : createBotAgent {
 export createBotModels = frame : createBotSonnet {
   left: 2760px,
   top: 4240px,
-  overrides: [insert(modelMenu, after = createBotModal.actions)],
+  overrides: [insert(modelMenu, after = dialogPanel.actions)],
 
   form {
     settings {
@@ -3972,7 +3522,7 @@ export createBotModels = frame : createBotSonnet {
     width: 288px,
     ignore-stack: .true,
 
-    lens {
+    panel {
       fill[0].opacity: 0.72
     }
 
@@ -4048,7 +3598,7 @@ export createBotFailed = frame : createBotNamed {
 
 // + Project, and Add Project… in the rail's project list. One dialog for both hosts and both sources.
 @variants(addProjectHosts, addProjectRemote, addProjectClone)
-export addProjectModal = frame {
+export addProjectModal = frame : dialogPanel {
   doc: "Existing Path on this Mac. Type a path or choose a folder.",
   meta: {
     code: "Sources/Forcas/Workspace/PreferencesSheet.swift#AddResource",
@@ -4057,47 +3607,14 @@ export addProjectModal = frame {
   },
   left: 40px,
   top: 2720px,
-  width: 384px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
-  corner-radius: l.radius.sheet,
-  corner-smoothing: 0.6,
-  padding: 16px,
-  children: [panel, heading, form, status, actions],
+  overrides: [
+    insert(form, after = dialogPanel.heading),
+    insert(status, after = form)
+  ],
 
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-
-  heading = frame {
-    width: 100%,
-    height: 24px,
-    layout: {
-      grid: {
-        columns: [1fr, 24px],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    children: [title, closeBtn],
-
-    title = text : t.title {
-      meta: {lineLimit: 1, truncation: "tail"},
+  heading {
+    title {
       contents: "Add Project"
-    }
-
-    closeBtn = frame : icons.iconButton {
-      meta: {help: "Close"},
-      width: l.size.slot,
-      height: l.size.slot,
-
-      glyph {
-        contents: closeIcon
-      }
     }
   }
 
@@ -4106,29 +3623,12 @@ export addProjectModal = frame {
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
     children: [hostField, sourceSeg, urlField, pathField],
 
-    hostField = frame : formRow {
+    hostField = frame : hostRow {
       width: 100%,
-      layout.grid.columns: [72px, 1fr],
-
-      field {
-        value {
-          ico {
-            contents: laptopIcon,
-            display: .visible
-          }
-
-          val {
-            contents: "Local"
-          }
-        }
-      }
-
-      lbl {
-        contents: "Host"
-      }
+      layout.grid.columns: [72px, 1fr]
     }
 
-    sourceSeg = frame : segmentPair {
+    sourceSeg = frame : segments.segmentPair {
       width: 100%,
 
       first {
@@ -4144,63 +3644,25 @@ export addProjectModal = frame {
       }
     }
 
-    urlField = frame {
+    urlField = frame : inputRow {
       width: 100%,
       display: .none,
-      layout: {
-        grid: {
-          columns: [72px, 1fr],
-          rows: .auto,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      children: [lbl, field],
+      layout.grid.columns: [72px, 1fr],
 
-      lbl = text : t.caption {
+      lbl {
         contents: "Repository"
       }
 
-      field = frame : inputField {
-        width: 100%,
-
+      field {
         val {
           contents: "https://git.example.com/fireside.git"
         }
       }
     }
 
-    pathField = frame {
+    pathField = frame : pathRow {
       width: 100%,
-      layout: {
-        grid: {
-          columns: [72px, 1fr, .auto],
-          rows: .auto,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      children: [lbl, field, browseBtn],
-
-      lbl = text : t.caption {
-        contents: "Path"
-      }
-
-      field = frame : inputField {
-        width: 100%,
-
-        val {
-          contents: "~/projects/fireside"
-        }
-      }
-
-      browseBtn = frame : icons.iconButton {
-        meta: {help: "Choose Folder", visible: "Local host only"},
-
-        glyph {
-          contents: folderIcon
-        }
-      }
+      layout.grid.columns: [72px, 1fr, .auto]
     }
   }
 
@@ -4235,24 +3697,8 @@ export addProjectModal = frame {
     }
   }
 
-  actions = frame {
-    width: 100%,
-    layout: {
-      stack: {justify-content: .end, align-items: .center, item-gap: 8px}
-    },
-    children: [cancelBtn, createBtn],
-
-    cancelBtn = frame : buttons.secondaryButton {
-      width: 76px,
-
-      label {
-        contents: "Cancel"
-      }
-    }
-
-    createBtn = frame : buttons.actionButton {
-      width: 108px,
-
+  actions {
+    createBtn {
       label {
         contents: "Add Project"
       }
@@ -4264,7 +3710,7 @@ export addProjectHosts = frame : addProjectModal {
   doc: "Local and paired Orca servers only. The path and URL drafts survive a host change.",
   left: 504px,
   top: 2720px,
-  overrides: [insert(hostMenu, after = addProjectModal.actions)],
+  overrides: [insert(hostMenu, after = dialogPanel.actions)],
 
   form {
     hostField {
@@ -4333,7 +3779,7 @@ export addProjectClone = frame : addProjectModal {
   top: 2720px,
 
   form {
-    @with-variant(segmentPairSecond)
+    @with-variant(segments.segmentPairSecond)
     sourceSeg {}
 
     pathField {
@@ -4454,9 +3900,37 @@ export addProjectCloneFailed = frame : addProjectCloneRemote {
   }
 }
 
+// A Bot to start a chat with.
+botRow = frame {
+  left: 1560px,
+  top: 4792px,
+  width: 264px,
+  height: l.size.row-h,
+  layout: {
+    grid: {
+      columns: [20px, 1fr, .auto],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  padding: [0px, 8px, 0px, 4px],
+  children: [avatar, name],
+
+  avatar = frame : badges.avatar {
+    @with-variant(badges.avatarTilePlum)
+    avatarBg {}
+  }
+
+  name = text : t.label {
+    meta: {lineLimit: 1, truncation: "tail"},
+    contents: "firebuddy"
+  }
+}
+
 // Hover the rail + in Bots. Create a Bot, or start a chat with one you have.
 @variants(botCreateChats, botCreateAgent)
-export botCreatePanel = frame {
+export botCreatePanel = frame : menus.floatingPanel {
   doc: "Rail + in Bots. Click to focus Name. New Chat lists current Bots and is unavailable when the list is empty.",
   meta: {
     code: "Sources/Forcas/Workspace/BotPanels.swift#BotCreatePanel",
@@ -4469,22 +3943,14 @@ export botCreatePanel = frame {
   },
   left: 3088px,
   top: 1760px,
-  width: 288px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  corner-radius: l.radius.sheet,
-  corner-smoothing: 0.6,
-  padding: 12px,
-  children: [panel, kindSeg, form, bots, createBtn],
+  overrides: [
+    insert(kindSeg, after = menus.floatingPanel.panel),
+    insert(form, after = kindSeg),
+    insert(bots, after = form),
+    insert(createBtn, after = bots)
+  ],
 
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-
-  kindSeg = frame : segmentPair {
+  kindSeg = frame : segments.segmentPair {
     width: 100%,
 
     first {
@@ -4594,20 +4060,12 @@ export botCreatePanel = frame {
     overflow: .scroll,
     children: [forcass, firebuddy, puzle],
 
-    forcass = frame {
+    forcass = frame : botRow {
       width: 100%,
-      height: l.size.row-h,
-      layout: {
-        grid: {
-          columns: [20px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: l.radius.sm,
-      padding: [0px, 8px, 0px, 4px],
-      children: [highlight, avatar, name, hint],
+      overrides: [
+        insert(highlight, after = .nil),
+        insert(hint, after = botRow.name)
+      ],
 
       highlight = frame : glass.rowSelection {
         left: 0px,
@@ -4619,14 +4077,14 @@ export botCreatePanel = frame {
         filter[0].visible: .false
       }
 
-      avatar = frame : badges.avatar {
+      avatar {
         @with-variant(badges.avatarTileIndigo)
         avatarBg {}
       }
 
-      name = text : t.labelMedium {
-        meta: {lineLimit: 1, truncation: "tail"},
-        contents: "forcass"
+      name {
+        contents: "forcass",
+        font-style: "Medium"
       }
 
       hint = text : t.caption {
@@ -4634,105 +4092,30 @@ export botCreatePanel = frame {
       }
     }
 
-    firebuddy = frame {
-      width: 100%,
-      height: l.size.row-h,
-      layout: {
-        grid: {
-          columns: [20px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: l.radius.sm,
-      padding: [0px, 8px, 0px, 4px],
-      children: [highlight, avatar, name, hint],
-
-      highlight = frame : glass.rowSelection {
-        left: 0px,
-        top: 0px,
-        width: 100%,
-        height: 100%,
-        display: .none,
-        ignore-stack: .true,
-        fill[0].color: c.surface.lens-active,
-        filter[0].visible: .false
-      }
-
-      avatar = frame : badges.avatar {
-        @with-variant(badges.avatarTilePlum)
-        avatarBg {}
-      }
-
-      name = text : t.label {
-        meta: {lineLimit: 1, truncation: "tail"},
-        contents: "firebuddy"
-      }
-
-      hint = text : t.caption {
-        display: .none,
-        contents: "↩"
-      }
+    firebuddy = frame : botRow {
+      width: 100%
     }
 
-    puzle = frame {
+    puzle = frame : botRow {
       width: 100%,
-      height: l.size.row-h,
-      layout: {
-        grid: {
-          columns: [20px, 1fr, .auto],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      corner-radius: l.radius.sm,
-      padding: [0px, 8px, 0px, 4px],
-      children: [highlight, avatar, name, hint],
 
-      highlight = frame : glass.rowSelection {
-        left: 0px,
-        top: 0px,
-        width: 100%,
-        height: 100%,
-        display: .none,
-        ignore-stack: .true,
-        fill[0].color: c.surface.lens-active,
-        filter[0].visible: .false
-      }
-
-      avatar = frame : badges.avatar {
+      avatar {
         @with-variant(badges.avatarTileTeal)
         avatarBg {}
       }
 
-      name = text : t.label {
-        meta: {lineLimit: 1, truncation: "tail"},
+      name {
         contents: "puzle-bot"
-      }
-
-      hint = text : t.caption {
-        display: .none,
-        contents: "↩"
       }
     }
   }
 
   createBtn = frame : buttons.disabledButton {
-    meta: {shortcut: "Return"},
     width: 100%,
-    overrides: [insert(returnKey, after = buttons.actionButton.label)],
 
     label {
       contents: "Create Bot",
       font-style: "Semibold"
-    }
-
-    returnKey = text : t.label {
-      display: .none,
-      fill: c.ink.on-accent,
-      contents: "↩"
     }
   }
 }
@@ -4742,12 +4125,8 @@ export botCreateAgent = frame : botCreatePanel {
   left: 3692px,
   top: 1760px,
 
-  @with-variant(buttons.actionButton)
-  createBtn {
-    returnKey {
-      display: .visible
-    }
-  }
+  @with-variant(buttons.returnButton)
+  createBtn {}
 
   @with-variant(botFieldsAgent)
   form {
@@ -4766,7 +4145,7 @@ export botCreateChats = frame : botCreatePanel {
   left: 4296px,
   top: 1760px,
 
-  @with-variant(segmentPairSecond)
+  @with-variant(segments.segmentPairSecond)
   kindSeg {
     first {
       txt {
@@ -4794,9 +4173,24 @@ export botCreateChats = frame : botCreatePanel {
   }
 }
 
+// A host further down the list.
+hostMatch = frame : hostChoice {
+  left: 1220px,
+  top: 4864px,
+  height: l.size.row-h,
+
+  ico {
+    fill[0].color: c.ink.secondary
+  }
+
+  lbl {
+    fill[0].color: c.ink.secondary
+  }
+}
+
 // Unified Term + creation popover. Shares the exact 288 pt shell, 12 pt padding, and primary CTA with Bots and Projects.
 @variants(sshHostPickerRest)
-export sshHostPickerPopover = frame {
+export sshHostPickerPopover = frame : menus.floatingPanel {
   doc: "Unified Term + popover. Return opens a terminal on the selected host or typed SSH target. Typing locks the panel open.",
   meta: {
     code: "Sources/Forcas/Workspace/SSHHostPicker.swift#SSHHostPicker",
@@ -4808,29 +4202,15 @@ export sshHostPickerPopover = frame {
   },
   left: 1880px,
   top: 1760px,
-  width: 288px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  corner-radius: l.radius.sheet,
-  corner-smoothing: 0.6,
-  padding: 12px,
-  children: [
-    panel,
-    header,
-    divider1,
-    searchBar,
-    hostsList,
-    divider2,
-    footerMeta,
-    openBtn
+  overrides: [
+    insert(header, after = menus.floatingPanel.panel),
+    insert(divider1, after = header),
+    insert(searchBar, after = divider1),
+    insert(hostsList, after = searchBar),
+    insert(divider2, after = hostsList),
+    insert(footerMeta, after = divider2),
+    insert(openBtn, after = footerMeta)
   ],
-
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
 
   header = frame {
     width: 100%,
@@ -4877,56 +4257,12 @@ export sshHostPickerPopover = frame {
     width: 100%
   }
 
-  searchBar = frame {
+  searchBar = frame : searchField {
     width: 100%,
-    height: l.size.icon-button,
-    layout: {
-      grid: {
-        columns: [12px, 1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 8px],
-    children: [searchSurface, ico, queryCluster, escChip],
 
-    searchSurface = frame : glass.fieldLens {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true,
-      border[0].color: c.border.drop-slot,
-      border[0].width: l.size.rule,
-      filter[0].visible: .false
-    }
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: searchIcon
-    }
-
-    queryCluster = frame {
-      layout: {stack: {align-items: .center, item-gap: 1px}},
-      children: [caret, queryTxt],
-
-      caret = frame {
-        width: l.size.rule,
-        height: 14px,
-        fill: c.ink.primary
-      }
-
-      queryTxt = text : t.caption {
+    queryCluster {
+      queryTxt {
         contents: "Host or user@host"
-      }
-    }
-
-    escChip = frame : badges.kbdChip {
-      keyLabel {
-        contents: "Esc"
       }
     }
   }
@@ -4936,98 +4272,64 @@ export sshHostPickerPopover = frame {
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     children: [hostMatch1, hostMatch2, hostMatch3, hostMatch4],
 
-    hostMatch1 = frame : choiceRow {
+    hostMatch1 = frame : hostChoice {
       width: 100%,
       height: l.size.row-h,
 
+      highlight {
+        display: .visible
+      }
+
       ico {
-        fill[0].color: c.ink.primary,
-        contents: serverIcon
+        fill[0].color: c.ink.primary
+      }
+
+      lbl {
+        contents: "lab-1",
+        font-style: "Bold"
       }
 
       trail {
         note {
           fill[0].color: c.ink.on-glass,
-          contents: "Orca  ↩",
-          display: .visible
+          contents: "Orca  ↩"
         }
-      }
-
-      lbl {
-        contents: "lab-1",
-        font-family: f.family.mono,
-        font-style: "Bold"
-      }
-
-      highlight {
-        display: .visible
       }
     }
 
-    hostMatch2 = frame : choiceRow {
+    hostMatch2 = frame : hostMatch {
       width: 100%,
-      height: l.size.row-h,
 
       ico {
-        fill[0].color: c.ink.secondary,
         contents: laptopIcon
       }
 
       lbl {
-        fill[0].color: c.ink.secondary,
-        contents: "Local"
+        contents: "Local",
+        font-family: f.family.ui
       }
 
       trail {
         note {
-          display: .visible,
           contents: "This Mac"
         }
       }
     }
 
-    hostMatch3 = frame : choiceRow {
-      width: 100%,
-      height: l.size.row-h,
-
-      ico {
-        fill[0].color: c.ink.secondary,
-        contents: serverIcon
-      }
-
-      lbl {
-        fill[0].color: c.ink.secondary,
-        contents: "gpu-01",
-        font-family: f.family.mono
-      }
-
-      trail {
-        note {
-          contents: "Orca",
-          display: .visible
-        }
-      }
+    hostMatch3 = frame : hostMatch {
+      width: 100%
     }
 
-    hostMatch4 = frame : choiceRow {
+    hostMatch4 = frame : hostMatch {
       width: 100%,
-      height: l.size.row-h,
-
-      ico {
-        fill[0].color: c.ink.secondary,
-        contents: serverIcon
-      }
 
       lbl {
-        fill[0].color: c.ink.secondary,
-        contents: "jump",
-        font-family: f.family.mono
+        contents: "jump"
       }
 
       trail {
         note {
-          contents: "SSH",
-          display: .visible
+          contents: "SSH"
         }
       }
     }
@@ -5037,41 +4339,25 @@ export sshHostPickerPopover = frame {
     width: 100%
   }
 
-  footerMeta = frame {
+  footerMeta = frame : pickerFooter {
     width: 100%,
-    height: 16px,
-    layout: {
-      grid: {
-        columns: [1fr, .auto],
-        rows: 1fr,
-        column-gap: 8px,
-        align-items: .center
-      }
-    },
-    padding: [0px, 4px],
-    children: [leftTxt, rightTxt],
 
-    leftTxt = text : t.microTabular {
+    countTxt {
       contents: "4 of 4 hosts"
     }
 
-    rightTxt = text : t.microMono {
-      contents: "dev@lab-1"
+    hintTxt {
+      fill[0].color: c.ink.secondary,
+      contents: "dev@lab-1",
+      font-family: f.family.mono
     }
   }
 
-  openBtn = frame : buttons.actionButton {
-    meta: {shortcut: "Return"},
+  openBtn = frame : buttons.returnButton {
     width: 100%,
-    overrides: [insert(returnKey, after = buttons.actionButton.label)],
 
     label {
       contents: "Open Terminal"
-    }
-
-    returnKey = text : t.label {
-      fill: c.ink.on-accent,
-      contents: "↩"
     }
   }
 }

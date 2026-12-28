@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
 import "resources/assets/chevron-down.svg" as chevronDownIcon
 import "resources/assets/chevron-right.svg" as chevronRightIcon
 import "resources/assets/more-dots.svg" as moreIcon
@@ -13,17 +11,98 @@ import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
 import "controls/text.elyx" as t
 
-// Level 1 rows share a 20 pt avatar, a 12 pt title and 24 pt action slots.
+// A 24 pt target at the end of a row. + is quiet at rest and darker in an active group.
+@variants(rowActionActive, rowActionHover, rowActionOpen)
+export rowAction = frame {
+  left: 1160px,
+  top: 40px,
+  width: lengthTokens.size.slot,
+  height: lengthTokens.size.slot,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  corner-radius: lengthTokens.radius.xs,
+  children: glyph,
+
+  glyph = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.tertiary,
+    contents: plusIcon
+  }
+}
+
+export rowActionActive = frame : rowAction {
+  left: 1240px,
+  top: 40px,
+
+  glyph {
+    fill[0].color: colorTokens.ink.secondary
+  }
+}
+
+export rowActionHover = frame : rowAction {
+  left: 1320px,
+  top: 40px,
+  fill: colorTokens.surface.shell-selected,
+
+  glyph {
+    fill[0].color: colorTokens.ink.primary
+  }
+}
+
+// The + keeps its lens for as long as its panel is open.
+export rowActionOpen = frame : rowAction {
+  left: 1400px,
+  top: 40px,
+  fill: colorTokens.surface.lens-active,
+  border: {
+    color: colorTokens.accent.primary-border,
+    width: lengthTokens.size.hairline
+  },
+
+  glyph {
+    fill[0].color: colorTokens.ink.primary
+  }
+}
+
+export rowMore = frame : rowAction {
+  meta: {help: "More"},
+  left: 1480px,
+  top: 40px,
+
+  glyph {
+    fill[0].color: colorTokens.ink.secondary,
+    contents: moreIcon
+  }
+}
+
+// Folds and unfolds a group. It points right while the group is folded.
+@variants(rowChevronDown)
+export rowChevron = asset {
+  left: 1560px,
+  top: 46px,
+  width: lengthTokens.size.icon,
+  height: lengthTokens.size.icon,
+  fill: colorTokens.ink.tertiary,
+  contents: chevronRightIcon
+}
+
+export rowChevronDown = asset : rowChevron {
+  left: 1620px,
+  top: 46px,
+  fill[0].color: colorTokens.ink.secondary,
+  contents: chevronDownIcon
+}
+
+// One row for the head of every Bot, project and host group: a 20 pt avatar, a 12 pt title and 24 pt action slots.
 // Bot avatars open Main Chat in place, preserving disclosure. Name, padding and chevron
 // toggle side chats only. Without side chats, that area is inert and has no chevron.
 // More and + are separate targets. A drag still lifts the group after 5 pt.
 // The avatar mark reports the Bot's own chats and items. Worker activity never changes it.
+// A state inserts what only it shows, so a quiet row carries no hidden layers.
 @variants(
   sidebarRowSelected,
   sidebarRowRunning,
-  sidebarRowSelectedRunning,
   sidebarRowNeedsYou,
-  sidebarRowSelectedNeedsYou,
   sidebarRowUnread,
   sidebarRowHover,
   sidebarRowAvatarHover,
@@ -52,7 +131,7 @@ export sidebarRow = frame {
   corner-radius: lengthTokens.radius.row,
   corner-smoothing: 0.6,
   padding: [0px, 4px, 0px, 8px],
-  children: [selection, avatarBox, titleText, disclosureChevron, trailingSlot],
+  children: [avatarBox, titleText, trailingSlot],
 
   avatarBox = frame : badges.avatar {
     meta: {
@@ -72,61 +151,37 @@ export sidebarRow = frame {
     contents: "forcass"
   }
 
-  disclosureChevron = asset {
-    meta: {click: "Toggle side chats", requiresSideChats: .true},
-    width: lengthTokens.size.icon,
-    height: lengthTokens.size.icon,
-    display: .none,
-    fill: colorTokens.ink.tertiary,
-    contents: chevronRightIcon
-  }
-
   trailingSlot = frame {
     layout: {
       stack: {justify-content: .center, align-items: .center, item-gap: 4px}
     },
-    children: [moreBtn, unread, newChatBtn],
+    children: addBtn,
 
-    unread = frame : badges.railBadgeUnread {
-      display: .none
-    }
-
-    moreBtn = frame {
-      meta: {help: "More"},
-      width: lengthTokens.size.slot,
-      height: lengthTokens.size.slot,
-      display: .none,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.xs,
-      children: moreGlyph,
-
-      moreGlyph = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
-        fill: colorTokens.ink.secondary,
-        contents: moreIcon
-      }
-    }
-
-    newChatBtn = frame {
+    addBtn = frame : rowAction {
       meta: {
         help: "New",
         opens: "launchPanel scope: bot",
         preserveDisclosure: .true
-      },
-      width: lengthTokens.size.slot,
-      height: lengthTokens.size.slot,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.xs,
-      children: plusGlyph,
-
-      plusGlyph = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
-        fill: colorTokens.ink.tertiary,
-        contents: plusIcon
       }
     }
+  }
+}
+
+@variants(sidebarRowSelectedRunning, sidebarRowSelectedNeedsYou)
+export sidebarRowSelected = frame : sidebarRow {
+  doc: "Main Chat is selected on the Bot row, even when the side chats are folded.",
+  meta: {selectedChat: "main"},
+  left: 40px,
+  top: 120px,
+  overrides: [insert(selection, after = .nil)],
+
+  trailingSlot {
+    @with-variant(rowActionActive)
+    addBtn {}
+  }
+
+  titleText {
+    font-style: "Medium"
   }
 
   selection = frame : glass.rowSelection {
@@ -134,31 +189,7 @@ export sidebarRow = frame {
     top: 0px,
     width: 100%,
     height: 100%,
-    display: .none,
     ignore-stack: .true
-  }
-}
-
-export sidebarRowSelected = frame : sidebarRow {
-  doc: "Main Chat is selected on the Bot row, even when the side chats are folded.",
-  meta: {selectedChat: "main"},
-  left: 40px,
-  top: 120px,
-
-  trailingSlot {
-    newChatBtn {
-      plusGlyph {
-        fill[0].color: colorTokens.ink.secondary
-      }
-    }
-  }
-
-  titleText {
-    font-style: "Medium"
-  }
-
-  selection {
-    display: .visible
   }
 }
 
@@ -167,41 +198,21 @@ export sidebarRowRunning = frame : sidebarRow {
   top: 200px,
 
   trailingSlot {
-    newChatBtn {
-      plusGlyph {
-        fill[0].color: colorTokens.ink.secondary
-      }
-    }
+    @with-variant(rowActionActive)
+    addBtn {}
   }
 
   @with-variant(badges.avatarWorking)
   avatarBox {}
 }
 
-export sidebarRowSelectedRunning = frame : sidebarRow {
+export sidebarRowSelectedRunning = frame : sidebarRowSelected {
   doc: "Main Chat is open and working.",
-  meta: {selectedChat: "main"},
   left: 40px,
   top: 280px,
 
-  trailingSlot {
-    newChatBtn {
-      plusGlyph {
-        fill[0].color: colorTokens.ink.secondary
-      }
-    }
-  }
-
-  titleText {
-    font-style: "Medium"
-  }
-
   @with-variant(badges.avatarWorking)
   avatarBox {}
-
-  selection {
-    display: .visible
-  }
 }
 
 export sidebarRowNeedsYou = frame : sidebarRow {
@@ -209,40 +220,21 @@ export sidebarRowNeedsYou = frame : sidebarRow {
   top: 360px,
 
   trailingSlot {
-    newChatBtn {
-      plusGlyph {
-        fill[0].color: colorTokens.ink.secondary
-      }
-    }
+    @with-variant(rowActionActive)
+    addBtn {}
   }
 
   @with-variant(badges.avatarNeedsYou)
   avatarBox {}
 }
 
-export sidebarRowSelectedNeedsYou = frame : sidebarRow {
-  meta: {selectedChat: "main"},
+export sidebarRowSelectedNeedsYou = frame : sidebarRowSelected {
+  doc: "Main Chat is open and waits for an answer.",
   left: 320px,
   top: 120px,
 
-  trailingSlot {
-    newChatBtn {
-      plusGlyph {
-        fill[0].color: colorTokens.ink.secondary
-      }
-    }
-  }
-
-  titleText {
-    font-style: "Medium"
-  }
-
   @with-variant(badges.avatarNeedsYou)
   avatarBox {}
-
-  selection {
-    display: .visible
-  }
 }
 
 export sidebarRowUnread = frame : sidebarRow {
@@ -254,10 +246,10 @@ export sidebarRowUnread = frame : sidebarRow {
   }
 
   trailingSlot {
-    unread {
-      display: .visible
-    }
+    overrides: [insert(unread, after = .nil)]
   }
+
+  unread = frame : badges.railBadgeUnread {}
 }
 
 @variants(sidebarRowHoverEmpty)
@@ -267,27 +259,20 @@ export sidebarRowHover = frame : sidebarRow {
   top: 440px,
   fill[0].color: colorTokens.surface.shell-hover,
   layout.grid.columns: [20px, .auto, 1fr, .auto],
+  overrides: [insert(disclosureChevron, after = sidebarRow.titleText)],
 
   trailingSlot {
-    overrides: [insert(hostHint, after = .nil)],
+    overrides: [
+      insert(hostHint, after = .nil),
+      insert(moreBtn, after = hostHint)
+    ],
 
-    newChatBtn {
-      fill[0].color: colorTokens.surface.shell-selected,
-
-      plusGlyph {
-        fill[0].color: colorTokens.ink.primary
-      }
-    }
-
-    moreBtn {
-      display: .visible
-    }
+    @with-variant(rowActionHover)
+    addBtn {}
   }
 
-  disclosureChevron {
-    fill[0].color: colorTokens.ink.secondary,
-    contents: chevronDownIcon,
-    display: .visible
+  disclosureChevron = asset : rowChevronDown {
+    meta: {click: "Toggle side chats", requiresSideChats: .true}
   }
 
   hostHint = text : t.microMono {
@@ -295,6 +280,8 @@ export sidebarRowHover = frame : sidebarRow {
     contents: "lab-1",
     align: .center
   }
+
+  moreBtn = frame : rowMore {}
 }
 
 export sidebarRowHoverEmpty = frame : sidebarRowHover {
@@ -302,10 +289,7 @@ export sidebarRowHoverEmpty = frame : sidebarRowHover {
   left: 320px,
   top: 440px,
   layout.grid.columns: [20px, 1fr, .auto],
-
-  disclosureChevron {
-    display: .none
-  }
+  overrides: [remove(sidebarRowHover.disclosureChevron)]
 }
 
 // The bubble stays inside the existing 20 pt tile, above and left of the status cutout.
@@ -334,9 +318,10 @@ export sidebarRowCollapsed = frame : sidebarRow {
   left: 40px,
   top: 684px,
   layout.grid.columns: [20px, .auto, 1fr, .auto],
+  overrides: [insert(disclosureChevron, after = sidebarRow.titleText)],
 
-  disclosureChevron {
-    display: .visible
+  disclosureChevron = asset : rowChevron {
+    meta: {click: "Toggle side chats", requiresSideChats: .true}
   }
 }
 
@@ -389,26 +374,12 @@ export reorderDropSlot = frame {
   projectRowCollapsed,
   projectRowDragging
 )
-export projectRow = frame {
+export projectRow = frame : sidebarRow {
   meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#GroupHeader"},
   left: 600px,
   top: 40px,
-  width: lengthTokens.size.row-w,
-  height: lengthTokens.size.row-h,
-  layout: {
-    grid: {
-      columns: [20px, 1fr, .auto],
-      rows: 1fr,
-      column-gap: 8px,
-      align-items: .center
-    }
-  },
-  corner-radius: lengthTokens.radius.row,
-  corner-smoothing: 0.6,
-  padding: [0px, 4px, 0px, 8px],
-  children: [avatarBox, titleText, trailingSlot],
 
-  avatarBox = frame : badges.avatar {
+  avatarBox {
     meta: {
       knockoutCutout: .true,
       source: "row.icon.project",
@@ -424,44 +395,24 @@ export projectRow = frame {
     }
   }
 
-  titleText = text : t.label {
-    meta: {lineLimit: 1, truncation: "tail"},
+  titleText {
     contents: "Forcas"
   }
 
-  trailingSlot = frame {
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    children: [unread, wtCount, newTaskBtn],
+  trailingSlot {
+    overrides: [insert(wtCount, after = .nil)],
 
-    // A bare figure. The worktree groups below already explain what it counts.
-    wtCount = text : t.microTabular {
-      meta: {accessibilityLabel: "2 worktrees"},
-      fill: colorTokens.ink.glass-caption,
-      contents: "2",
-      align: .right
+    addBtn {
+      meta: {help: "New", opens: "launchPanel scope: project"}
     }
+  }
 
-    unread = frame : badges.railBadgeUnread {
-      display: .none
-    }
-
-    newTaskBtn = frame {
-      meta: {help: "New", opens: "launchPanel scope: project"},
-      width: lengthTokens.size.slot,
-      height: lengthTokens.size.slot,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.xs,
-      children: plusGlyph,
-
-      plusGlyph = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
-        fill: colorTokens.ink.tertiary,
-        contents: plusIcon
-      }
-    }
+  // A bare figure. The worktree groups below already explain what it counts.
+  wtCount = text : t.microTabular {
+    meta: {accessibilityLabel: "2 worktrees"},
+    fill: colorTokens.ink.glass-caption,
+    contents: "2",
+    align: .right
   }
 }
 
@@ -470,11 +421,8 @@ export projectRowRunning = frame : projectRow {
   top: 120px,
 
   trailingSlot {
-    newTaskBtn {
-      plusGlyph {
-        fill[0].color: colorTokens.ink.secondary
-      }
-    }
+    @with-variant(rowActionActive)
+    addBtn {}
   }
 
   @with-variant(badges.avatarWorking)
@@ -486,11 +434,8 @@ export projectRowNeedsYou = frame : projectRow {
   top: 200px,
 
   trailingSlot {
-    newTaskBtn {
-      plusGlyph {
-        fill[0].color: colorTokens.ink.secondary
-      }
-    }
+    @with-variant(rowActionActive)
+    addBtn {}
   }
 
   @with-variant(badges.avatarNeedsYou)
@@ -506,10 +451,10 @@ export projectRowUnread = frame : projectRow {
   }
 
   trailingSlot {
-    unread {
-      display: .visible
-    }
+    overrides: [insert(unread, after = .nil)]
   }
+
+  unread = frame : badges.railBadgeUnread {}
 }
 
 export projectRowTermActive = frame : projectRow {
@@ -522,24 +467,14 @@ export projectRowHover = frame : projectRow {
   top: 440px,
   fill[0].color: colorTokens.surface.shell-hover,
   layout.grid.columns: [20px, .auto, 1fr, .auto],
-  overrides: [insert(disclosureChevron, after = projectRow.titleText)],
+  overrides: [insert(disclosureChevron, after = sidebarRow.titleText)],
 
   trailingSlot {
-    newTaskBtn {
-      fill[0].color: colorTokens.surface.shell-selected,
-
-      plusGlyph {
-        fill[0].color: colorTokens.ink.primary
-      }
-    }
+    @with-variant(rowActionHover)
+    addBtn {}
   }
 
-  disclosureChevron = asset {
-    width: lengthTokens.size.icon,
-    height: lengthTokens.size.icon,
-    fill: colorTokens.ink.secondary,
-    contents: chevronDownIcon
-  }
+  disclosureChevron = asset : rowChevronDown {}
 }
 
 export projectRowCollapsed = frame : projectRow {
@@ -547,14 +482,9 @@ export projectRowCollapsed = frame : projectRow {
   left: 600px,
   top: 604px,
   layout.grid.columns: [20px, .auto, 1fr, .auto],
-  overrides: [insert(disclosureChevron, after = projectRow.titleText)],
+  overrides: [insert(disclosureChevron, after = sidebarRow.titleText)],
 
-  disclosureChevron = asset {
-    width: lengthTokens.size.icon,
-    height: lengthTokens.size.icon,
-    fill: colorTokens.ink.tertiary,
-    contents: chevronRightIcon
-  }
+  disclosureChevron = asset : rowChevron {}
 }
 
 export projectRowDragging = frame : projectRow {
@@ -572,26 +502,12 @@ export projectRowDragging = frame : projectRow {
 
 // Hosts never show a status mark. Their order is set by dragging, like every other group.
 @variants(hostRowActive, hostRowHover, hostRowCollapsed, hostRowDragging)
-export hostRow = frame {
+export hostRow = frame : sidebarRow {
   meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#GroupHeader"},
   left: 880px,
   top: 40px,
-  width: lengthTokens.size.row-w,
-  height: lengthTokens.size.row-h,
-  layout: {
-    grid: {
-      columns: [20px, 1fr, .auto],
-      rows: 1fr,
-      column-gap: 8px,
-      align-items: .center
-    }
-  },
-  corner-radius: lengthTokens.radius.row,
-  corner-smoothing: 0.6,
-  padding: [0px, 4px, 0px, 8px],
-  children: [avatarBox, titleText, trailingSlot],
 
-  avatarBox = frame : badges.avatar {
+  avatarBox {
     meta: {knockoutCutout: .false, source: "row.icon.host"},
 
     avatarBg {
@@ -603,29 +519,13 @@ export hostRow = frame {
     }
   }
 
-  titleText = text : t.label {
-    meta: {lineLimit: 1, truncation: "tail"},
+  titleText {
     contents: "lab-1"
   }
 
-  trailingSlot = frame {
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: newTermBtn,
-
-    newTermBtn = frame {
-      meta: {help: "New Terminal"},
-      width: lengthTokens.size.slot,
-      height: lengthTokens.size.slot,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.xs,
-      children: plusGlyph,
-
-      plusGlyph = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
-        fill: colorTokens.ink.tertiary,
-        contents: plusIcon
-      }
+  trailingSlot {
+    addBtn {
+      meta: {help: "New Terminal"}
     }
   }
 }
@@ -635,11 +535,8 @@ export hostRowActive = frame : hostRow {
   top: 120px,
 
   trailingSlot {
-    newTermBtn {
-      plusGlyph {
-        fill[0].color: colorTokens.ink.secondary
-      }
-    }
+    @with-variant(rowActionActive)
+    addBtn {}
   }
 }
 
@@ -648,24 +545,14 @@ export hostRowHover = frame : hostRow {
   top: 200px,
   fill[0].color: colorTokens.surface.shell-hover,
   layout.grid.columns: [20px, .auto, 1fr, .auto],
-  overrides: [insert(disclosureChevron, after = hostRow.titleText)],
+  overrides: [insert(disclosureChevron, after = sidebarRow.titleText)],
 
   trailingSlot {
-    newTermBtn {
-      fill[0].color: colorTokens.surface.shell-selected,
-
-      plusGlyph {
-        fill[0].color: colorTokens.ink.primary
-      }
-    }
+    @with-variant(rowActionHover)
+    addBtn {}
   }
 
-  disclosureChevron = asset {
-    width: lengthTokens.size.icon,
-    height: lengthTokens.size.icon,
-    fill: colorTokens.ink.secondary,
-    contents: chevronDownIcon
-  }
+  disclosureChevron = asset : rowChevronDown {}
 }
 
 export hostRowCollapsed = frame : hostRow {
@@ -673,14 +560,9 @@ export hostRowCollapsed = frame : hostRow {
   left: 880px,
   top: 360px,
   layout.grid.columns: [20px, .auto, 1fr, .auto],
-  overrides: [insert(disclosureChevron, after = hostRow.titleText)],
+  overrides: [insert(disclosureChevron, after = sidebarRow.titleText)],
 
-  disclosureChevron = asset {
-    width: lengthTokens.size.icon,
-    height: lengthTokens.size.icon,
-    fill: colorTokens.ink.tertiary,
-    contents: chevronRightIcon
-  }
+  disclosureChevron = asset : rowChevron {}
 }
 
 export hostRowDragging = frame : hostRow {

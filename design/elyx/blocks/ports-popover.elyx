@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
 import "resources/assets/external-open.svg" as openIcon
 import "resources/assets/copy.svg" as copyIcon
@@ -15,6 +13,156 @@ import "resources/assets/check.svg" as checkIcon
 import "controls/menu.elyx" as menus
 import "controls/text.elyx" as t
 
+// Open, Copy and Close of a forward.
+rowAction = frame {
+  left: 1664px,
+  top: 696px,
+  width: 24px,
+  height: 24px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: c.surface.sheet,
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.xs,
+  children: ico,
+
+  ico = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: openIcon
+  }
+}
+
+// One forward, from its local port to the host and port behind it.
+forwardRow = frame {
+  left: 1664px,
+  top: 760px,
+  width: 320px,
+  height: 36px,
+  layout: {
+    grid: {
+      columns: [1fr, 80px],
+      rows: 1fr,
+      column-gap: 4px,
+      align-items: .center
+    }
+  },
+  fill: c.surface.sheet-subtle,
+  border: {color: c.border.subtle, width: l.size.hairline},
+  corner-radius: l.radius.sm,
+  padding: [0px, 8px, 0px, 12px],
+  children: [mappingCluster, actions],
+
+  mappingCluster = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [.auto, 12px, 1fr],
+        rows: 1fr,
+        column-gap: 4px,
+        align-items: .center
+      }
+    },
+    children: [localPort, arrowIco, remotePort],
+
+    localPort = text : t.captionMono {
+      contents: ":4187",
+      font-style: "Bold"
+    }
+
+    arrowIco = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: arrowIcon
+    }
+
+    remotePort = text : t.microMono {
+      contents: "lab-1:4187"
+    }
+  }
+
+  actions = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [openBtn, copyBtn, closeBtn],
+
+    openBtn = frame : rowAction {
+      meta: {enabled: .true, help: "Open"}
+    }
+
+    copyBtn = frame : rowAction {
+      meta: {enabled: .true, help: "Copy"},
+
+      ico {
+        contents: copyIcon
+      }
+    }
+
+    closeBtn = frame : rowAction {
+      meta: {enabled: .true, help: "Close Forward"},
+      border[0].visible: .false,
+      fill[0].color: c.accent.error-soft,
+
+      ico {
+        fill[0].color: c.accent.error,
+        contents: powerIcon
+      }
+    }
+  }
+}
+
+portField = frame {
+  left: 1664px,
+  top: 836px,
+  width: 96px,
+  height: 28px,
+  layout: {stack: {align-items: .center}},
+  padding: [0px, 8px],
+  children: [inset, txt],
+
+  inset = frame : glass.fieldLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  txt = text : t.microMono {
+    fill: c.ink.primary,
+    contents: "Port"
+  }
+}
+
+hostRow = frame {
+  left: 1664px,
+  top: 904px,
+  width: 312px,
+  height: 28px,
+  layout: {
+    grid: {
+      columns: [12px, 1fr, 12px],
+      rows: 1fr,
+      column-gap: 8px,
+      align-items: .center
+    }
+  },
+  padding: [0px, 8px],
+  children: [glyph, label],
+
+  glyph = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: serverIcon
+  }
+
+  label = text : t.caption {
+    fill: c.ink.primary,
+    contents: "gpu-01"
+  }
+}
+
 @variants(
   portsChooseHost,
   portsEmpty,
@@ -24,25 +172,19 @@ import "controls/text.elyx" as t
   portsMissingHost,
   portsSamePort
 )
-export portsPopover = frame {
+export portsPopover = frame : menus.floatingPanel {
   doc: "Return or + starts forwarding. An empty local port uses the remote port. Scroll to a new mapping. Only managed forwards can be closed.",
   meta: {code: "Sources/Forcas/Workspace/PortPopover.swift#PortPanel"},
   left: 304px,
   top: 56px,
   width: 344px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  corner-radius: l.radius.sheet,
-  corner-smoothing: 0.6,
-  padding: 12px,
-  children: [panel, activeList, divider, addRow, hostChoices, issue],
-
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  overrides: [
+    insert(activeList, after = menus.floatingPanel.panel),
+    insert(divider, after = activeList),
+    insert(addRow, after = divider),
+    insert(hostChoices, after = addRow),
+    insert(issue, after = hostChoices)
+  ],
 
   activeList = frame {
     width: 100%,
@@ -51,211 +193,31 @@ export portsPopover = frame {
     overflow: .scroll,
     children: [row4187, row3000],
 
-    row4187 = frame {
-      width: 100%,
-      height: 36px,
-      layout: {
-        grid: {
-          columns: [1fr, 80px],
-          rows: 1fr,
-          column-gap: 4px,
-          align-items: .center
-        }
-      },
-      fill: c.surface.sheet-subtle,
-      border: {color: c.border.subtle, width: l.size.hairline},
-      corner-radius: l.radius.sm,
-      padding: [0px, 8px, 0px, 12px],
-      children: [mappingCluster, actions],
-
-      mappingCluster = frame {
-        width: 100%,
-        layout: {
-          grid: {
-            columns: [.auto, 12px, 1fr],
-            rows: 1fr,
-            column-gap: 4px,
-            align-items: .center
-          }
-        },
-        children: [localPort, arrowIco, remotePort],
-
-        localPort = text : t.captionMono {
-          contents: ":4187",
-          font-style: "Bold"
-        }
-
-        arrowIco = asset {
-          width: l.size.icon,
-          height: l.size.icon,
-          fill: c.ink.secondary,
-          contents: arrowIcon
-        }
-
-        remotePort = text : t.microMono {
-          contents: "lab-1:4187"
-        }
-      }
-
-      actions = frame {
-        layout: {stack: {align-items: .center, item-gap: 4px}},
-        children: [openBtn, copyBtn, closeBtn],
-
-        openBtn = frame {
-          meta: {enabled: .true, help: "Open"},
-          width: 24px,
-          height: 24px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: c.surface.sheet,
-          border: {color: c.border.strong, width: l.size.hairline},
-          corner-radius: l.radius.xs,
-          children: ico,
-
-          ico = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: openIcon
-          }
-        }
-
-        copyBtn = frame {
-          meta: {enabled: .true, help: "Copy"},
-          width: 24px,
-          height: 24px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: c.surface.sheet,
-          border: {color: c.border.strong, width: l.size.hairline},
-          corner-radius: l.radius.xs,
-          children: ico,
-
-          ico = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: copyIcon
-          }
-        }
-
-        closeBtn = frame {
-          meta: {enabled: .true, help: "Close Forward"},
-          width: 24px,
-          height: 24px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: c.accent.error-soft,
-          corner-radius: l.radius.xs,
-          children: ico,
-
-          ico = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.accent.error,
-            contents: powerIcon
-          }
-        }
-      }
+    row4187 = frame : forwardRow {
+      width: 100%
     }
 
-    row3000 = frame {
+    row3000 = frame : forwardRow {
       width: 100%,
-      height: 36px,
-      layout: {
-        grid: {
-          columns: [1fr, 80px],
-          rows: 1fr,
-          column-gap: 4px,
-          align-items: .center
-        }
-      },
-      fill: c.surface.sheet-subtle,
-      border: {color: c.border.subtle, width: l.size.hairline},
-      corner-radius: l.radius.sm,
-      padding: [0px, 8px, 0px, 12px],
-      children: [mappingCluster, actions],
 
-      mappingCluster = frame {
-        width: 100%,
-        layout: {
-          grid: {
-            columns: [.auto, 12px, 1fr],
-            rows: 1fr,
-            column-gap: 4px,
-            align-items: .center
-          }
-        },
-        children: [localPort, arrowIco, remotePort],
-
-        localPort = text : t.captionMono {
-          contents: ":3000",
-          font-style: "Bold"
+      mappingCluster {
+        localPort {
+          contents: ":3000"
         }
 
-        arrowIco = asset {
-          width: l.size.icon,
-          height: l.size.icon,
-          fill: c.ink.secondary,
-          contents: arrowIcon
-        }
-
-        remotePort = text : t.microMono {
+        remotePort {
           contents: "gpu-01:3000"
         }
       }
 
-      actions = frame {
-        layout: {stack: {align-items: .center, item-gap: 4px}},
-        children: [openBtn, copyBtn, closeBtn],
-
-        openBtn = frame {
-          meta: {enabled: .true, help: "Open"},
-          width: 24px,
-          height: 24px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: c.surface.sheet,
-          border: {color: c.border.strong, width: l.size.hairline},
-          corner-radius: l.radius.xs,
-          children: ico,
-
-          ico = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: openIcon
-          }
-        }
-
-        copyBtn = frame {
-          meta: {enabled: .true, help: "Copy"},
-          width: 24px,
-          height: 24px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          fill: c.surface.sheet,
-          border: {color: c.border.strong, width: l.size.hairline},
-          corner-radius: l.radius.xs,
-          children: ico,
-
-          ico = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
-            contents: copyIcon
-          }
-        }
-
-        closeBtn = frame {
+      actions {
+        closeBtn {
           meta: {enabled: .false, help: "Managed by Orca"},
-          width: 24px,
-          height: 24px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          border: {color: c.border.strong, width: l.size.hairline},
-          corner-radius: l.radius.xs,
-          children: ico,
+          border[0].visible: .true,
+          fill[0]: .nil,
 
-          ico = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.disabled,
-            contents: powerIcon
+          ico {
+            fill[0].color: c.ink.disabled
           }
         }
       }
@@ -314,23 +276,10 @@ export portsPopover = frame {
       }
     }
 
-    remoteField = frame {
+    remoteField = frame : portField {
       width: 100%,
-      height: 28px,
-      layout: {stack: {align-items: .center}},
-      padding: [0px, 8px],
-      children: [remoteInset, txt],
 
-      remoteInset = frame : glass.fieldLens {
-        left: 0px,
-        top: 0px,
-        width: 100%,
-        height: 100%,
-        ignore-stack: .true
-      }
-
-      txt = text : t.microMono {
-        fill: c.ink.primary,
+      txt {
         contents: "8080"
       }
     }
@@ -343,23 +292,11 @@ export portsPopover = frame {
       contents: arrowIcon
     }
 
-    localField = frame {
+    localField = frame : portField {
       width: 100%,
-      height: 28px,
-      layout: {stack: {align-items: .center}},
-      padding: [0px, 8px],
-      children: [localInset, txt],
 
-      localInset = frame : glass.fieldLens {
-        left: 0px,
-        top: 0px,
-        width: 100%,
-        height: 100%,
-        ignore-stack: .true
-      }
-
-      txt = text : t.microMono {
-        fill: c.ink.tertiary,
+      txt {
+        fill[0].color: c.ink.tertiary,
         contents: ":8080"
       }
     }
@@ -401,58 +338,27 @@ export portsPopover = frame {
     padding: 4px,
     children: [local, remoteHost, gpu],
 
-    local = frame {
+    local = frame : hostRow {
       width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr, 12px],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 8px],
-      children: [glyph, label],
 
-      glyph = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
+      glyph {
         contents: laptopIcon
       }
 
-      label = text : t.caption {
-        fill: c.ink.primary,
+      label {
         contents: "Local"
       }
     }
 
-    remoteHost = frame {
+    remoteHost = frame : hostRow {
       width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr, 12px],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
       fill: c.surface.group-inset,
       corner-radius: l.radius.xs,
-      padding: [0px, 8px],
-      children: [glyph, label, mark],
+      overrides: [insert(mark, after = hostRow.label)],
 
-      glyph = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: serverIcon
-      }
-
-      label = text : t.captionMedium {
-        contents: "lab-1"
+      label {
+        contents: "lab-1",
+        font-style: "Medium"
       }
 
       mark = asset {
@@ -463,31 +369,8 @@ export portsPopover = frame {
       }
     }
 
-    gpu = frame {
-      width: 100%,
-      height: 28px,
-      layout: {
-        grid: {
-          columns: [12px, 1fr, 12px],
-          rows: 1fr,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      padding: [0px, 8px],
-      children: [glyph, label],
-
-      glyph = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: serverIcon
-      }
-
-      label = text : t.caption {
-        fill: c.ink.primary,
-        contents: "gpu-01"
-      }
+    gpu = frame : hostRow {
+      width: 100%
     }
   }
 
@@ -531,6 +414,7 @@ export portsEmpty = frame : portsPopover {
   doc: "With no forwards, show only the form.",
   left: 1664px,
   top: 56px,
+  overrides: [remove(portsPopover.activeList), remove(portsPopover.divider)],
 
   addRow {
     remoteField {
@@ -549,14 +433,6 @@ export portsEmpty = frame : portsPopover {
         contents: ":local"
       }
     }
-  }
-
-  activeList {
-    display: .none
-  }
-
-  divider {
-    display: .none
   }
 }
 
@@ -607,14 +483,7 @@ export portsStarting = frame : portsPopover {
 export portsInvalid = frame : portsPopover {
   left: 1664px,
   top: 412px,
-
-  activeList {
-    display: .none
-  }
-
-  divider {
-    display: .none
-  }
+  overrides: [remove(portsPopover.activeList), remove(portsPopover.divider)],
 
   addRow {
     addBtn {
@@ -643,14 +512,7 @@ export portsInvalid = frame : portsPopover {
 export portsMissingHost = frame : portsPopover {
   left: 304px,
   top: 696px,
-
-  activeList {
-    display: .none
-  }
-
-  divider {
-    display: .none
-  }
+  overrides: [remove(portsPopover.activeList), remove(portsPopover.divider)],
 
   addRow {
     hostSelect {
@@ -675,14 +537,7 @@ export portsMissingHost = frame : portsPopover {
 export portsSamePort = frame : portsPopover {
   left: 984px,
   top: 696px,
-
-  activeList {
-    display: .none
-  }
-
-  divider {
-    display: .none
-  }
+  overrides: [remove(portsPopover.activeList), remove(portsPopover.divider)],
 
   addRow {
     addBtn {

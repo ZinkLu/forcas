@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
-import "tokens/fonts.elyx" as fontTokens
 import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
 import "resources/assets/claude.svg" as claudeIcon
@@ -23,6 +21,75 @@ import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
 import "resources/assets/chart.svg" as chartIcon
 import "controls/menu.elyx" as menus
 import "controls/text.elyx" as t
+import "controls/icon-button.elyx" as buttons
+
+// One mode in the rail capsule.
+@variants(railModeOn)
+railMode = frame {
+  left: 1120px,
+  top: 2240px,
+  width: lengthTokens.size.icon-button,
+  height: lengthTokens.size.icon-button,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  children: ico,
+
+  ico = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.secondary,
+    contents: repoIcon
+  }
+}
+
+railModeOn = frame : railMode {
+  left: 1200px,
+  top: 2240px,
+  overrides: [insert(modeLens, after = .nil)],
+
+  ico {
+    fill[0].color: colorTokens.ink.primary
+  }
+
+  modeLens = frame {
+    left: 2px,
+    top: 2px,
+    width: 24px,
+    height: 24px,
+    ignore-stack: .true,
+    fill: colorTokens.surface.lens-active,
+    corner-radius: lengthTokens.radius.pill
+  }
+}
+
+// A Bot, a project or a host. The avatar brings the mark and its cutout.
+@variants(railItemOn)
+export railItem = frame {
+  meta: {source: "row.icon.bot"},
+  left: 1280px,
+  top: 2240px,
+  width: lengthTokens.size.icon-button,
+  height: lengthTokens.size.icon-button,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  corner-radius: lengthTokens.radius.sm,
+  children: avatarBox,
+
+  avatarBox = frame : badges.avatarRail {}
+}
+
+export railItemOn = frame : railItem {
+  left: 1360px,
+  top: 2240px,
+  overrides: [insert(activeLens, after = .nil)],
+
+  activeLens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    corner-radius: lengthTokens.radius.sm
+  }
+}
 
 // 36 pt minimal rail. Top floating Liquid Glass 3-mode capsule (28 × 84), scrolling avatars + `+`,
 // bottom floating 28 pt Usage Liquid Glass capsule above 28 × 28 circular Liquid Glass search & expand buttons.
@@ -76,76 +143,20 @@ export iconRailBots = frame {
       ignore-stack: .true
     }
 
-    mBots = frame {
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      children: [modeLens, ico],
-
-      modeLens = frame {
-        left: 2px,
-        top: 2px,
-        width: 24px,
-        height: 24px,
-        ignore-stack: .true,
-        fill: colorTokens.surface.lens-active,
-        corner-radius: lengthTokens.radius.pill
-      }
-
-      ico = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
-        fill: colorTokens.ink.primary,
+    mBots = frame : railModeOn {
+      ico {
         contents: botIcon
       }
     }
 
-    mProjects = frame {
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      children: [modeLens, ico],
-
-      modeLens = frame {
-        left: 2px,
-        top: 2px,
-        width: 24px,
-        height: 24px,
-        display: .none,
-        ignore-stack: .true,
-        fill: colorTokens.surface.lens-active,
-        corner-radius: lengthTokens.radius.pill
-      }
-
-      ico = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
-        fill: colorTokens.ink.secondary,
+    mProjects = frame : railMode {
+      ico {
         contents: repoIcon
       }
     }
 
-    mTerm = frame {
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      children: [modeLens, ico],
-
-      modeLens = frame {
-        left: 2px,
-        top: 2px,
-        width: 24px,
-        height: 24px,
-        display: .none,
-        ignore-stack: .true,
-        fill: colorTokens.surface.lens-active,
-        corner-radius: lengthTokens.radius.pill
-      }
-
-      ico = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
-        fill: colorTokens.ink.secondary,
+    mTerm = frame : railMode {
+      ico {
         contents: termIcon
       }
     }
@@ -166,86 +177,40 @@ export iconRailBots = frame {
       addBtn
     ],
 
-    item1Active = frame {
-      meta: {
-        help: "forcass · Working",
-        knockoutCutout: .true,
-        source: "row.icon.bot",
-        swiftUI: ".compositingGroup() + .blendMode(.destinationOut)"
-      },
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: [activeLens, avatarBox],
+    item1Active = frame : railItemOn {
+      meta: {help: "forcass · Working", source: "row.icon.bot"},
 
-      activeLens = frame : glass.rowSelection {
-        left: 0px,
-        top: 0px,
-        width: 100%,
-        height: 100%,
-        ignore-stack: .true,
-        corner-radius: lengthTokens.radius.sm
-      }
-
-      avatarBox = frame : badges.avatarRailWorking {
+      @with-variant(badges.avatarRailWorking)
+      avatarBox {
         @with-variant(badges.avatarTileIndigo)
         avatarBg {}
       }
     }
 
-    item2NeedsYou = frame {
-      meta: {
-        help: "firebuddy · Needs You",
-        knockoutCutout: .true,
-        source: "row.icon.bot",
-        swiftUI: ".compositingGroup() + .blendMode(.destinationOut)"
-      },
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: avatarBox,
+    item2NeedsYou = frame : railItem {
+      meta: {help: "firebuddy · Needs You", source: "row.icon.bot"},
 
-      avatarBox = frame : badges.avatarRailNeedsYou {
+      @with-variant(badges.avatarRailNeedsYou)
+      avatarBox {
         @with-variant(badges.avatarTilePlum)
         avatarBg {}
       }
     }
 
-    itemUnread = frame {
-      meta: {
-        help: "puzle-bot · Unread",
-        knockoutCutout: .true,
-        source: "row.icon.bot",
-        swiftUI: ".compositingGroup() + .blendMode(.destinationOut)"
-      },
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: avatarBox,
+    itemUnread = frame : railItem {
+      meta: {help: "puzle-bot · Unread", source: "row.icon.bot"},
 
-      avatarBox = frame : badges.avatarRailUnread {
+      @with-variant(badges.avatarRailUnread)
+      avatarBox {
         @with-variant(badges.avatarTileTeal)
         avatarBg {}
       }
     }
 
-    item3Idle = frame {
-      meta: {
-        help: "infra-watch",
-        knockoutCutout: .true,
-        source: "row.icon.bot",
-        swiftUI: ".compositingGroup() + .blendMode(.destinationOut)"
-      },
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: avatarBox,
+    item3Idle = frame : railItem {
+      meta: {help: "infra-watch", source: "row.icon.bot"},
 
-      avatarBox = frame : badges.avatarRail {
+      avatarBox {
         avatarBg {
           leadingIcon {
             contents: activityIcon
@@ -254,20 +219,10 @@ export iconRailBots = frame {
       }
     }
 
-    item4Idle = frame {
-      meta: {
-        help: "pr-reviewer",
-        knockoutCutout: .true,
-        source: "row.icon.bot",
-        swiftUI: ".compositingGroup() + .blendMode(.destinationOut)"
-      },
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: avatarBox,
+    item4Idle = frame : railItem {
+      meta: {help: "pr-reviewer", source: "row.icon.bot"},
 
-      avatarBox = frame : badges.avatarRail {
+      avatarBox {
         avatarBg {
           leadingIcon {
             contents: reviewIcon
@@ -288,44 +243,12 @@ export iconRailBots = frame {
     padding: [8px, 0px, 0px],
     children: [usageViewport, searchBtn, expandBtn],
 
-    usageViewport = frame {
+    usageViewport = frame : glass.controlLens {
       width: lengthTokens.size.icon-button,
+      height: .auto,
       max-height: 120px,
       layout: {stack: {direction: .column, align-items: .stretch}},
-      fill: colorTokens.surface.lens,
-      border: {
-        color: colorTokens.border.glass-edge,
-        width: lengthTokens.size.hairline,
-        position: .outside
-      },
-      shadow: [
-        {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 1px),
-            blur-radius: 4px
-          }
-        },
-        {
-          inner-shadow: {
-            color: colorTokens.border.shell-rim,
-            offset: point(0px, 1px),
-            blur-radius: 1px
-          }
-        }
-      ],
-      filter: {
-        type: .glass,
-        radius: lengthTokens.frost.control,
-        depth: numTokens.optics.lens-depth,
-        refraction: numTokens.optics.lens-bend,
-        dispersion: numTokens.optics.fringe,
-        light-angle: 325deg,
-        light-intensity: numTokens.optics.lens-light
-      },
-      corner-radius: lengthTokens.radius.pill,
-      corner-smoothing: 0.6,
-      children: maskGroup,
+      overrides: [insert(maskGroup, after = .nil)],
 
       maskGroup = frame {
         width: 100%,
@@ -334,7 +257,7 @@ export iconRailBots = frame {
         layout: {stack: {direction: .column, align-items: .stretch}},
         corner-radius: lengthTokens.radius.pill,
         overflow: .clip,
-        children: [usageStack, topFade, edgeFade],
+        children: [usageStack, edgeFade],
 
         usageStack = frame {
           doc: "Bottom-anchored 28 pt vertical Liquid Glass capsule above search and expand buttons; hugs upward (0 -> 28 × 28 circle, 1 -> 37 pt, 3 -> 103 pt, 4–10 -> max 120 pt scrollable with 18 pt inner top/bottom fades).",
@@ -354,16 +277,7 @@ export iconRailBots = frame {
           },
           overflow: .scroll,
           padding: [6px, 0px],
-          children: [emptyEntry, first, second, third, fourth, fifth, sixth],
-
-          emptyEntry = asset {
-            meta: {help: "Subscriptions"},
-            width: lengthTokens.size.icon,
-            height: lengthTokens.size.icon,
-            display: .none,
-            fill: colorTokens.ink.on-glass,
-            contents: chartIcon
-          }
+          children: [first, second, third],
 
           first = frame : badges.usageRailItem {
             meta: {help: "Codex Pro · 84% · lab-1, gpu-01", minPercent: 80},
@@ -391,57 +305,6 @@ export iconRailBots = frame {
               contents: "46"
             }
           }
-
-          fourth = frame : badges.usageRailItem {
-            meta: {help: "Claude Team · 19% · gpu-01"},
-            display: .none,
-
-            percent {
-              contents: "19"
-            }
-          }
-
-          fifth = frame : badges.usageRailItem {
-            meta: {help: "Antigravity · 32% · Local"},
-            display: .none,
-
-            provider {
-              contents: antigravityIcon
-            }
-
-            percent {
-              contents: "32"
-            }
-          }
-
-          sixth = frame : badges.usageRailItem {
-            meta: {help: "Claude Pro · 57% · lab-1"},
-            display: .none,
-
-            percent {
-              contents: "57"
-            }
-          }
-        }
-
-        // Mask only the readings inside the capsule, leaving the surface and fixed controls intact.
-        topFade = frame {
-          left: 0px,
-          top: 0px,
-          width: 100%,
-          height: 18px,
-          display: .none,
-          mix-blend-mode: .destination-out,
-          ignore-stack: .true,
-          fill: {
-            linear-gradient: {
-              angle: 0deg,
-              stops: [
-                stop(0%, opacity(colorTokens.primary.black, 0%)),
-                stop(100%, colorTokens.primary.black)
-              ]
-            }
-          }
         }
 
         edgeFade = frame {
@@ -465,50 +328,18 @@ export iconRailBots = frame {
       }
     }
 
-    searchBtn = frame {
+    searchBtn = frame : buttons.iconButtonFloating {
       meta: {help: "Quick Jump ⌘K"},
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.pill,
-      children: [lens, glyph],
 
-      lens = frame : glass.controlLens {
-        left: 0px,
-        top: 0px,
-        width: 100%,
-        height: 100%,
-        ignore-stack: .true
-      }
-
-      glyph = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.on-glass,
+      glyph {
         contents: searchIcon
       }
     }
 
-    expandBtn = frame {
+    expandBtn = frame : buttons.iconButtonFloating {
       meta: {help: "Expand Sidebar"},
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.pill,
-      children: [lens, glyph],
 
-      lens = frame : glass.controlLens {
-        left: 0px,
-        top: 0px,
-        width: 100%,
-        height: 100%,
-        ignore-stack: .true
-      }
-
-      glyph = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.on-glass,
+      glyph {
         contents: sidebarToggleIcon
       }
     }
@@ -538,50 +369,18 @@ export iconRailProjects = frame : iconRailBots {
   }
 
   modeCapsule {
-    mProjects {
-      ico {
-        fill[0].color: colorTokens.ink.primary
-      }
+    @with-variant(railModeOn)
+    mProjects {}
 
-      modeLens {
-        display: .visible
-      }
-    }
-
-    mBots {
-      ico {
-        fill[0].color: colorTokens.ink.secondary
-      }
-
-      modeLens {
-        display: .none
-      }
-    }
+    @with-variant(railMode)
+    mBots {}
   }
 
-  projForcasHover = frame {
-    meta: {
-      help: "Forcas · Needs You",
-      knockoutCutout: .true,
-      source: "row.icon.project",
-      swiftUI: ".compositingGroup() + .blendMode(.destinationOut)"
-    },
-    width: lengthTokens.size.icon-button,
-    height: lengthTokens.size.icon-button,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    corner-radius: lengthTokens.radius.sm,
-    children: [activeLens, avatarBox],
+  projForcasHover = frame : railItemOn {
+    meta: {help: "Forcas · Needs You", source: "row.icon.project"},
 
-    activeLens = frame : glass.rowSelection {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true,
-      corner-radius: lengthTokens.radius.sm
-    }
-
-    avatarBox = frame : badges.avatarRailNeedsYou {
+    @with-variant(badges.avatarRailNeedsYou)
+    avatarBox {
       @with-variant(badges.avatarTileIndigo)
       avatarBg {
         leadingIcon {
@@ -591,20 +390,11 @@ export iconRailProjects = frame : iconRailBots {
     }
   }
 
-  projFireside = frame {
-    meta: {
-      help: "Fireside · Unread",
-      knockoutCutout: .true,
-      source: "row.icon.project",
-      swiftUI: ".compositingGroup() + .blendMode(.destinationOut)"
-    },
-    width: lengthTokens.size.icon-button,
-    height: lengthTokens.size.icon-button,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    corner-radius: lengthTokens.radius.sm,
-    children: avatarBox,
+  projFireside = frame : railItem {
+    meta: {help: "Fireside · Unread", source: "row.icon.project"},
 
-    avatarBox = frame : badges.avatarRailUnread {
+    @with-variant(badges.avatarRailUnread)
+    avatarBox {
       @with-variant(badges.avatarTilePlum)
       avatarBg {
         leadingIcon {
@@ -614,20 +404,11 @@ export iconRailProjects = frame : iconRailBots {
     }
   }
 
-  projOrca = frame {
-    meta: {
-      help: "orca-repo · Working",
-      knockoutCutout: .true,
-      source: "row.icon.project",
-      swiftUI: ".compositingGroup() + .blendMode(.destinationOut)"
-    },
-    width: lengthTokens.size.icon-button,
-    height: lengthTokens.size.icon-button,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    corner-radius: lengthTokens.radius.sm,
-    children: avatarBox,
+  projOrca = frame : railItem {
+    meta: {help: "orca-repo · Working", source: "row.icon.project"},
 
-    avatarBox = frame : badges.avatarRailWorking {
+    @with-variant(badges.avatarRailWorking)
+    avatarBox {
       @with-variant(badges.avatarTileTeal)
       avatarBg {
         leadingIcon {
@@ -637,20 +418,10 @@ export iconRailProjects = frame : iconRailBots {
     }
   }
 
-  projPuzle = frame {
-    meta: {
-      help: "puzle-charts",
-      knockoutCutout: .true,
-      source: "row.icon.project",
-      swiftUI: ".compositingGroup() + .blendMode(.destinationOut)"
-    },
-    width: lengthTokens.size.icon-button,
-    height: lengthTokens.size.icon-button,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    corner-radius: lengthTokens.radius.sm,
-    children: avatarBox,
+  projPuzle = frame : railItem {
+    meta: {help: "puzle-charts", source: "row.icon.project"},
 
-    avatarBox = frame : badges.avatarRail {
+    avatarBox {
       avatarBg {
         leadingIcon {
           contents: repoIcon
@@ -682,45 +453,17 @@ export iconRailTerm = frame : iconRailBots {
   }
 
   modeCapsule {
-    mTerm {
-      ico {
-        fill[0].color: colorTokens.ink.primary
-      }
+    @with-variant(railModeOn)
+    mTerm {}
 
-      modeLens {
-        display: .visible
-      }
-    }
-
-    mBots {
-      ico {
-        fill[0].color: colorTokens.ink.secondary
-      }
-
-      modeLens {
-        display: .none
-      }
-    }
+    @with-variant(railMode)
+    mBots {}
   }
 
-  hostRemoteHover = frame {
+  hostRemoteHover = frame : railItemOn {
     meta: {help: "lab-1", knockoutCutout: .false, source: "row.icon.host"},
-    width: lengthTokens.size.icon-button,
-    height: lengthTokens.size.icon-button,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    corner-radius: lengthTokens.radius.sm,
-    children: [activeLens, avatarBox],
 
-    activeLens = frame : glass.rowSelection {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true,
-      corner-radius: lengthTokens.radius.sm
-    }
-
-    avatarBox = frame : badges.avatarRail {
+    avatarBox {
       avatarBg {
         leadingIcon {
           contents: serverIcon
@@ -729,15 +472,10 @@ export iconRailTerm = frame : iconRailBots {
     }
   }
 
-  hostLocal = frame {
+  hostLocal = frame : railItem {
     meta: {help: "Local", knockoutCutout: .false, source: "row.icon.host"},
-    width: lengthTokens.size.icon-button,
-    height: lengthTokens.size.icon-button,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    corner-radius: lengthTokens.radius.sm,
-    children: avatarBox,
 
-    avatarBox = frame : badges.avatarRail {
+    avatarBox {
       avatarBg {
         leadingIcon {
           contents: laptopIcon
@@ -746,15 +484,10 @@ export iconRailTerm = frame : iconRailBots {
     }
   }
 
-  hostJump = frame {
+  hostJump = frame : railItem {
     meta: {help: "jump", knockoutCutout: .false, source: "row.icon.host"},
-    width: lengthTokens.size.icon-button,
-    height: lengthTokens.size.icon-button,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    corner-radius: lengthTokens.radius.sm,
-    children: avatarBox,
 
-    avatarBox = frame : badges.avatarRail {
+    avatarBox {
       avatarBg {
         leadingIcon {
           contents: serverIcon
@@ -788,13 +521,14 @@ export iconRailUsageSingle = frame : iconRailBots {
     usageViewport {
       maskGroup {
         usageStack {
-          second {
-            display: .none
-          }
-
-          third {
-            display: .none
-          }
+          overrides: [
+            remove(
+              iconRailBots.bottomActions.usageViewport.maskGroup.usageStack.second
+            ),
+            remove(
+              iconRailBots.bottomActions.usageViewport.maskGroup.usageStack.third
+            )
+          ]
         }
       }
     }
@@ -807,34 +541,19 @@ export iconRailUsageEmpty = frame : iconRailBots {
   top: 856px,
 
   bottomActions {
-    usageViewport {
-      maskGroup {
-        usageStack {
-          height: lengthTokens.size.icon-button,
+    overrides: [
+      insert(accountsBtn, after = .nil),
+      remove(iconRailBots.bottomActions.usageViewport)
+    ]
+  }
 
-          first {
-            display: .none
-          }
+  accountsBtn = frame : buttons.iconButtonFloating {
+    meta: {help: "Subscriptions"},
 
-          second {
-            display: .none
-          }
-
-          third {
-            display: .none
-          }
-
-          layout.stack.justify-content: .center,
-          padding-top: 0px,
-          padding-left: 0px,
-          padding-bottom: 0px,
-          padding-right: 0px,
-
-          emptyEntry {
-            display: .visible
-          }
-        }
-      }
+    glyph {
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
+      contents: chartIcon
     }
   }
 }
@@ -856,14 +575,10 @@ export iconRailSticky = frame : iconRailBots {
   padding-bottom: 8px,
   padding-right: 4px,
   layout.grid.rows: [.auto, 1fr],
-
-  trafficMini {
-    display: .none
-  }
-
-  bottomActions {
-    display: .none
-  }
+  overrides: [
+    remove(iconRailBots.trafficMini),
+    remove(iconRailBots.bottomActions)
+  ]
 }
 
 export iconRailStickyNeedsYou = frame : iconRailSticky {
@@ -871,38 +586,27 @@ export iconRailStickyNeedsYou = frame : iconRailSticky {
   top: 856px,
 
   level1Stack {
-    item1Active {
-      activeLens {
-        display: .none
-      }
-    }
+    @with-variant(railItem)
+    item1Active {}
 
-    item2NeedsYou {
-      overrides: [insert(activeLens, after = .nil)]
-    }
-  }
-
-  activeLens = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    corner-radius: lengthTokens.radius.sm
+    @with-variant(railItemOn)
+    item2NeedsYou {}
   }
 }
 
 @variants(longProjectList, railPopupProjectIdle)
-export railPopupProjectForcas = frame {
+export railPopupProjectForcas = frame : menus.floatingPanel {
   doc: "Hover for 90 ms or click to open immediately. Wait 140 ms on exit and keep the popup open along the diagonal path to the next panel.",
   left: 1440px,
   top: 40px,
   width: 248px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  corner-radius: lengthTokens.radius.sheet,
-  corner-smoothing: 0.6,
-  padding: 12px,
-  children: [lens, popHeader, sep, wtMainBlock, wtNotchBlock, idleToggleWrap],
+  overrides: [
+    insert(popHeader, after = menus.floatingPanel.panel),
+    insert(sep, after = popHeader),
+    insert(wtMainBlock, after = sep),
+    insert(wtNotchBlock, after = wtMainBlock),
+    insert(idleToggleWrap, after = wtNotchBlock)
+  ],
 
   popHeader = frame {
     width: 100%,
@@ -1033,7 +737,7 @@ export railPopupProjectForcas = frame {
         width: 100%,
 
         trailingCluster {
-          hoverAddBtn {
+          addBtn {
             fill[0].color: colorTokens.surface.shell-hover
           }
         }
@@ -1076,25 +780,20 @@ export railPopupProjectForcas = frame {
     }
   }
 
-  lens = frame : glass.hoverLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  @with-variant(glass.hoverLens)
+  panel {}
 }
 
 @variants(emptyHost, railPopupHostIdle)
-export railPopupHostRemote = frame {
+export railPopupHostRemote = frame : menus.floatingPanel {
   left: 1440px,
   top: 424px,
   width: 224px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  corner-radius: lengthTokens.radius.sheet,
-  corner-smoothing: 0.6,
-  padding: 12px,
-  children: [lens, popHeader, sep, termList],
+  overrides: [
+    insert(popHeader, after = menus.floatingPanel.panel),
+    insert(sep, after = popHeader),
+    insert(termList, after = sep)
+  ],
 
   popHeader = frame {
     width: 100%,
@@ -1177,27 +876,22 @@ export railPopupHostRemote = frame {
     }
   }
 
-  lens = frame : glass.hoverLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  @with-variant(glass.hoverLens)
+  panel {}
 }
 
 @variants(railPopupBotMainChat, railPopupBotMainOnly)
-export railPopupBotForcass = frame {
+export railPopupBotForcass = frame : menus.floatingPanel {
   doc: "Side chats only. Clicking the avatar or this header opens the Main Chat. Worker status, approvals and callbacks stay in the content column.",
   meta: {chatList: "side chats", mainChat: "header"},
   left: 2016px,
   top: 360px,
   width: 224px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  corner-radius: lengthTokens.radius.sheet,
-  corner-smoothing: 0.6,
-  padding: 12px,
-  children: [lens, popHeader, sep, chatList],
+  overrides: [
+    insert(popHeader, after = menus.floatingPanel.panel),
+    insert(sep, after = popHeader),
+    insert(chatList, after = sep)
+  ],
 
   popHeader = frame {
     meta: {help: "Main Chat", primaryAction: "openMainChat"},
@@ -1293,13 +987,8 @@ export railPopupBotForcass = frame {
     }
   }
 
-  lens = frame : glass.hoverLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  @with-variant(glass.hoverLens)
+  panel {}
 }
 
 export railPopupBotMainChat = frame : railPopupBotForcass {

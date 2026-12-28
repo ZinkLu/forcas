@@ -1,13 +1,11 @@
 import "resources/assets/swift.svg" as swiftGlyph
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
 import "controls/status-dot.elyx" as dots
 import "resources/assets/claude.svg" as claudeIcon
 import "resources/assets/codex.svg" as codexIcon
 import "controls/glass.elyx" as glass
-import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/terminal.svg" as termIcon
 import "resources/assets/chat-bubble.svg" as chatIcon
@@ -19,13 +17,12 @@ import "resources/assets/chevron-right.svg" as chevronRightIcon
 import "resources/assets/chevron-down.svg" as chevronDownIcon
 import "resources/assets/git-pr.svg" as gitPrIcon
 import "controls/text.elyx" as t
+import "controls/sidebar-row.elyx" as rows
 
 @variants(
   botChatRowHover,
   botChatRowSelected,
-  botChatRowRunning,
   botChatRowNeedsYou,
-  botChatRowSelectedNeedsYou,
   botChatRowUnread
 )
 export botChatRow = frame {
@@ -49,7 +46,7 @@ export botChatRow = frame {
   },
   corner-radius: lengthTokens.radius.row,
   padding: [0px, 4px, 0px, 8px],
-  children: [selection, chatGlyph, chatTitle, statusWrap],
+  children: [chatGlyph, chatTitle, statusWrap],
 
   chatGlyph = asset {
     width: lengthTokens.size.icon,
@@ -63,23 +60,26 @@ export botChatRow = frame {
     contents: "Critique of Forcas"
   }
 
+  // Keeps its 24 pt while it is empty.
   statusWrap = frame {
     width: lengthTokens.size.slot,
     height: lengthTokens.size.slot,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: [dot, closeGlyph],
+    layout: {stack: {justify-content: .center, align-items: .center}}
+  }
+}
 
-    closeGlyph = asset {
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      display: .none,
-      fill: colorTokens.ink.secondary,
-      contents: closeIcon
-    }
+@variants(botChatRowRunning, botChatRowSelectedNeedsYou)
+export botChatRowSelected = frame : botChatRow {
+  left: 40px,
+  top: 120px,
+  overrides: [insert(selection, after = .nil)],
 
-    dot = frame : dots.statusDot {
-      display: .none
-    }
+  chatTitle {
+    fill[0].color: colorTokens.ink.primary
+  }
+
+  chatGlyph {
+    fill[0].color: colorTokens.accent.primary
   }
 
   selection = frame : glass.rowSelection {
@@ -87,51 +87,19 @@ export botChatRow = frame {
     top: 0px,
     width: 100%,
     height: 100%,
-    display: .none,
     ignore-stack: .true
   }
 }
 
-export botChatRowSelected = frame : botChatRow {
-  left: 40px,
-  top: 120px,
-
-  chatTitle {
-    fill[0].color: colorTokens.ink.primary,
-    font-style: "Regular"
-  }
-
-  chatGlyph {
-    fill[0].color: colorTokens.accent.primary
-  }
-
-  selection {
-    display: .visible
-  }
-}
-
-export botChatRowRunning = frame : botChatRow {
+export botChatRowRunning = frame : botChatRowSelected {
   left: 40px,
   top: 200px,
 
   statusWrap {
-    @with-variant(dots.statusDotRunning)
-    dot {
-      display: .visible
-    }
+    overrides: [insert(dot, after = .nil)]
   }
 
-  chatTitle {
-    fill[0].color: colorTokens.ink.primary
-  }
-
-  chatGlyph {
-    fill[0].color: colorTokens.accent.primary
-  }
-
-  selection {
-    display: .visible
-  }
+  dot = frame : dots.statusDotRunning {}
 }
 
 export botChatRowNeedsYou = frame : botChatRow {
@@ -139,31 +107,26 @@ export botChatRowNeedsYou = frame : botChatRow {
   top: 280px,
 
   statusWrap {
-    @with-variant(dots.statusDotNeedsYou)
-    dot {
-      display: .visible
-    }
+    overrides: [insert(dot, after = .nil)]
   }
 
   chatTitle {
     fill[0].color: colorTokens.ink.primary,
     font-style: "Medium"
   }
+
+  dot = frame : dots.statusDotNeedsYou {}
 }
 
-export botChatRowSelectedNeedsYou = frame : botChatRow {
+export botChatRowSelectedNeedsYou = frame : botChatRowSelected {
   left: 40px,
   top: 360px,
 
   statusWrap {
-    @with-variant(dots.statusDotNeedsYou)
-    dot {
-      display: .visible
-    }
+    overrides: [insert(dot, after = .nil)]
   }
 
   chatTitle {
-    fill[0].color: colorTokens.ink.primary,
     font-style: "Medium"
   }
 
@@ -171,9 +134,7 @@ export botChatRowSelectedNeedsYou = frame : botChatRow {
     fill[0].color: colorTokens.ink.primary
   }
 
-  selection {
-    display: .visible
-  }
+  dot = frame : dots.statusDotNeedsYou {}
 }
 
 export botChatRowUnread = frame : botChatRow {
@@ -181,10 +142,7 @@ export botChatRowUnread = frame : botChatRow {
   top: 440px,
 
   statusWrap {
-    @with-variant(dots.statusDotUnread)
-    dot {
-      display: .visible
-    }
+    overrides: [insert(dot, after = .nil)]
   }
 
   chatTitle {
@@ -195,18 +153,17 @@ export botChatRowUnread = frame : botChatRow {
   chatGlyph {
     fill[0].color: colorTokens.ink.secondary
   }
+
+  dot = frame : dots.statusDotUnread {}
 }
 
 @variants(
   projectSessionRowHover,
   projectSessionRowSelected,
   projectSessionRowRunning,
-  projectSessionRowSelectedRunning,
   projectSessionRowNeedsYou,
   projectSessionRowUnread,
-  projectSessionRowTermActive,
-  projectSessionRowSelectedTermActive,
-  terminalRowIdle
+  projectSessionRowTermActive
 )
 export projectSessionRow = frame {
   meta: {code: "Sources/Forcas/Sidebar/SidebarRows.swift#SidebarLeaf"},
@@ -224,7 +181,7 @@ export projectSessionRow = frame {
   },
   corner-radius: lengthTokens.radius.row,
   padding: [0px, 4px, 0px, 8px],
-  children: [selection, sessionGlyph, sessionTitle, statusWrap],
+  children: [sessionGlyph, sessionTitle, statusWrap],
 
   sessionGlyph = asset {
     width: lengthTokens.size.icon,
@@ -238,23 +195,27 @@ export projectSessionRow = frame {
     contents: "zsh"
   }
 
+  // Keeps its 24 pt while it is empty.
   statusWrap = frame {
     width: lengthTokens.size.slot,
     height: lengthTokens.size.slot,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    children: [dot, closeGlyph],
+    layout: {stack: {justify-content: .center, align-items: .center}}
+  }
+}
 
-    closeGlyph = asset {
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      display: .none,
-      fill: colorTokens.ink.secondary,
-      contents: closeIcon
-    }
+@variants(
+  projectSessionRowSelectedRunning,
+  projectSessionRowSelectedNeedsYou,
+  projectSessionRowSelectedTermActive,
+  terminalRowIdle
+)
+export projectSessionRowSelected = frame : projectSessionRow {
+  left: 320px,
+  top: 120px,
+  overrides: [insert(selection, after = .nil)],
 
-    dot = frame : dots.statusDot {
-      display: .none
-    }
+  sessionTitle {
+    fill[0].color: colorTokens.ink.primary
   }
 
   selection = frame : glass.rowSelection {
@@ -262,26 +223,7 @@ export projectSessionRow = frame {
     top: 0px,
     width: 100%,
     height: 100%,
-    display: .none,
     ignore-stack: .true
-  }
-}
-
-export projectSessionRowSelected = frame : projectSessionRow {
-  left: 320px,
-  top: 120px,
-
-  sessionTitle {
-    fill[0].color: colorTokens.ink.primary,
-    font-style: "Regular"
-  }
-
-  sessionGlyph {
-    fill[0].color: colorTokens.ink.agent-icon
-  }
-
-  selection {
-    display: .visible
   }
 }
 
@@ -290,10 +232,7 @@ export projectSessionRowRunning = frame : projectSessionRow {
   top: 200px,
 
   statusWrap {
-    @with-variant(dots.statusDotRunning)
-    dot {
-      display: .visible
-    }
+    overrides: [insert(dot, after = .nil)]
   }
 
   sessionTitle {
@@ -304,21 +243,19 @@ export projectSessionRowRunning = frame : projectSessionRow {
   sessionGlyph {
     contents: claudeIcon
   }
+
+  dot = frame : dots.statusDotRunning {}
 }
 
-export projectSessionRowSelectedRunning = frame : projectSessionRow {
+export projectSessionRowSelectedRunning = frame : projectSessionRowSelected {
   left: 320px,
   top: 280px,
 
   statusWrap {
-    @with-variant(dots.statusDotRunning)
-    dot {
-      display: .visible
-    }
+    overrides: [insert(dot, after = .nil)]
   }
 
   sessionTitle {
-    fill[0].color: colorTokens.ink.primary,
     contents: "Phase 0 architecture"
   }
 
@@ -326,9 +263,27 @@ export projectSessionRowSelectedRunning = frame : projectSessionRow {
     contents: claudeIcon
   }
 
-  selection {
-    display: .visible
+  dot = frame : dots.statusDotRunning {}
+}
+
+export projectSessionRowSelectedNeedsYou = frame : projectSessionRowSelected {
+  left: 320px,
+  top: 1480px,
+
+  statusWrap {
+    overrides: [insert(dot, after = .nil)]
   }
+
+  sessionTitle {
+    contents: "Phase 0 architecture",
+    font-style: "Medium"
+  }
+
+  sessionGlyph {
+    contents: claudeIcon
+  }
+
+  dot = frame : dots.statusDotNeedsYou {}
 }
 
 export projectSessionRowNeedsYou = frame : projectSessionRow {
@@ -336,10 +291,7 @@ export projectSessionRowNeedsYou = frame : projectSessionRow {
   top: 360px,
 
   statusWrap {
-    @with-variant(dots.statusDotNeedsYou)
-    dot {
-      display: .visible
-    }
+    overrides: [insert(dot, after = .nil)]
   }
 
   sessionTitle {
@@ -351,6 +303,8 @@ export projectSessionRowNeedsYou = frame : projectSessionRow {
   sessionGlyph {
     contents: codexIcon
   }
+
+  dot = frame : dots.statusDotNeedsYou {}
 }
 
 export projectSessionRowUnread = frame : projectSessionRow {
@@ -358,10 +312,7 @@ export projectSessionRowUnread = frame : projectSessionRow {
   top: 440px,
 
   statusWrap {
-    @with-variant(dots.statusDotUnread)
-    dot {
-      display: .visible
-    }
+    overrides: [insert(dot, after = .nil)]
   }
 
   sessionTitle {
@@ -373,15 +324,13 @@ export projectSessionRowUnread = frame : projectSessionRow {
   sessionGlyph {
     contents: codexIcon
   }
+
+  dot = frame : dots.statusDotUnread {}
 }
 
 export projectSessionRowTermActive = frame : projectSessionRow {
   left: 320px,
   top: 520px,
-
-  sessionGlyph {
-    fill[0].color: colorTokens.ink.agent-icon
-  }
 
   sessionTitle {
     contents: "swift test",
@@ -389,23 +338,84 @@ export projectSessionRowTermActive = frame : projectSessionRow {
   }
 }
 
-export projectSessionRowSelectedTermActive = frame : projectSessionRow {
+export projectSessionRowSelectedTermActive = frame : projectSessionRowSelected {
   left: 320px,
   top: 600px,
 
   sessionTitle {
-    fill[0].color: colorTokens.ink.primary,
     contents: "swift test",
-    font-family: fontTokens.family.mono,
-    font-style: "Regular"
+    font-family: fontTokens.family.mono
+  }
+}
+
+// The host of a worktree. Local shows only when it tells two worktrees of one name apart.
+@variants(hostTagRemote)
+export hostTag = frame {
+  left: 600px,
+  top: 760px,
+  height: 16px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+  },
+  fill: colorTokens.surface.shell-hover,
+  corner-radius: lengthTokens.radius.pill,
+  padding: [0px, 4px],
+  children: [hostIco, hostName],
+
+  hostIco = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.glass-caption,
+    contents: laptopIcon
   }
 
-  sessionGlyph {
-    fill[0].color: colorTokens.ink.agent-icon
+  hostName = text : t.micro {
+    fill: colorTokens.ink.glass-caption,
+    contents: "Local",
+    align: .center
+  }
+}
+
+export hostTagRemote = frame : hostTag {
+  left: 680px,
+  top: 760px,
+  border: {color: colorTokens.border.subtle, width: lengthTokens.size.hairline},
+
+  hostIco {
+    contents: serverIcon
   }
 
-  selection {
-    display: .visible
+  hostName {
+    contents: "lab-1",
+    font-family: fontTokens.family.mono
+  }
+}
+
+// The pull request of a worktree.
+prTag = frame {
+  left: 760px,
+  top: 760px,
+  height: 16px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 2px}
+  },
+  fill: colorTokens.surface.shell-hover,
+  corner-radius: lengthTokens.radius.pill,
+  padding: [0px, 4px],
+  children: [prIco, prNum],
+
+  prIco = asset {
+    width: 10px,
+    height: 10px,
+    fill: colorTokens.ink.glass-caption,
+    contents: gitPrIcon
+  }
+
+  prNum = text : t.microMono {
+    fill: colorTokens.ink.glass-caption,
+    contents: "#42",
+    font-features: .tabular-figures,
+    align: .center
   }
 }
 
@@ -414,7 +424,6 @@ export projectSessionRowSelectedTermActive = frame : projectSessionRow {
 // Drag the row to reorder sibling worktrees inside their project.
 @variants(
   worktreeRailCapRemote,
-  worktreeRailCapRemoteHover,
   worktreeRailCapCollapsed,
   worktreeRailCapPR,
   worktreeRailCapIdle,
@@ -451,93 +460,15 @@ export worktreeRailCap = frame {
     contents: "main"
   }
 
+  // Holds the tags of a state: a host, a pull request, a count or +.
   trailingCluster = frame {
     layout: {
       stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    children: [prTag, hostTag, countText, statusDot, hoverAddBtn],
-
-    prTag = frame {
-      height: 16px,
-      display: .none,
-      layout: {
-        stack: {justify-content: .center, align-items: .center, item-gap: 2px}
-      },
-      fill: colorTokens.surface.shell-hover,
-      corner-radius: lengthTokens.radius.pill,
-      padding: [0px, 4px],
-      children: [prIco, prNum],
-
-      prIco = asset {
-        width: 10px,
-        height: 10px,
-        fill: colorTokens.ink.glass-caption,
-        contents: gitPrIcon
-      }
-
-      prNum = text : t.microMono {
-        fill: colorTokens.ink.glass-caption,
-        contents: "#42",
-        font-features: .tabular-figures,
-        align: .center
-      }
-    }
-
-    hostTag = frame {
-      height: 16px,
-      display: .none,
-      layout: {
-        stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-      },
-      fill: colorTokens.surface.shell-hover,
-      corner-radius: lengthTokens.radius.pill,
-      padding: [0px, 4px],
-      children: [hostIco, hostName],
-
-      hostIco = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
-        fill: colorTokens.ink.glass-caption,
-        contents: laptopIcon
-      }
-
-      hostName = text : t.micro {
-        fill: colorTokens.ink.glass-caption,
-        contents: "Local",
-        align: .center
-      }
-    }
-
-    countText = text : t.microTabular {
-      display: .none,
-      fill: colorTokens.ink.glass-caption,
-      contents: "2"
-    }
-
-    statusDot = frame : dots.statusDotNeedsYou {
-      display: .none
-    }
-
-    hoverAddBtn = frame {
-      meta: {help: "New", opens: "launchPanel scope: worktree"},
-      width: lengthTokens.size.slot,
-      height: lengthTokens.size.slot,
-      display: .none,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: colorTokens.surface.shell-selected,
-      corner-radius: lengthTokens.radius.xs,
-      children: plusGlyph,
-
-      plusGlyph = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
-        fill: colorTokens.ink.primary,
-        contents: plusIcon
-      }
     }
   }
 }
 
+@variants(worktreeRailCapRemoteHover)
 export worktreeRailCapRemote = frame : worktreeRailCap {
   left: 320px,
   top: 840px,
@@ -547,65 +478,33 @@ export worktreeRailCapRemote = frame : worktreeRailCap {
     contents: branchIcon
   }
 
-  trailingCluster {
-    hostTag {
-      border[0].color: colorTokens.border.subtle,
-      border[0].width: lengthTokens.size.hairline,
-
-      hostIco {
-        contents: serverIcon
-      }
-
-      hostName {
-        contents: "lab-1",
-        font-family: fontTokens.family.mono
-      }
-
-      display: .visible
-    }
-  }
-
   wtName {
     contents: "feat/notch"
   }
+
+  trailingCluster {
+    overrides: [insert(host, after = .nil)]
+  }
+
+  host = frame : hostTagRemote {}
 }
 
-export worktreeRailCapRemoteHover = frame : worktreeRailCap {
+export worktreeRailCapRemoteHover = frame : worktreeRailCapRemote {
   left: 320px,
   top: 920px,
   fill[0].color: colorTokens.surface.shell-hover,
   layout.grid.column-gap: 4px,
 
-  trailingCluster {
-    hostTag {
-      border[0].color: colorTokens.border.subtle,
-      border[0].width: lengthTokens.size.hairline,
-
-      hostIco {
-        contents: serverIcon
-      }
-
-      hostName {
-        contents: "lab-1",
-        font-family: fontTokens.family.mono
-      }
-
-      display: .visible
-    }
-
-    hoverAddBtn {
-      display: .visible
-    }
-  }
-
   wtName {
-    fill[0].color: colorTokens.ink.primary,
-    contents: "feat/notch"
+    fill[0].color: colorTokens.ink.primary
   }
 
-  wtIco {
-    fill[0].color: colorTokens.accent.wt-rail-2-line,
-    contents: branchIcon
+  trailingCluster {
+    overrides: [insert(addBtn, after = worktreeRailCapRemote.host)]
+  }
+
+  addBtn = frame : rows.rowActionHover {
+    meta: {help: "New", opens: "launchPanel scope: worktree"}
   }
 }
 
@@ -625,15 +524,18 @@ export worktreeRailCapCollapsed = frame : worktreeRailCap {
   }
 
   trailingCluster {
-    countText {
-      display: .visible,
-      contents: "3"
-    }
-
-    statusDot {
-      display: .visible
-    }
+    overrides: [
+      insert(countText, after = .nil),
+      insert(statusDot, after = countText)
+    ]
   }
+
+  countText = text : t.microTabular {
+    fill: colorTokens.ink.glass-caption,
+    contents: "3"
+  }
+
+  statusDot = frame : dots.statusDotNeedsYou {}
 }
 
 export worktreeRailCapPR = frame : worktreeRailCap {
@@ -652,14 +554,10 @@ export worktreeRailCapPR = frame : worktreeRailCap {
   }
 
   trailingCluster {
-    prTag {
-      prNum {
-        contents: "#42"
-      }
-
-      display: .visible
-    }
+    overrides: [insert(pr, after = .nil)]
   }
+
+  pr = frame : prTag {}
 }
 
 export worktreeRailCapIdle = frame : worktreeRailCap {
@@ -744,9 +642,14 @@ export botChatRowHover = frame : botChatRow {
   fill[0].color: colorTokens.surface.shell-hover,
 
   statusWrap {
-    closeGlyph {
-      display: .visible
-    }
+    overrides: [insert(closeGlyph, after = .nil)]
+  }
+
+  closeGlyph = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.secondary,
+    contents: closeIcon
   }
 }
 
@@ -756,9 +659,14 @@ export projectSessionRowHover = frame : projectSessionRow {
   fill[0].color: colorTokens.surface.shell-hover,
 
   statusWrap {
-    closeGlyph {
-      display: .visible
-    }
+    overrides: [insert(closeGlyph, after = .nil)]
+  }
+
+  closeGlyph = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.secondary,
+    contents: closeIcon
   }
 }
 
@@ -772,27 +680,15 @@ export projectSessionRowHover = frame : projectSessionRow {
   terminalRowLongCommand,
   terminalRowSSH
 )
-export terminalRowIdle = frame : projectSessionRow {
+export terminalRowIdle = frame : projectSessionRowSelected {
   left: 1160px,
   top: 456px,
   layout.grid.columns: [12px, 1fr],
+  overrides: [remove(projectSessionRow.statusWrap)],
 
   sessionTitle {
-    fill[0].color: colorTokens.ink.primary,
     contents: "~/Forcas",
     font-family: fontTokens.family.mono
-  }
-
-  statusWrap {
-    display: .none
-  }
-
-  sessionGlyph {
-    contents: termIcon
-  }
-
-  selection {
-    display: .visible
   }
 }
 

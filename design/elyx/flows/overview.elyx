@@ -88,7 +88,7 @@ bots = frame : mainScreens.companionMain {
     navScroll {
       botReviewer {
         trailingSlot {
-          newChatBtn {
+          addBtn {
             connections: [
               {
                 target: launch,

@@ -15,6 +15,7 @@ import "controls/icon-button.elyx" as buttons
 import "controls/glass.elyx" as glass
 import "blocks/sheet-header.elyx" as headers
 import "controls/text.elyx" as t
+import "controls/menu.elyx" as menus
 
 // Colors come from `terminal` in tokens/colors.elyx, Tango Light or the dark canvas.
 // 13 pt monospace with 16 pt row height (~1.99:1 cell ratio for crisp half-block & box-drawing geometry).
@@ -791,21 +792,18 @@ export terminalDisconnected = frame : terminalConnecting {
 // Disable Copy without a selection and Paste without control.
 // Clear stays on ⌥⌘K. Reserve ⌘K for Quick Jump even with the PTY focused.
 @variants(terminalOutputMenu)
-export terminalContextMenu = frame {
+export terminalContextMenu = frame : menus.floatingPanel {
   left: 1264px,
   top: 1696px,
   width: 192px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  layout.stack.item-gap: 4px,
   padding: 8px,
-  children: [panel, copy, paste, selectAll, clear],
-
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  overrides: [
+    insert(copy, after = menus.floatingPanel.panel),
+    insert(paste, after = copy),
+    insert(selectAll, after = paste),
+    insert(clear, after = selectAll)
+  ],
 
   copy = frame : headers.menuRow {
     width: 100%,

@@ -17,6 +17,7 @@ import "resources/assets/repo.svg" as repo
 import "resources/assets/chevron-down.svg" as down
 import "resources/assets/activity.svg" as activity
 import "controls/text.elyx" as t
+import "controls/menu.elyx" as menus
 
 // The bar above every chat, terminal and worker. Both capsules come from controls/header-group.elyx.
 // Each view inserts its own badge after the lens. The badge and the title are separate targets inside
@@ -683,23 +684,18 @@ export sheetHeaderWildTerminalPortsOpen = frame : sheetHeaderWildTerminal {
 // Opens under the title segment, 4 pt below the capsule. Rows are the sidebar's own rows, so order,
 // marks and weight always match. Up and Down move focus. Return switches. Hover replaces the mark with Close.
 @variants(sessionListEmpty)
-export sessionListPopover = frame {
+export sessionListPopover = frame : menus.floatingPanel {
   doc: "The same side chats, order and marks as the sidebar. The switcher’s Bot row opens Main Chat. In the sidebar, click the avatar.",
   meta: {code: "Sources/Forcas/Workspace/ContextActions.swift#SessionList"},
   left: 1280px,
   top: 48px,
   width: 240px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  layout.stack.item-gap: 4px,
   padding: 8px,
-  children: [panel, groupHeader, sessions],
-
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  overrides: [
+    insert(groupHeader, after = menus.floatingPanel.panel),
+    insert(sessions, after = groupHeader)
+  ],
 
   groupHeader = frame {
     width: 100%,
@@ -795,23 +791,18 @@ export sessionListEmpty = frame : sessionListPopover {
   }
 }
 
-export sessionListProjects = frame {
+export sessionListProjects = frame : menus.floatingPanel {
   doc: "Project session switcher groups chats and terminals by worktree so identically named tabs stay unambiguous.",
   meta: {code: "Sources/Forcas/Workspace/ContextActions.swift#SessionList"},
   left: 1840px,
   top: 48px,
   width: 240px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  layout.stack.item-gap: 4px,
   padding: 8px,
-  children: [panel, groupHeader, groupedSessions],
-
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  overrides: [
+    insert(groupHeader, after = menus.floatingPanel.panel),
+    insert(groupedSessions, after = groupHeader)
+  ],
 
   groupHeader = frame {
     width: 100%,
@@ -918,7 +909,7 @@ export menuRow = frame {
 
 // Close removes the tab and can be undone. It never stops an agent, so the word Stop must not appear here.
 @variants(chatMenuClosed, chatMenuBot)
-export chatMenu = frame {
+export chatMenu = frame : menus.floatingPanel {
   doc: "The More menu. Close removes only this tab. A Bot chat keeps working in the background after Close. A Main Chat and a worker view have no Close.",
   meta: {
     close: "session.tabs.close",
@@ -929,17 +920,14 @@ export chatMenu = frame {
   left: 1280px,
   top: 416px,
   width: 208px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  layout.stack.item-gap: 4px,
   padding: 8px,
-  children: [panel, reveal, openInOrca, rule, close],
-
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  overrides: [
+    insert(reveal, after = menus.floatingPanel.panel),
+    insert(openInOrca, after = reveal),
+    insert(rule, after = openInOrca),
+    insert(close, after = rule)
+  ],
 
   reveal = frame : menuRow {
     width: 100%,
@@ -989,7 +977,7 @@ export chatMenuClosed = frame : chatMenu {
   layout.stack.direction: .row,
   layout.stack.item-gap: 12px,
   overrides: [
-    insert(message, after = chatMenu.panel),
+    insert(message, after = menus.floatingPanel.panel),
     insert(undo, after = message),
     remove(chatMenu.close),
     remove(chatMenu.openInOrca),

@@ -2,6 +2,10 @@ import "tokens/colors.elyx" as c
 import "blocks/subscriptions-popover.elyx" as subs
 import "screens/companion-main.elyx" as main
 import "screens/companion-minimal.elyx" as minimal
+import "blocks/sidebar.elyx" as sidebars
+import "controls/badge.elyx" as badges
+import "resources/assets/antigravity.svg" as antigravityIcon
+import "blocks/icon-rail.elyx" as rail
 
 // Usage lives at the bottom of the sidebar in both widths. The content header has none.
 export companionSubscriptionsFull = frame : main.companionMain {
@@ -59,42 +63,8 @@ export companionUsageOverflow = frame : main.companionMain {
   top: 80px,
 
   leftSidebar {
-    footer {
-      bar {
-        usageViewport {
-          maskGroup {
-            usageStrip {
-              third {
-                percent {
-                  fill[0].color: c.accent.error,
-                  contents: "100"
-                }
-
-                meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
-              }
-
-              layout.stack.justify-content: .start,
-
-              fourth {
-                display: .visible
-              }
-
-              fifth {
-                display: .visible
-              }
-
-              sixth {
-                display: .visible
-              }
-            }
-
-            edgeFade {
-              display: .visible
-            }
-          }
-        }
-      }
-    }
+    @with-variant(sidebars.sidebarFooterOverflow)
+    footer {}
   }
 }
 
@@ -150,6 +120,15 @@ export minimalUsageOverflow = frame : minimal.minimalCompanionZen {
       usageViewport {
         maskGroup {
           usageStack {
+            overrides: [
+              insert(
+                fourth,
+                after = rail.iconRailBots.bottomActions.usageViewport.maskGroup.usageStack.third
+              ),
+              insert(fifth, after = fourth),
+              insert(sixth, after = fifth)
+            ],
+
             third {
               percent {
                 fill[0].color: c.accent.error,
@@ -158,18 +137,6 @@ export minimalUsageOverflow = frame : minimal.minimalCompanionZen {
 
               meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
             }
-
-            fourth {
-              display: .visible
-            }
-
-            fifth {
-              display: .visible
-            }
-
-            sixth {
-              display: .visible
-            }
           }
 
           edgeFade {
@@ -177,6 +144,34 @@ export minimalUsageOverflow = frame : minimal.minimalCompanionZen {
           }
         }
       }
+    }
+  }
+
+  fourth = frame : badges.usageRailItem {
+    meta: {help: "Claude Team · 19% · gpu-01"},
+
+    percent {
+      contents: "19"
+    }
+  }
+
+  fifth = frame : badges.usageRailItem {
+    meta: {help: "Antigravity · 32% · Local"},
+
+    provider {
+      contents: antigravityIcon
+    }
+
+    percent {
+      contents: "32"
+    }
+  }
+
+  sixth = frame : badges.usageRailItem {
+    meta: {help: "Claude Pro · 57% · lab-1"},
+
+    percent {
+      contents: "57"
     }
   }
 }
@@ -190,16 +185,37 @@ export minimalUsageMidScroll = frame : minimalUsageOverflow {
     bottomActions {
       usageViewport {
         maskGroup {
+          overrides: [
+            insert(
+              topFade,
+              after = rail.iconRailBots.bottomActions.usageViewport.maskGroup.usageStack
+            )
+          ],
+
           usageStack {
             layout.stack.justify-content: .center,
             padding-top: 28px,
             padding-bottom: 0px
           }
-
-          topFade {
-            display: .visible
-          }
         }
+      }
+    }
+  }
+
+  topFade = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 18px,
+    mix-blend-mode: .destination-out,
+    ignore-stack: .true,
+    fill: {
+      linear-gradient: {
+        angle: 0deg,
+        stops: [
+          stop(0%, opacity(c.primary.black, 0%)),
+          stop(100%, c.primary.black)
+        ]
       }
     }
   }

@@ -9,6 +9,7 @@ import "screens/companion-main.elyx" as main
 import "blocks/bot-delete.elyx" as deletion
 import "blocks/window-shell.elyx" as shell
 import "controls/badge.elyx" as badges
+import "controls/sidebar-row.elyx" as rows
 
 // Hovering the row also exposes a More button next to its + without changing selection.
 export botRowMore = frame : main.companionMain {
@@ -21,14 +22,15 @@ export botRowMore = frame : main.companionMain {
       botForcass {
         botRow {
           trailingSlot {
-            moreBtn {
-              fill[0].color: c.surface.shell-hover,
-              display: .visible
-            }
+            overrides: [insert(moreBtn, after = .nil)]
           }
         }
       }
     }
+  }
+
+  moreBtn = frame : rows.rowMore {
+    fill: c.surface.shell-hover
   }
 }
 

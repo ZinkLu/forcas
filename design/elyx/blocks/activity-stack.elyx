@@ -557,10 +557,46 @@ export activityStepRun = frame : activityStepDetail {
   }
 }
 
+// The glyph of a step on the line that joins the open list.
+eventRail = frame {
+  left: 40px,
+  top: 864px,
+  width: 20px,
+  height: 28px,
+  layout: {grid: {columns: 1fr, rows: [6px, 16px, 1fr], justify-items: .center}},
+  children: [above, mark, below],
+
+  above = frame {
+    width: l.size.rule,
+    height: 6px,
+    fill: c.border.strong
+  }
+
+  mark = frame {
+    width: 16px,
+    height: 16px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    children: glyph,
+
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: read
+    }
+  }
+
+  below = frame {
+    width: l.size.rule,
+    height: 100%,
+    fill: c.border.strong
+  }
+}
+
 // One row per step in the open list. The glyphs share the strip's first column and a hairline joins them.
 @variants(
   activityEventHover,
-  activityEventFailed,
+  activityCommand,
   activityNote,
   activityThought,
   activityEdit,
@@ -577,39 +613,8 @@ export activityEvent = frame {
   padding: [0px, 8px, 0px, 4px],
   children: [rail, content],
 
-  rail = frame {
-    width: 20px,
-    height: 100%,
-    layout: {
-      grid: {columns: 1fr, rows: [6px, 16px, 1fr], justify-items: .center}
-    },
-    children: [above, mark, below],
-
-    above = frame {
-      width: l.size.rule,
-      height: 6px,
-      fill: c.border.strong
-    }
-
-    mark = frame {
-      width: 16px,
-      height: 16px,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      children: glyph,
-
-      glyph = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: read
-      }
-    }
-
-    below = frame {
-      width: l.size.rule,
-      height: 100%,
-      fill: c.border.strong
-    }
+  rail = frame : eventRail {
+    height: 100%
   }
 
   content = frame {
@@ -693,15 +698,49 @@ export activityEventHover = frame : activityEvent {
   }
 }
 
-export activityEventFailed = frame : activityEvent {
+// A command.
+@variants(activityEventFailed)
+export activityCommand = frame : activityEvent {
+  left: 320px,
+  top: 928px,
+
+  rail {
+    mark {
+      glyph {
+        contents: run
+      }
+    }
+  }
+
+  content {
+    line {
+      main {
+        verb {
+          contents: "Ran"
+        }
+
+        target {
+          contents: "swift build"
+        }
+      }
+
+      result {
+        detail {
+          contents: "Exit 0"
+        }
+      }
+    }
+  }
+}
+
+export activityEventFailed = frame : activityCommand {
   left: 2080px,
   top: 864px,
 
   rail {
     mark {
       glyph {
-        fill[0].color: c.accent.error,
-        contents: run
+        fill[0].color: c.accent.error
       }
     }
   }
@@ -720,10 +759,6 @@ export activityEventFailed = frame : activityEvent {
       }
 
       main {
-        verb {
-          contents: "Ran"
-        }
-
         target {
           contents: "swift test --filter TranscriptTests"
         }
@@ -840,6 +875,29 @@ export activityThoughtOpen = frame : activityThought {
   }
 }
 
+diffLine = frame {
+  left: 40px,
+  top: 1136px,
+  width: 240px,
+  height: 20px,
+  layout: {stack: {align-items: .center, item-gap: 8px}},
+  fill: c.accent.diff-add-bg,
+  padding: [0px, 12px],
+  children: [number, code],
+
+  number = text : t.microMono {
+    width: 24px,
+    fill: c.accent.diff-add-ink,
+    contents: "252",
+    align: .right
+  }
+
+  code = text : t.captionMono {
+    fill: c.accent.diff-add-ink,
+    contents: "+ if isFollowing {"
+  }
+}
+
 // The diff of one edit. It sits under its row, inside the text column.
 export activityDiff = frame {
   doc: "Up to 40 changed lines. A longer diff opens in the file view.",
@@ -853,86 +911,44 @@ export activityDiff = frame {
   overflow: .clip,
   children: [d1, a1, a2, a3, tools],
 
-  d1 = frame {
+  d1 = frame : diffLine {
     width: 100%,
-    height: 20px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    fill: c.accent.diff-del-bg,
-    padding: [0px, 12px],
-    children: [number, code],
+    fill[0].color: c.accent.diff-del-bg,
 
-    number = text : t.microMono {
-      width: 24px,
-      fill: c.accent.diff-del-ink,
-      contents: "252",
-      align: .right
+    number {
+      fill[0].color: c.accent.diff-del-ink
     }
 
-    code = text : t.captionMono {
-      fill: c.accent.diff-del-ink,
+    code {
+      fill[0].color: c.accent.diff-del-ink,
       contents: "− scrollToBottom()"
     }
   }
 
-  a1 = frame {
-    width: 100%,
-    height: 20px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    fill: c.accent.diff-add-bg,
-    padding: [0px, 12px],
-    children: [number, code],
-
-    number = text : t.microMono {
-      width: 24px,
-      fill: c.accent.diff-add-ink,
-      contents: "252",
-      align: .right
-    }
-
-    code = text : t.captionMono {
-      fill: c.accent.diff-add-ink,
-      contents: "+ if isFollowing {"
-    }
+  a1 = frame : diffLine {
+    width: 100%
   }
 
-  a2 = frame {
+  a2 = frame : diffLine {
     width: 100%,
-    height: 20px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    fill: c.accent.diff-add-bg,
-    padding: [0px, 12px],
-    children: [number, code],
 
-    number = text : t.microMono {
-      width: 24px,
-      fill: c.accent.diff-add-ink,
-      contents: "253",
-      align: .right
+    number {
+      contents: "253"
     }
 
-    code = text : t.captionMono {
-      fill: c.accent.diff-add-ink,
+    code {
       contents: "+     scrollToBottom()"
     }
   }
 
-  a3 = frame {
+  a3 = frame : diffLine {
     width: 100%,
-    height: 20px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    fill: c.accent.diff-add-bg,
-    padding: [0px, 12px],
-    children: [number, code],
 
-    number = text : t.microMono {
-      width: 24px,
-      fill: c.accent.diff-add-ink,
-      contents: "254",
-      align: .right
+    number {
+      contents: "254"
     }
 
-    code = text : t.captionMono {
-      fill: c.accent.diff-add-ink,
+    code {
       contents: "+ }"
     }
   }
@@ -1474,6 +1490,20 @@ export activityStackLinked = frame {
   }
 }
 
+// A card back in its place in the open list. Its glyph moves to the rail.
+eventCard = frame {
+  left: 40px,
+  top: 928px,
+  width: 240px,
+  layout: {grid: {columns: [20px, 1fr], rows: 1fr, column-gap: 8px}},
+  padding: [4px, 0px, 4px, 4px],
+  children: rail,
+
+  rail = frame : eventRail {
+    height: 100%
+  }
+}
+
 // The strip becomes the header of the open list and does not move. No trailing chevron.
 @variants(activityStackLive, activityStackFailedOpen)
 export activityStackOpen = frame {
@@ -1525,44 +1555,16 @@ export activityStackOpen = frame {
       width: 100%
     }
 
-    workerSlot = frame {
+    workerSlot = frame : eventCard {
       width: 100%,
-      layout: {grid: {columns: [20px, 1fr], rows: 1fr, column-gap: 8px}},
-      padding: [4px, 0px, 4px, 4px],
-      children: [rail, card],
+      overrides: [insert(card, after = eventCard.rail)],
 
-      rail = frame {
-        width: 20px,
-        height: 100%,
-        layout: {
-          grid: {columns: 1fr, rows: [6px, 16px, 1fr], justify-items: .center}
-        },
-        children: [above, mark, below],
-
-        above = frame {
-          width: l.size.rule,
-          height: 6px,
-          fill: c.border.strong
-        }
-
-        mark = frame {
-          width: 16px,
-          height: 16px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          children: glyph,
-
-          glyph = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.agent-icon,
+      rail {
+        mark {
+          glyph {
+            fill[0].color: c.ink.agent-icon,
             contents: codexGlyph
           }
-        }
-
-        below = frame {
-          width: l.size.rule,
-          height: 100%,
-          fill: c.border.strong
         }
       }
 
@@ -1605,44 +1607,15 @@ export activityStackOpen = frame {
       width: 100%
     }
 
-    previewSlot = frame {
+    previewSlot = frame : eventCard {
       width: 100%,
-      layout: {grid: {columns: [20px, 1fr], rows: 1fr, column-gap: 8px}},
-      padding: [4px, 0px, 4px, 4px],
-      children: [rail, cardWrap],
+      overrides: [insert(cardWrap, after = eventCard.rail)],
 
-      rail = frame {
-        width: 20px,
-        height: 100%,
-        layout: {
-          grid: {columns: 1fr, rows: [6px, 16px, 1fr], justify-items: .center}
-        },
-        children: [above, mark, below],
-
-        above = frame {
-          width: l.size.rule,
-          height: 6px,
-          fill: c.border.strong
-        }
-
-        mark = frame {
-          width: 16px,
-          height: 16px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          children: glyph,
-
-          glyph = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
+      rail {
+        mark {
+          glyph {
             contents: imageGlyph
           }
-        }
-
-        below = frame {
-          width: l.size.rule,
-          height: 100%,
-          fill: c.border.strong
         }
       }
 
@@ -1661,36 +1634,8 @@ export activityStackOpen = frame {
       }
     }
 
-    build = frame : activityEvent {
-      width: 100%,
-
-      rail {
-        mark {
-          glyph {
-            contents: run
-          }
-        }
-      }
-
-      content {
-        line {
-          main {
-            verb {
-              contents: "Ran"
-            }
-
-            target {
-              contents: "swift build"
-            }
-          }
-
-          result {
-            detail {
-              contents: "Exit 0"
-            }
-          }
-        }
-      }
+    build = frame : activityCommand {
+      width: 100%
     }
 
     words = frame : activityNote {
@@ -1698,44 +1643,15 @@ export activityStackOpen = frame {
       width: 100%
     }
 
-    itemSlot = frame {
+    itemSlot = frame : eventCard {
       width: 100%,
-      layout: {grid: {columns: [20px, 1fr], rows: 1fr, column-gap: 8px}},
-      padding: [4px, 0px, 4px, 4px],
-      children: [rail, card],
+      overrides: [insert(card, after = eventCard.rail)],
 
-      rail = frame {
-        width: 20px,
-        height: 100%,
-        layout: {
-          grid: {columns: 1fr, rows: [6px, 16px, 1fr], justify-items: .center}
-        },
-        children: [above, mark, below],
-
-        above = frame {
-          width: l.size.rule,
-          height: 6px,
-          fill: c.border.strong
-        }
-
-        mark = frame {
-          width: 16px,
-          height: 16px,
-          layout: {stack: {justify-content: .center, align-items: .center}},
-          children: glyph,
-
-          glyph = asset {
-            width: l.size.icon,
-            height: l.size.icon,
-            fill: c.ink.secondary,
+      rail {
+        mark {
+          glyph {
             contents: itemNoteGlyph
           }
-        }
-
-        below = frame {
-          width: l.size.rule,
-          height: 100%,
-          fill: c.border.strong
         }
       }
 
@@ -1749,28 +1665,18 @@ export activityStackOpen = frame {
       }
     }
 
-    check = frame : activityEvent {
+    check = frame : activityCommand {
       width: 100%,
 
       rail {
         below {
           opacity: 0
         }
-
-        mark {
-          glyph {
-            contents: run
-          }
-        }
       }
 
       content {
         line {
           main {
-            verb {
-              contents: "Ran"
-            }
-
             target {
               contents: "swift test --filter TranscriptTests"
             }

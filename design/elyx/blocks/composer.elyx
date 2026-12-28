@@ -27,6 +27,7 @@ import "blocks/harness-menu.elyx" as harness
 import "blocks/new-task-panel.elyx" as launch
 import "resources/assets/x-close.svg" as xCloseIcon
 import "controls/text.elyx" as t
+import "controls/menu.elyx" as menus
 
 // Toolbar · Use the measured percentage. The amber threshold is inclusive at 80%, red at 90%.
 @variants(contextRingWarning, contextRingCritical)
@@ -1550,21 +1551,18 @@ export composerQueueEditing = frame {
 }
 
 // Pickers · Filter by agent capabilities. The input does not move when a menu opens.
-export permissionMenu = frame {
+export permissionMenu = frame : menus.floatingPanel {
   left: 2920px,
   top: 688px,
   width: 244px,
-  layout: {stack: {direction: .column, align-items: .stretch}},
-  padding: 12px,
-  children: [material, titleBar, ask, auto, edits, full],
-
-  material = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  layout.stack.item-gap: 0px,
+  overrides: [
+    insert(titleBar, after = menus.floatingPanel.panel),
+    insert(ask, after = titleBar),
+    insert(auto, after = ask),
+    insert(edits, after = auto),
+    insert(full, after = edits)
+  ],
 
   titleBar = frame {
     width: 100%,
@@ -1662,31 +1660,24 @@ usageLine = frame {
   }
 }
 
-export contextUsageMenu = frame {
+export contextUsageMenu = frame : menus.floatingPanel {
   meta: {hoverDismiss: 230, hoverShow: 180},
   left: 2920px,
   top: 904px,
   width: 284px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  padding: 12px,
-  children: [
-    material,
-    titleBar,
-    summary,
-    track,
-    history,
-    tools,
-    instructions,
-    skills
+  layout.stack.item-gap: 4px,
+  overrides: [
+    insert(titleBar, after = menus.floatingPanel.panel),
+    insert(summary, after = titleBar),
+    insert(track, after = summary),
+    insert(history, after = track),
+    insert(tools, after = history),
+    insert(instructions, after = tools),
+    insert(skills, after = instructions)
   ],
 
-  material = frame : glass.hoverLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  @with-variant(glass.hoverLens)
+  panel {}
 
   titleBar = frame {
     width: 100%,
@@ -1797,22 +1788,18 @@ export contextUsageMenu = frame {
 
 // Filter by /, $ or @ and show up to six results. Use arrows, Tab or Return. Esc dismisses. Do not intercept marked text.
 @variants(composerCommands, composerResume)
-export composerSuggestions = frame {
+export composerSuggestions = frame : menus.floatingPanel {
   meta: {fileDebounce: 90},
   left: 2920px,
   top: 40px,
-  width: 288px,
-  layout: {stack: {direction: .column, align-items: .stretch}},
-  padding: 12px,
-  children: [material, titleBar, plan, goal, skill, path],
-
-  material = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  layout.stack.item-gap: 0px,
+  overrides: [
+    insert(titleBar, after = menus.floatingPanel.panel),
+    insert(plan, after = titleBar),
+    insert(goal, after = plan),
+    insert(skill, after = goal),
+    insert(path, after = skill)
+  ],
 
   titleBar = frame {
     width: 100%,

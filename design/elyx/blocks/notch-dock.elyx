@@ -817,7 +817,7 @@ export botStack = frame {
     @with-variant(badges.avatarTilePlum)
     avatarBg {
       overrides: [
-        insert(edgeCut, after = badges.avatarTile.cutout),
+        insert(edgeCut, after = badges.avatarTile.leadingIcon),
         insert(markCut, after = edgeCut)
       ]
     }
@@ -844,7 +844,7 @@ export botStack = frame {
     @with-variant(badges.avatarTileTeal)
     avatarBg {
       overrides: [
-        insert(edgeCut, after = badges.avatarTile.cutout),
+        insert(edgeCut, after = badges.avatarTile.leadingIcon),
         insert(markCut, after = edgeCut)
       ]
     }
@@ -1051,12 +1051,11 @@ export botStackBlackNeedsYou = frame : botStackBlack {
 
   @with-variant(badges.avatarNotchNeedsYou)
   front {
-    statusPip {
+    badges.avatarNotchNeedsYou.statusPip {
       mark {
         halo {
           core {
-            fill[0].color: hardware.amber,
-            border[0].visible: .false
+            fill[0].color: hardware.amber
           }
         }
       }
@@ -1078,12 +1077,11 @@ export botStackBlackUnread = frame : botStackBlack {
 
   @with-variant(badges.avatarNotchUnread)
   front {
-    statusPip {
+    badges.avatarNotchUnread.statusPip {
       mark {
         halo {
           core {
-            fill[0].color: hardware.unread,
-            border[0].visible: .false
+            fill[0].color: hardware.unread
           }
         }
       }

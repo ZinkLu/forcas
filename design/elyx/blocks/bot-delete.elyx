@@ -10,10 +10,11 @@ import "resources/assets/trash-2.svg" as trashIcon
 import "resources/assets/server.svg" as serverIcon
 import "resources/assets/bot.svg" as botIcon
 import "controls/text.elyx" as t
+import "controls/menu.elyx" as menus
 
 // Centered confirmation, 340 pt. The local folder stays on disk.
 @variants(deleteBotModalRemote, deleteBotModalDeleting)
-export deleteBotModal = frame {
+export deleteBotModal = frame : menus.floatingPanel {
   doc: "Safe Bot deletion confirmation modal. Explicitly reassures that the Bot's local folder, soul, and memory remain on disk.",
   meta: {
     code: "Sources/Forcas/Workspace/DeleteBotDialog.swift#DeleteBotDialog",
@@ -22,19 +23,14 @@ export deleteBotModal = frame {
   left: 280px,
   top: 40px,
   width: 340px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 14px}},
-  corner-radius: l.radius.sheet,
-  corner-smoothing: 0.6,
+  layout.stack.item-gap: 14px,
   padding: 16px,
-  children: [panel, identity, copyBlock, errorRow, actions],
-
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  overrides: [
+    insert(identity, after = menus.floatingPanel.panel),
+    insert(copyBlock, after = identity),
+    insert(errorRow, after = copyBlock),
+    insert(actions, after = errorRow)
+  ],
 
   identity = frame {
     width: 100%,

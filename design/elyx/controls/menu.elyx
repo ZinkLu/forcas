@@ -6,23 +6,34 @@ import "controls/glass.elyx" as glass
 import "resources/assets/copy.svg" as copyIcon
 import "controls/text.elyx" as t
 
-// Right-click menus of sidebar rows, files and Bot Items. The panel supplies the only glass pass.
-// A menu inserts its rows after the material.
-export contextMenu = frame {
-  left: 40px,
+// Every popover, menu and dialog. The panel layer supplies the only glass pass, and the content follows it.
+export floatingPanel = frame {
+  left: 520px,
   top: 40px,
-  width: 192px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  padding: 8px,
-  children: material,
+  width: 288px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  padding: 12px,
+  children: panel,
 
-  material = frame : glass.compactPanel {
+  panel = frame : glass.panelLens {
     left: 0px,
     top: 0px,
     width: 100%,
     height: 100%,
     ignore-stack: .true
   }
+}
+
+// Right-click menus of sidebar rows, files and Bot Items.
+export contextMenu = frame : floatingPanel {
+  left: 40px,
+  top: 40px,
+  width: 192px,
+  padding: 8px,
+  layout.stack.item-gap: 4px,
+
+  @with-variant(glass.compactPanel)
+  panel {}
 }
 
 @variants(menuRowActive, menuRowDanger)
@@ -33,17 +44,7 @@ export menuRow = frame {
   height: l.size.subrow-h,
   layout: {stack: {align-items: .center, item-gap: 8px}},
   padding: [0px, 8px],
-  children: [lens, glyph, label],
-
-  lens = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    display: .none,
-    ignore-stack: .true,
-    filter[0].visible: .false
-  }
+  children: [glyph, label],
 
   glyph = asset {
     width: l.size.icon,
@@ -62,13 +63,19 @@ export menuRow = frame {
 export menuRowActive = frame : menuRow {
   left: 280px,
   top: 104px,
+  overrides: [insert(lens, after = .nil)],
 
   glyph {
     fill[0].color: c.ink.primary
   }
 
-  lens {
-    display: .visible
+  lens = frame : glass.rowSelection {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    filter[0].visible: .false
   }
 }
 

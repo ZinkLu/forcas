@@ -55,6 +55,7 @@ import "resources/assets/plug.svg" as plugIcon
 import "resources/assets/refresh.svg" as refreshIcon
 import "resources/assets/chart.svg" as chartIcon
 import "controls/text.elyx" as t
+import "controls/menu.elyx" as menus
 
 // Shown only between steps, while turn.working is set and no activity strip is running.
 export turnWorking = frame {
@@ -1565,23 +1566,21 @@ export inlineVisualTriggerHover = frame : inlineVisualTrigger {
   }
 }
 
-export inlineVisualHover = frame {
+export inlineVisualHover = frame : menus.floatingPanel {
   doc: "Lightweight metadata glance card (Title, Format, File path, Click to open). Opens after 300 ms beside the row; clicking opens the separate preview window.",
   meta: {state: "hover", web: "Web/canvas/src/Bubbles.tsx#PreviewTrigger"},
   left: 40px,
   top: 2296px,
   width: 320px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  padding: 12px,
-  children: [material, topBar, filePath, footer],
+  layout.stack.item-gap: 4px,
+  overrides: [
+    insert(topBar, after = menus.floatingPanel.panel),
+    insert(filePath, after = topBar),
+    insert(footer, after = filePath)
+  ],
 
-  material = frame : glass.hoverLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  @with-variant(glass.hoverLens)
+  panel {}
 
   topBar = frame {
     width: 100%,

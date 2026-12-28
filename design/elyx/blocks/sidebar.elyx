@@ -1,6 +1,5 @@
 import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
-import "tokens/numbers.elyx" as numTokens
 import "tokens/fonts.elyx" as fontTokens
 import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
@@ -12,7 +11,6 @@ import "resources/assets/plus.svg" as plusIcon
 import "resources/assets/x-close.svg" as closeIcon
 import "controls/sidebar-row.elyx" as rows
 import "resources/assets/repo.svg" as repoIcon
-import "resources/assets/server.svg" as serverIcon
 import "controls/sidebar-subrow.elyx" as subrows
 import "resources/assets/swift.svg" as swiftIcon
 import "resources/assets/terminal.svg" as termIcon
@@ -31,6 +29,57 @@ import "resources/assets/edit.svg" as editIcon
 import "resources/assets/trash-2.svg" as trashIcon
 import "controls/menu.elyx" as menus
 import "controls/text.elyx" as t
+import "controls/icon-button.elyx" as buttons
+
+// One mode in the strip.
+@variants(modeTabOn)
+modeTab = frame {
+  left: 624px,
+  top: 248px,
+  width: 72px,
+  height: 24px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+  },
+  corner-radius: lengthTokens.radius.pill,
+  children: [ico, lbl],
+
+  ico = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.tertiary,
+    contents: repoIcon
+  }
+
+  lbl = text : t.caption {
+    contents: "Mode"
+  }
+}
+
+export modeTabOn = frame : modeTab {
+  left: 744px,
+  top: 248px,
+  overrides: [insert(lens, after = .nil)],
+
+  ico {
+    fill[0].color: colorTokens.ink.primary
+  }
+
+  lbl {
+    fill[0].color: colorTokens.ink.primary,
+    font-style: "Medium"
+  }
+
+  lens = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    fill: colorTokens.surface.lens-active,
+    corner-radius: lengthTokens.radius.pill
+  }
+}
 
 @variants(sidebarTabsProjects, sidebarTabsTerminals)
 export sidebarTabs = frame {
@@ -59,99 +108,43 @@ export sidebarTabs = frame {
     ignore-stack: .true
   }
 
-  tabBots = frame {
+  tabBots = frame : modeTabOn {
     width: 100%,
     height: 100%,
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    corner-radius: lengthTokens.radius.pill,
-    children: [botsLens, ico, lbl],
 
-    ico = asset {
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      fill: colorTokens.ink.primary,
+    ico {
       contents: botIcon
     }
 
-    lbl = text : t.captionMedium {
+    lbl {
       contents: "Bots"
     }
   }
 
-  tabProjects = frame {
+  tabProjects = frame : modeTab {
     width: 100%,
     height: 100%,
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    corner-radius: lengthTokens.radius.pill,
-    children: [projectsLens, ico, lbl],
 
-    ico = asset {
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      fill: colorTokens.ink.tertiary,
+    ico {
       contents: repoIcon
     }
 
-    lbl = text : t.caption {
+    lbl {
       contents: "Projects"
     }
   }
 
-  tabTerminals = frame {
+  tabTerminals = frame : modeTab {
     width: 100%,
     height: 100%,
-    layout: {
-      stack: {justify-content: .center, align-items: .center, item-gap: 4px}
-    },
-    corner-radius: lengthTokens.radius.pill,
-    children: [termLens, ico, lbl],
 
-    ico = asset {
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      fill: colorTokens.ink.tertiary,
+    ico {
       contents: termIcon
     }
 
-    lbl = text : t.caption {
+    lbl {
       contents: "Term"
     }
-  }
-
-  botsLens = frame {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    fill: colorTokens.surface.lens-active,
-    corner-radius: lengthTokens.radius.pill
-  }
-
-  projectsLens = frame {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    display: .none,
-    ignore-stack: .true,
-    fill: colorTokens.surface.lens-active,
-    corner-radius: lengthTokens.radius.pill
-  }
-
-  termLens = frame {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    display: .none,
-    ignore-stack: .true,
-    fill: colorTokens.surface.lens-active,
-    corner-radius: lengthTokens.radius.pill
   }
 }
 
@@ -159,70 +152,22 @@ export sidebarTabsProjects = frame : sidebarTabs {
   left: 40px,
   top: 128px,
 
-  tabProjects {
-    lbl {
-      fill[0].color: colorTokens.ink.primary,
-      font-style: "Medium"
-    }
+  @with-variant(modeTabOn)
+  tabProjects {}
 
-    ico {
-      fill[0].color: colorTokens.ink.primary
-    }
-
-    projectsLens {
-      display: .visible
-    }
-  }
-
-  tabBots {
-    lbl {
-      fill[0].color: colorTokens.ink.secondary,
-      font-style: "Regular"
-    }
-
-    ico {
-      fill[0].color: colorTokens.ink.tertiary
-    }
-
-    botsLens {
-      display: .none
-    }
-  }
+  @with-variant(modeTab)
+  tabBots {}
 }
 
 export sidebarTabsTerminals = frame : sidebarTabs {
   left: 40px,
   top: 216px,
 
-  tabTerminals {
-    lbl {
-      fill[0].color: colorTokens.ink.primary,
-      font-style: "Medium"
-    }
+  @with-variant(modeTabOn)
+  tabTerminals {}
 
-    ico {
-      fill[0].color: colorTokens.ink.primary
-    }
-
-    termLens {
-      display: .visible
-    }
-  }
-
-  tabBots {
-    lbl {
-      fill[0].color: colorTokens.ink.secondary,
-      font-style: "Regular"
-    }
-
-    ico {
-      fill[0].color: colorTokens.ink.tertiary
-    }
-
-    botsLens {
-      display: .none
-    }
-  }
+  @with-variant(modeTab)
+  tabBots {}
 }
 
 // Floating macOS 26 Liquid Glass footer: bottom-left circular tool pair (toggle + search, 28 × 28 each,
@@ -259,93 +204,29 @@ export sidebarFooter = frame {
     },
     children: [toggleBtn, searchBtn, usageViewport],
 
-    toggleBtn = frame {
+    toggleBtn = frame : buttons.iconButtonFloating {
       meta: {help: "Collapse Sidebar"},
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.pill,
-      children: [lens, glyph],
 
-      lens = frame : glass.controlLens {
-        left: 0px,
-        top: 0px,
-        width: 100%,
-        height: 100%,
-        ignore-stack: .true
-      }
-
-      glyph = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.on-glass,
+      glyph {
         contents: sidebarToggleIcon
       }
     }
 
-    searchBtn = frame {
+    searchBtn = frame : buttons.iconButtonFloating {
       meta: {help: "Quick Jump ⌘K"},
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.pill,
-      children: [lens, glyph],
 
-      lens = frame : glass.controlLens {
-        left: 0px,
-        top: 0px,
-        width: 100%,
-        height: 100%,
-        ignore-stack: .true
-      }
-
-      glyph = asset {
-        width: 14px,
-        height: 14px,
-        fill: colorTokens.ink.on-glass,
+      glyph {
         contents: searchIcon
       }
     }
 
-    usageViewport = frame {
+    usageViewport = frame : glass.controlLens {
+      width: .auto,
       height: lengthTokens.size.icon-button,
       min-width: 48px,
       max-width: 144px,
       layout: {stack: {align-items: .stretch}},
-      fill: colorTokens.surface.lens,
-      border: {
-        color: colorTokens.border.glass-edge,
-        width: lengthTokens.size.hairline,
-        position: .outside
-      },
-      shadow: [
-        {
-          drop-shadow: {
-            color: colorTokens.chrome.shadow-sheet,
-            offset: point(0px, 1px),
-            blur-radius: 4px
-          }
-        },
-        {
-          inner-shadow: {
-            color: colorTokens.border.shell-rim,
-            offset: point(0px, 1px),
-            blur-radius: 1px
-          }
-        }
-      ],
-      filter: {
-        type: .glass,
-        radius: lengthTokens.frost.control,
-        depth: numTokens.optics.lens-depth,
-        refraction: numTokens.optics.lens-bend,
-        dispersion: numTokens.optics.fringe,
-        light-angle: 325deg,
-        light-intensity: numTokens.optics.lens-light
-      },
-      corner-radius: lengthTokens.radius.pill,
-      corner-smoothing: 0.6,
-      children: maskGroup,
+      overrides: [insert(maskGroup, after = .nil)],
 
       maskGroup = frame {
         height: 100%,
@@ -355,7 +236,7 @@ export sidebarFooter = frame {
         layout: {stack: {align-items: .stretch}},
         corner-radius: lengthTokens.radius.pill,
         overflow: .clip,
-        children: [usageStrip, leadingFade, edgeFade],
+        children: [usageStrip, edgeFade],
 
         usageStrip = frame {
           doc: "Right-aligned 28 pt Liquid Glass capsule (8 pt side padding, 3 pt in-item, 12 pt gap). Caps at max(48, width - 96) = 144 pt with scroll and inner fades.",
@@ -381,16 +262,7 @@ export sidebarFooter = frame {
           },
           overflow: .scroll,
           padding: [0px, 8px],
-          children: [emptyEntry, first, second, third, fourth, fifth, sixth],
-
-          emptyEntry = asset {
-            meta: {help: "Subscriptions"},
-            width: lengthTokens.size.icon,
-            height: lengthTokens.size.icon,
-            display: .none,
-            fill: colorTokens.ink.on-glass,
-            contents: chartIcon
-          }
+          children: [first, second, third],
 
           first = frame : badges.usageItemWarn {}
 
@@ -405,57 +277,6 @@ export sidebarFooter = frame {
 
             percent {
               contents: "46"
-            }
-          }
-
-          fourth = frame : badges.usageItem {
-            meta: {help: "Claude Team · 19% · gpu-01"},
-            display: .none,
-
-            percent {
-              contents: "19"
-            }
-          }
-
-          fifth = frame : badges.usageItem {
-            meta: {help: "Antigravity · 32% · Local"},
-            display: .none,
-
-            provider {
-              contents: antigravityIcon
-            }
-
-            percent {
-              contents: "32"
-            }
-          }
-
-          sixth = frame : badges.usageItem {
-            meta: {help: "Claude Pro · 57% · lab-1"},
-            display: .none,
-
-            percent {
-              contents: "57"
-            }
-          }
-        }
-
-        // Mask only the readings inside the pill, keeping the capsule fill and border intact.
-        leadingFade = frame {
-          left: 0px,
-          top: 0px,
-          width: 20px,
-          height: 100%,
-          display: .none,
-          mix-blend-mode: .destination-out,
-          ignore-stack: .true,
-          fill: {
-            linear-gradient: {
-              angle: 270deg,
-              stops: [
-                stop(0%, opacity(colorTokens.primary.black, 0%)),
-                stop(100%, colorTokens.primary.black)
-              ]
             }
           }
         }
@@ -492,13 +313,10 @@ export sidebarFooterSingle = frame : sidebarFooter {
     usageViewport {
       maskGroup {
         usageStrip {
-          second {
-            display: .none
-          }
-
-          third {
-            display: .none
-          }
+          overrides: [
+            remove(sidebarFooter.bar.usageViewport.maskGroup.usageStrip.second),
+            remove(sidebarFooter.bar.usageViewport.maskGroup.usageStrip.third)
+          ]
         }
       }
     }
@@ -514,6 +332,15 @@ export sidebarFooterOverflow = frame : sidebarFooter {
     usageViewport {
       maskGroup {
         usageStrip {
+          overrides: [
+            insert(
+              fourth,
+              after = sidebarFooter.bar.usageViewport.maskGroup.usageStrip.third
+            ),
+            insert(fifth, after = fourth),
+            insert(sixth, after = fifth)
+          ],
+
           third {
             percent {
               fill[0].color: colorTokens.accent.error,
@@ -523,25 +350,41 @@ export sidebarFooterOverflow = frame : sidebarFooter {
             meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
           }
 
-          layout.stack.justify-content: .start,
-
-          fourth {
-            display: .visible
-          }
-
-          fifth {
-            display: .visible
-          }
-
-          sixth {
-            display: .visible
-          }
+          layout.stack.justify-content: .start
         }
 
         edgeFade {
           display: .visible
         }
       }
+    }
+  }
+
+  fourth = frame : badges.usageItem {
+    meta: {help: "Claude Team · 19% · gpu-01"},
+
+    percent {
+      contents: "19"
+    }
+  }
+
+  fifth = frame : badges.usageItem {
+    meta: {help: "Antigravity · 32% · Local"},
+
+    provider {
+      contents: antigravityIcon
+    }
+
+    percent {
+      contents: "32"
+    }
+  }
+
+  sixth = frame : badges.usageItem {
+    meta: {help: "Claude Pro · 57% · lab-1"},
+
+    percent {
+      contents: "57"
     }
   }
 }
@@ -552,37 +395,19 @@ export sidebarFooterEmpty = frame : sidebarFooter {
   top: 3600px,
 
   bar {
-    usageViewport {
-      min-width: 28px,
+    overrides: [
+      insert(accountsBtn, after = sidebarFooter.bar.searchBtn),
+      remove(sidebarFooter.bar.usageViewport)
+    ]
+  }
 
-      maskGroup {
-        min-width: 28px,
+  accountsBtn = frame : buttons.iconButtonFloating {
+    meta: {help: "Subscriptions"},
 
-        usageStrip {
-          min-width: 28px,
-
-          first {
-            display: .none
-          }
-
-          second {
-            display: .none
-          }
-
-          third {
-            display: .none
-          }
-
-          padding-top: 0px,
-          padding-left: 0px,
-          padding-bottom: 0px,
-          padding-right: 0px,
-
-          emptyEntry {
-            display: .visible
-          }
-        }
-      }
+    glyph {
+      width: lengthTokens.size.icon,
+      height: lengthTokens.size.icon,
+      contents: chartIcon
     }
   }
 }
@@ -1318,10 +1143,10 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
         width: 100%,
 
         trailingCluster {
-          hostTag {
-            display: .visible
-          }
+          overrides: [insert(host, after = .nil)]
         }
+
+        host = frame : subrows.hostTag {}
       }
 
       sessLocal = frame : subrows.projectSessionRowTermActive {
@@ -1671,9 +1496,7 @@ export sidebarBotsCollapsed = frame : sidebarBots {
 
   navScroll {
     botForcass {
-      chatsRailWrap {
-        display: .none
-      }
+      overrides: [remove(sidebarBots.navScroll.botForcass.chatsRailWrap)],
 
       @with-variant(rows.sidebarRowCollapsed)
       botRow {
@@ -1746,19 +1569,16 @@ export sidebarBotsAvatarHoverCollapsed = frame : sidebarBotsAvatarHover {
 
   navScroll {
     botForcass {
-      chatsRailWrap {
-        display: .none
-      }
+      overrides: [remove(sidebarBots.navScroll.botForcass.chatsRailWrap)],
 
       botRow {
         layout.grid.columns: [20px, .auto, 1fr, .auto],
-
-        disclosureChevron {
-          display: .visible
-        }
+        overrides: [insert(chevron, after = rows.sidebarRow.titleText)]
       }
     }
   }
+
+  chevron = asset : rows.rowChevron {}
 }
 
 export sidebarBotsMainCollapsed = frame : sidebarBotsMainChat {
@@ -1768,19 +1588,16 @@ export sidebarBotsMainCollapsed = frame : sidebarBotsMainChat {
 
   navScroll {
     botForcass {
-      chatsRailWrap {
-        display: .none
-      }
+      overrides: [remove(sidebarBots.navScroll.botForcass.chatsRailWrap)],
 
       botRow {
         layout.grid.columns: [20px, .auto, 1fr, .auto],
-
-        disclosureChevron {
-          display: .visible
-        }
+        overrides: [insert(chevron, after = rows.sidebarRow.titleText)]
       }
     }
   }
+
+  chevron = asset : rows.rowChevron {}
 }
 
 // Editor comparison. The same sidebar in a one-Bot workspace isolates the avatar hit area.
@@ -2013,22 +1830,10 @@ export sidebarWorktreesReorder = frame : sidebarProjects {
     }
 
     trailingCluster {
-      hostTag {
-        border[0].color: colorTokens.border.subtle,
-        border[0].width: lengthTokens.size.hairline,
-
-        hostIco {
-          contents: serverIcon
-        }
-
-        hostName {
-          contents: "lab-1",
-          font-family: fontTokens.family.mono
-        }
-
-        display: .visible
-      }
+      overrides: [insert(host, after = .nil)]
     }
+
+    host = frame : subrows.hostTagRemote {}
 
     wtName {
       contents: "feat/notch"
@@ -2112,7 +1917,7 @@ export rowContextPopover = frame : menus.contextMenu {
   top: 40px,
   width: 176px,
   overrides: [
-    insert(menuMainChat, after = menus.contextMenu.material),
+    insert(menuMainChat, after = menus.floatingPanel.panel),
     insert(menuNewChat, after = menuMainChat),
     insert(menuEditAvatar, after = menuNewChat),
     insert(newWorktree, after = menuEditAvatar),

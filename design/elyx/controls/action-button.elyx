@@ -10,6 +10,7 @@ import "controls/text.elyx" as t
   secondaryButton,
   ghostButton,
   disabledButton,
+  returnButton,
   actionButtonSmall,
   actionButtonCompact
 )
@@ -91,6 +92,23 @@ export disabledButton = frame : actionButton {
 
   actionSurface {
     display: .none
+  }
+}
+
+// The one action of a creation panel. Return runs it.
+export returnButton = frame : actionButton {
+  meta: {shortcut: "Return"},
+  left: 720px,
+  top: 40px,
+  overrides: [insert(returnKey, after = actionButton.label)],
+
+  label {
+    contents: "Continue"
+  }
+
+  returnKey = text : t.label {
+    fill: colorTokens.ink.on-accent,
+    contents: "↩"
   }
 }
 

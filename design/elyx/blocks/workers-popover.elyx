@@ -10,6 +10,7 @@ import "resources/assets/gemini.svg" as gemini
 import "resources/assets/opencode.svg" as opencode
 import "resources/assets/chevron-right.svg" as forward
 import "controls/text.elyx" as t
+import "controls/menu.elyx" as menus
 
 // One line per worker. The Agent, the task, a ring while it works and a chevron. Nothing else.
 // Waiting and finished workers leave the list with the count. Their callback bubbles stay in the history.
@@ -160,7 +161,7 @@ export workerItemUnavailable = frame : workerItem {
 
 // Opens 4 pt under the Workers segment, right edges aligned. Up and Down move focus. Return opens.
 @variants(workersPopoverCurrent, workersPopoverMany)
-export workersPopover = frame {
+export workersPopover = frame : menus.floatingPanel {
   doc: "Click a row to open that worker in the middle pane. Rows keep their start order and never jump. A remote worker names its host.",
   meta: {
     code: "Sources/ForcasChatUI/Transcript/WorkerDock.swift#WorkerDockRoster",
@@ -171,17 +172,13 @@ export workersPopover = frame {
   left: 320px,
   top: 208px,
   width: 240px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+  layout.stack.item-gap: 4px,
   padding: 8px,
-  children: [panel, atlas, mira, leo],
-
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  overrides: [
+    insert(atlas, after = menus.floatingPanel.panel),
+    insert(mira, after = atlas),
+    insert(leo, after = mira)
+  ],
 
   atlas = frame : workerItemHover {
     meta: {agent: "codex", dispatchId: "profile", state: "running"},
@@ -236,7 +233,7 @@ export workersPopoverMany = frame : workersPopover {
   left: 1344px,
   top: 208px,
   overrides: [
-    insert(list, after = workersPopover.panel),
+    insert(list, after = menus.floatingPanel.panel),
     remove(workersPopover.mira),
     remove(workersPopover.atlas),
     remove(workersPopover.leo)

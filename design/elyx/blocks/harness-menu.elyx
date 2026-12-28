@@ -1,6 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "controls/glass.elyx" as glass
 import "controls/action-button.elyx" as buttons
 import "blocks/new-task-panel.elyx" as launch
 import "resources/assets/claude.svg" as claudeIcon
@@ -14,6 +13,7 @@ import "resources/assets/opencode.svg" as opencodeIcon
 import "resources/assets/plug.svg" as plugIcon
 import "controls/menu.elyx" as menus
 import "controls/text.elyx" as t
+import "controls/switch.elyx" as switches
 
 // One Composer control names the Agent, model and effort of the next message.
 // The Agent glyph is the official ACP registry artwork in one ink. The model truncates before the effort does.
@@ -142,87 +142,6 @@ export harnessControlClaude = frame : harnessControl {
   }
 }
 
-@variants(effortLevelOn)
-effortLevel = frame {
-  left: 320px,
-  top: 224px,
-  width: 60px,
-  height: 20px,
-  layout: {stack: {justify-content: .center, align-items: .center}},
-  children: [thumb, txt],
-
-  thumb = frame : glass.thumb {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    display: .none,
-    ignore-stack: .true,
-    filter[0].visible: .false
-  }
-
-  txt = text : t.caption {
-    contents: "Low"
-  }
-}
-
-effortLevelOn = frame : effortLevel {
-  left: 448px,
-  top: 224px,
-
-  txt {
-    fill[0].color: c.ink.primary,
-    font-style: "Medium"
-  }
-
-  thumb {
-    display: .visible
-  }
-}
-
-// Fast Mode shows only when the model supports it. The knob sits at the end while it is on.
-@variants(fastSwitchOn)
-fastSwitch = frame {
-  left: 592px,
-  top: 224px,
-  width: 32px,
-  height: 16px,
-  layout: {stack: {align-items: .center}},
-  padding: [0px, 2px],
-  children: [toggleSurface, knob],
-
-  toggleSurface = frame : glass.inkButton {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true,
-    fill[0].color: c.border.strong,
-    filter[0].visible: .false
-  }
-
-  knob = shape {
-    width: 12px,
-    height: 12px,
-    fill: c.ink.primary,
-    type: .ellipse
-  }
-}
-
-fastSwitchOn = frame : fastSwitch {
-  left: 720px,
-  top: 224px,
-  layout.stack.justify-content: .end,
-
-  toggleSurface {
-    fill[0].color: c.surface.lens-tint
-  }
-
-  knob {
-    fill[0].color: c.ink.on-accent
-  }
-}
-
 // Agents, then models, then effort. One click stages the choice and the next message carries it.
 // The panel opens 8 pt above the control and grows upward. It keeps one width, so the pointer never loses it.
 @variants(
@@ -232,7 +151,7 @@ fastSwitchOn = frame : fastSwitch {
   harnessMenuOlderHost,
   harnessMenuPlain
 )
-export harnessMenu = frame {
+export harnessMenu = frame : menus.floatingPanel {
   doc: "Opens above the control. Up and Down move, Return picks, Esc closes. The lists come from the host this chat runs on.",
   meta: {
     agents: "bots.agentChoices, agentSession.agents",
@@ -242,20 +161,14 @@ export harnessMenu = frame {
   },
   left: 320px,
   top: 320px,
-  width: 288px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-  corner-radius: l.radius.sheet,
-  corner-smoothing: 0.6,
-  padding: 12px,
-  children: [panel, agentGrid, ruleTop, models, ruleBottom, tuning, footer],
-
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  overrides: [
+    insert(agentGrid, after = menus.floatingPanel.panel),
+    insert(ruleTop, after = agentGrid),
+    insert(models, after = ruleTop),
+    insert(ruleBottom, after = models),
+    insert(tuning, after = ruleBottom),
+    insert(footer, after = tuning)
+  ],
 
   agentGrid = frame {
     width: 100%,
@@ -401,57 +314,9 @@ export harnessMenu = frame {
         }
       }
 
-      levels = frame {
+      levels = frame : launch.effortStrip {
         width: 100%,
-        height: l.size.icon-button,
-        layout: {
-          grid: {
-            columns: [1fr, 1fr, 1fr, 1fr],
-            rows: 1fr,
-            align-items: .stretch
-          }
-        },
-        fill: c.surface.segment-track,
-        border: {color: c.border.hairline, width: l.size.hairline},
-        corner-radius: l.radius.pill,
-        padding: 4px,
-        children: [low, medium, high, max],
-
-        low = frame : effortLevel {
-          width: 100%,
-          height: 100%,
-
-          txt {
-            contents: "Low"
-          }
-        }
-
-        medium = frame : effortLevel {
-          width: 100%,
-          height: 100%,
-
-          txt {
-            contents: "Medium"
-          }
-        }
-
-        high = frame : effortLevelOn {
-          width: 100%,
-          height: 100%,
-
-          txt {
-            contents: "High"
-          }
-        }
-
-        max = frame : effortLevel {
-          width: 100%,
-          height: 100%,
-
-          txt {
-            contents: "Max"
-          }
-        }
+        layout.grid.columns: [1fr, 1fr, 1fr, 1fr]
       }
     }
 
@@ -476,7 +341,7 @@ export harnessMenu = frame {
         contents: "Fast Mode"
       }
 
-      toggle = frame : fastSwitch {}
+      toggle = frame : switches.toggleSwitch {}
     }
   }
 
@@ -503,7 +368,7 @@ export harnessMenuFast = frame : harnessMenu {
     fastRow {
       display: .visible,
 
-      @with-variant(fastSwitchOn)
+      @with-variant(switches.toggleSwitchOn)
       toggle {}
     }
   }
@@ -614,7 +479,7 @@ export harnessMenuAgents = frame : harnessMenu {
     width: 264px,
     ignore-stack: .true,
     overrides: [
-      insert(opencode, after = launch.choiceMenu.lens),
+      insert(opencode, after = menus.floatingPanel.panel),
       insert(gemini, after = opencode),
       insert(goose, after = gemini)
     ],
@@ -766,7 +631,7 @@ export harnessMenuPlain = frame : harnessMenu {
 
 // The Main Chat sets the Bot's own Agent, so a different Agent asks once, in the place of the panel.
 // A model or an effort change inside the same Agent never asks. Other Bot chats and project chats never ask.
-export harnessConfirm = frame {
+export harnessConfirm = frame : menus.floatingPanel {
   doc: "Main Chat only, and only when the Agent changes. Return switches. Esc or Cancel returns to the panel with nothing changed.",
   meta: {
     code: "Sources/ForcasChatUI/Composer/HarnessSwitcher.swift#HarnessConfirm (new)",
@@ -775,20 +640,12 @@ export harnessConfirm = frame {
   },
   left: 2048px,
   top: 688px,
-  width: 288px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
-  corner-radius: l.radius.sheet,
-  corner-smoothing: 0.6,
+  layout.stack.item-gap: 16px,
   padding: 16px,
-  children: [panel, copy, actions],
-
-  panel = frame : glass.panelLens {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  overrides: [
+    insert(copy, after = menus.floatingPanel.panel),
+    insert(actions, after = copy)
+  ],
 
   copy = frame {
     width: 100%,

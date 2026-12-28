@@ -1,7 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
 import "controls/glass.elyx" as glass
 import "controls/badge.elyx" as badges
 import "blocks/notch-dock.elyx" as notch
@@ -14,6 +12,7 @@ import "resources/assets/pointer.svg" as pointerIcon
 import "resources/assets/settings.svg" as settingsIcon
 import "screens/companion-main.elyx" as windows
 import "controls/text.elyx" as t
+import "blocks/icon-rail.elyx" as railBlock
 
 // Notch dock scenes. The wallpaper, menu bar, Dock and camera lens are the sample desktop.
 // Forcas draws only the notch and the panel that unfolds from it.
@@ -809,15 +808,11 @@ export stickyFoldedReply = frame {
 
         rail {
           level1Stack {
-            item1Active {
-              activeLens {
-                display: .none
-              }
-            }
+            @with-variant(railBlock.railItem)
+            item1Active {}
 
-            itemUnread {
-              overrides: [insert(activeSelection, after = .nil)]
-            }
+            @with-variant(railBlock.railItemOn)
+            itemUnread {}
           }
         }
 
@@ -875,15 +870,6 @@ export stickyFoldedReply = frame {
               }
             }
           }
-        }
-
-        activeSelection = frame : glass.rowSelection {
-          left: 0px,
-          top: 0px,
-          width: 100%,
-          height: 100%,
-          ignore-stack: .true,
-          corner-radius: l.radius.sm
         }
       }
     }
