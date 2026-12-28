@@ -80,6 +80,9 @@ public final class CompanionStore: ObservableObject {
   var inventories: [String: [OrcaTerminal]] = [:]
   var commandInfo: [String: TerminalForeground] = [:]
   var sshSessions: [String: String] = [:]
+  var sshMonitors: [String: SSHForegroundMonitor] = [:]
+  var prepareSSHControl: @Sendable (String) async -> TerminalSSHControl? = SSHForegroundProbe.prepare
+  var readSSHForeground: SSHForegroundMonitor.Reader = SSHForegroundProbe.read
   let sshLinks: SSHSessionLinks
   /// Who has which project. Asking every host's catalog again for each line of a form would take too long.
   var projectHosts: [WorkspaceProjectGroup.ID: [LaunchHost]] = [:]
@@ -242,6 +245,8 @@ public final class CompanionStore: ObservableObject {
   public func stop() {
     running = false
     scheduler.stop()
+    for monitor in sshMonitors.values { monitor.stop() }
+    sshMonitors.removeAll()
     visibilityTask?.cancel()
     indexTasks.values.forEach { $0.cancel() }
     indexTasks = [:]
@@ -305,6 +310,7 @@ public final class CompanionStore: ObservableObject {
     }
     visibilityTask?.cancel()
     if !shown {
+      for monitor in sshMonitors.values { monitor.stop() }
       routeID = UUID()
       opening = nil
       directory.leave()
@@ -474,6 +480,7 @@ public final class CompanionStore: ObservableObject {
     for tty in inventories[id] ?? [] {
       let key = terminalKey(tty, source: id)
       sshSessions[key] = nil
+      sshMonitors.removeValue(forKey: key)?.stop()
       commandInfo[key] = nil
     }
     inventories[id] = nil

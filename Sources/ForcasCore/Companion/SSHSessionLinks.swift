@@ -9,6 +9,7 @@ final class SSHSessionLinks {
   private struct Link: Codable, Equatable {
     let process: String
     let alias: String
+    var control: UUID?
   }
   private let preferences: any PreferencesStoring
   private let key = "companion.sshInstances"
@@ -37,12 +38,19 @@ final class SSHSessionLinks {
     return Data(SHA256.hash(data: Data(material.utf8))).base64EncodedString()
   }
 
-  func record(_ tty: OrcaTerminal, runtime: String?, alias: String) {
+  func record(_ tty: OrcaTerminal, runtime: String?, alias: String, control: TerminalSSHControl? = nil) {
     guard SSHHost.isSafeAlias(alias), let process = Self.identity(tty, runtime: runtime) else { return }
     saved.removeAll { $0.process == process }
-    saved.insert(.init(process: process, alias: alias), at: 0)
+    saved.insert(.init(process: process, alias: alias, control: control?.id), at: 0)
     if saved.count > 256 { saved.removeLast(saved.count - 256) }
     persist()
+  }
+
+  func control(for tty: OrcaTerminal, runtime: String?) -> TerminalSSHControl? {
+    guard let process = Self.identity(tty, runtime: runtime),
+      let id = saved.first(where: { $0.process == process })?.control
+    else { return nil }
+    return TerminalSSHControl(id: id)
   }
 
   func forget(_ tty: OrcaTerminal, runtime: String?) {
@@ -63,7 +71,7 @@ final class SSHSessionLinks {
       guard let process = Self.identity(tty, runtime: runtime) else { continue }
       let names = [process, Self.identity(tty, runtime: runtime, withPane: true)]
       guard let link = saved.first(where: { names.contains($0.process) }) else { continue }
-      active[link.process] = .init(process: process, alias: link.alias)
+      active[link.process] = .init(process: process, alias: link.alias, control: link.control)
       aliases[tty.id] = link.alias
     }
     let kept = saved.compactMap { active[$0.process] }

@@ -138,7 +138,7 @@ public enum CommandIcons {
     "python", "python3", "python2", "uv", "uvx", "electron", "mainthread"
   ]
 
-  private static func isAgentRuntime(_ name: String) -> Bool {
+  static func isAgentRuntime(_ name: String) -> Bool {
     agentRuntimes.contains(name) || name.hasPrefix("python3.")
   }
 
@@ -236,7 +236,7 @@ public enum CommandIcons {
     "zsh", "bash", "fish", "sh", "tcsh", "csh", "dash", "ksh", "nu", "pwsh", "login", "terminal", "shell"
   ]
 
-  private static func executable(_ command: String) -> String? {
+  static func executable(_ command: String) -> String? {
     let input = command.drop(while: \.isWhitespace)
     guard let first = input.first else { return nil }
     let token: Substring
@@ -253,7 +253,7 @@ public enum CommandIcons {
     return name
   }
 
-  private static func folder(_ path: String?) -> String? {
+  static func folder(_ path: String?) -> String? {
     guard let path, !path.isEmpty else { return nil }
     let parts = path.split(separator: "/")
     guard let last = parts.last else { return "/" }
@@ -289,14 +289,11 @@ public enum CommandIcons {
     guard !trimmed.isEmpty, !trimmed.contains(where: \.isNewline) else { return nil }
     let lower = trimmed.lowercased()
     if lower == "terminal" { return nil }
-    if let alias = sshAlias?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !alias.isEmpty,
-      lower == "ssh \(alias)" || lower == "ssh -- \(alias)" || lower == alias
-    {
-      return nil
-    }
+    if let sshAlias, lower == sshAlias.lowercased() || isSSHLaunch(trimmed, alias: sshAlias) { return nil }
     if let mux = tmuxTitleSignal(trimmed, sshAlias: sshAlias) { return mux }
     if let idleOrPrefixed = userHostTitleSignal(trimmed, sshAlias: sshAlias) { return idleOrPrefixed }
     let stripped = stripLeadingStatusGlyphs(trimmed)
+    if let sshAlias, stripped != trimmed, isSSHLaunch(stripped, alias: sshAlias) { return nil }
     if stripped != trimmed, let idleOrPrefixed = userHostTitleSignal(stripped, sshAlias: sshAlias) {
       return idleOrPrefixed
     }
@@ -318,6 +315,15 @@ public enum CommandIcons {
       return name == "ssh"
     }
     return false
+  }
+
+  /// The local shell can report the entire exec line, including the control socket.
+  /// Keep a subsequent SSH command to a different destination visible.
+  static func isSSHLaunch(_ command: String, alias: String) -> Bool {
+    guard isSSHTransportCommand(command) else { return false }
+    let words = command.split(whereSeparator: \.isWhitespace)
+    guard let last = words.last else { return false }
+    return last.lowercased() == alias.lowercased() || (String(last) as NSString).lastPathComponent == "ssh"
   }
 
   private static func stripLeadingStatusGlyphs(_ text: String) -> String {
@@ -447,11 +453,7 @@ public enum CommandIcons {
     // Check explicit agent/editor titles across segments (e.g. `✳ Fix icons — Claude Code` or `Codex — app`).
     for part in parts.reversed() {
       let clean = stripLeadingStatusGlyphs(part)
-      if let alias = sshAlias?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !alias.isEmpty,
-        clean.lowercased() == "ssh \(alias)" || clean.lowercased() == "ssh -- \(alias)"
-      {
-        return nil
-      }
+      if let sshAlias, isSSHLaunch(clean, alias: sshAlias) { return nil }
       if let explicit = explicitProgramTitle(clean) { return .command(explicit) }
     }
     if let last = parts.last {

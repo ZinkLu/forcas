@@ -2,6 +2,22 @@ import Foundation
 import OrcaProtocol
 
 extension CompanionStore {
+  private func trackSSH(_ control: TerminalSSHControl, key: String) {
+    guard sshMonitors[key]?.control != control else { return }
+    sshMonitors[key]?.stop()
+    sshMonitors[key] = SSHForegroundMonitor(control, read: readSSHForeground) { [weak self] in
+      self?.rebuild()
+    }
+  }
+
+  func forgetSSH(_ key: String) {
+    sshSessions[key] = nil
+    if let monitor = sshMonitors.removeValue(forKey: key) {
+      monitor.stop()
+      SSHForegroundProbe.remove(monitor.control)
+    }
+  }
+
   public func refreshTerminals(includeHosts: Bool = false) async {
     let live = directory.sources.filter { $0.available && $0.session.connectionStatus.isConnected }
     await withTaskGroup(of: Void.self) { jobs in
@@ -38,7 +54,13 @@ extension CompanionStore {
       let restored = sshLinks.restore(instances, runtime: item.session.localRuntimeID)
       for tty in instances {
         guard let alias = restored[tty.id] else { continue }
-        sshSessions[terminalKey(tty, source: item.id)] = alias
+        let key = terminalKey(tty, source: item.id)
+        sshSessions[key] = alias
+        if sshMonitors[key] == nil,
+          let control = sshLinks.control(for: tty, runtime: item.session.localRuntimeID)
+        {
+          trackSSH(control, key: key)
+        }
         if !directAliases.contains(where: { $0.alias == alias }) { directAliases.append(.init(alias: alias)) }
       }
     }
@@ -49,7 +71,7 @@ extension CompanionStore {
       if !live.contains(key) || inventoryEpochs[item.id] != epoch {
         commandInfo[key] = nil
       }
-      if !live.contains(key) { sshSessions[key] = nil }
+      if !live.contains(key) { forgetSSH(key) }
     }
     inventories[item.id] = instances
     inventoryEpochs[item.id] = epoch
@@ -59,16 +81,23 @@ extension CompanionStore {
     guard visible else { return }
     let selected = source?.id == item.id ? shownTerminal : nil
     let visibleRows = instances.filter { tty in
-      sshSessions[terminalKey(tty, source: item.id)] == nil
-        && (selected?.isSameProcess(as: tty) == true || (!minimal && isOnPage(tty, of: item.id)))
+      selected?.isSameProcess(as: tty) == true || (!minimal && isOnPage(tty, of: item.id))
     }
     let uninspected = Set(
-      visibleRows.filter { commandInfo[terminalKey($0, source: item.id)] == nil }.map(\.id))
+      visibleRows.filter {
+        let key = terminalKey($0, source: item.id)
+        return sshSessions[key] == nil && commandInfo[key] == nil
+      }.map(\.id))
     let batch = item.session.terminal.inspectionBatch(
       visibleRows, priority: selected, uninspected: uninspected)
     var changed = false
     await withTaskGroup(of: (OrcaTerminal, TerminalForeground?).self) { tasks in
       for tty in batch {
+        let key = terminalKey(tty, source: item.id)
+        if sshSessions[key] != nil {
+          sshMonitors[key]?.refresh()
+          continue
+        }
         tasks.addTask { (tty, try? await rpc.inspect(tty)) }
       }
       for await (tty, observation) in tasks {
@@ -114,12 +143,16 @@ extension CompanionStore {
     }
     let pending = candidates.filter { item, tty in
       let key = terminalKey(tty, source: item.id)
-      return sshSessions[key] == nil && commandInfo[key] == nil
+      return commandInfo[key] == nil && (sshSessions[key] == nil || sshMonitors[key] != nil)
     }.prefix(12)
     guard !pending.isEmpty else { return }
     var changed = false
     await withTaskGroup(of: (String, UUID, OrcaTerminal, TerminalForeground?).self) { tasks in
       for (item, tty) in pending {
+        if let monitor = sshMonitors[terminalKey(tty, source: item.id)] {
+          monitor.refresh()
+          continue
+        }
         guard let client = item.session.transport else { continue }
         let sourceID = item.id
         let epoch = item.session.connectionID
@@ -178,11 +211,20 @@ extension CompanionStore {
     let store = session
     let epoch = store.connectionID
     let sourceID = source.id
-    let isSSHRelay = sshSessions[terminalKey(tty, source: sourceID)] != nil
+    let key = terminalKey(tty, source: sourceID)
+    let alias = sshSessions[key]
+    let isSSHRelay = alias != nil
+    let monitor = sshMonitors[key]
     let local = source.isLocal && store.runtimeIsLocal && tty.workspace.host == "local" && !isSSHRelay
     store.terminal.localFileScope = local ? tty : nil
-    store.terminal.onStateChange = { [weak self, weak store] current, state in
+    store.terminal.onSSHInput = monitor.map { monitor in
+      { [weak monitor] in monitor?.refresh(afterInput: true) }
+    }
+    store.terminal.onStateChange = { [weak self, weak store, weak monitor] current, previous, state in
       guard let self, store?.connectionID == epoch else { return }
+      if let monitor, let alias, tty.isSameProcess(as: current) {
+        monitor.observe(state, after: previous, alias: alias)
+      }
       if state.phase == .prompt || state.phase == .finished {
         self.commandInfo[self.terminalKey(current, source: sourceID)] = nil
       }
@@ -200,6 +242,20 @@ extension CompanionStore {
         }
       }
     recolorTerminal()
+    // Visible rows rotate on the normal inventory cadence. Follow a running command more
+    // closely while selected, even when the remote shell sends no title or prompt markers.
+    let follow = monitor.map { monitor in
+      Task { [weak self, weak store] in
+        monitor.refresh()
+        while !Task.isCancelled {
+          do { try await Task.sleep(for: .seconds(1)) } catch { return }
+          guard self?.visible == true, store?.connectionID == epoch, self?.sshMonitors[key] === monitor
+          else { return }
+          if monitor.observation?.command != nil { monitor.refresh() }
+        }
+      }
+    }
+    defer { follow?.cancel() }
     await store.observeStandalone(tty)
   }
 
@@ -296,6 +352,7 @@ extension CompanionStore {
     do {
       let rpc = CompanionRPC(client)
       let terminal: OrcaTerminal
+      let control: TerminalSSHControl? = if let alias { await prepareSSHControl(alias) } else { nil }
       // Current Orca runtimes seed a primary shell when creating a worktree in the background.
       // Only this launch path may adopt it. An explicit New Terminal always requests a new PTY.
       if fromProject, reuseInitialShell,
@@ -307,12 +364,14 @@ extension CompanionStore {
       } else {
         guard epoch == store.connectionID, request == routeID, !Task.isCancelled else { return nil }
         terminal = try await rpc.createTerminal(
-          workspace: scope, sshAlias: alias, palette: palette(in: scope, on: item))
+          workspace: scope, sshAlias: alias, sshControl: control, palette: palette(in: scope, on: item))
       }
       guard store.connectionID == epoch else { return nil }
       if let alias {
-        sshSessions[terminalKey(terminal, source: item.id)] = alias
-        sshLinks.record(terminal, runtime: store.localRuntimeID, alias: alias)
+        let key = terminalKey(terminal, source: item.id)
+        sshSessions[key] = alias
+        if let control { trackSSH(control, key: key) }
+        sshLinks.record(terminal, runtime: store.localRuntimeID, alias: alias, control: control)
       }
       let row = await install(terminal, on: item)
       if request == routeID { await select(row, sidebar: false) }

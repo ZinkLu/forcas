@@ -276,7 +276,7 @@ final class TerminalPlacesTests: XCTestCase {
 
     let target = CompanionTarget.terminal(host: "alias:gpu-01", handle: "ssh-1")
     XCTAssertEqual(app.snapshot.row(target)?.icon, .asset("terminal"))
-    XCTAssertEqual(app.snapshot.row(target)?.title, "Terminal")
+    XCTAssertEqual(app.snapshot.row(target)?.title, "gpu-01")
     XCTAssertEqual(app.snapshot.row(target)?.activity, .idle)
     let inspectedSSH = await rig.unix.calls.filter {
       $0.method == "terminal.inspectProcess" && $0.params?["terminal"] == "ssh-1"

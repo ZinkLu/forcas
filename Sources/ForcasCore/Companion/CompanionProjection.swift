@@ -311,10 +311,12 @@ extension CompanionStore {
     let key = terminalKey(tty, source: source)
     let reading = commandInfo[key]
     let sshAlias = sshSessions[key]
+    let monitor = sshMonitors[key]
     let owner = self.source(source)
     let state = owner?.session.terminal.state(for: tty) ?? TerminalLiveState()
     let row = state.row(
-      id, terminal: tty, inspection: reading, agent: agent, worktree: worktree, sshAlias: sshAlias)
+      id, terminal: tty, inspection: reading, agent: agent, worktree: worktree, sshAlias: sshAlias,
+      remote: monitor?.observation, lastDirectory: monitor?.lastDirectory)
     guard owner?.isOffline == true else { return row }
     return .init(id, title: row.title, icon: row.icon, agent: row.agent)
   }
@@ -324,7 +326,8 @@ extension CompanionStore {
     return identity + "\u{1f}" + chat
   }
   func terminalKey(_ terminal: OrcaTerminal, source: String) -> String {
-    [source, terminal.workspace.host, terminal.id, terminal.incarnation ?? ""].joined(separator: "\u{1f}")
+    [source, terminal.workspace.host, terminal.id, terminal.ptyID ?? "", terminal.incarnation ?? ""]
+      .joined(separator: "\u{1f}")
   }
   /// The place that lists a terminal, unless that is a worktree: a host, a Bot or a folder.
   func hostFor(_ terminal: OrcaTerminal, source: String) -> String {

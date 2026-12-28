@@ -62,6 +62,7 @@ final class CompanionRPCTests: XCTestCase {
       requests.map(\.method), ["terminal.create", "terminal.list", "terminal.list", "terminal.close"])
     let launch = try XCTUnwrap(requests.first?.params)
     XCTAssertEqual(launch["command"], "exec /usr/bin/ssh -- alice@gpu-01")
+    XCTAssertNil(launch["title"])
     XCTAssertEqual(launch["startupCommandDelivery"], "shell-ready")
     XCTAssertEqual(launch["worktree"], "id:global-floating-terminal")
     XCTAssertEqual(launch["keepOpen"], true)
@@ -73,6 +74,23 @@ final class CompanionRPCTests: XCTestCase {
     XCTAssertEqual(requests[1].params["requireFreshPtyLiveness"], true)
     XCTAssertEqual(requests[1].params["handles"], ["task"])
     XCTAssertEqual(requests.last?.params, ["terminal": "task", "expectedIncarnationId": "first"])
+  }
+
+  func testSSHMasterIsPrivateToTheInteractiveLoginAndDoesNotPinThePaneTitle() async throws {
+    let transport = CompanionRPCFixture([
+      "terminal.create": [["terminal": terminal()]], "terminal.list": [["terminals": [terminal()]]]
+    ])
+    let control = TerminalSSHControl()
+    XCTAssertNotEqual(control.path, TerminalSSHControl().path)
+    XCTAssertLessThan(control.path.utf8.count + 17, 104)
+    _ = try await CompanionRPC(transport).createTerminal(sshAlias: "user@box", sshControl: control)
+    let requests = await transport.calls
+    let launch = try XCTUnwrap(requests.first?.params)
+    XCTAssertEqual(
+      launch["command"]?.stringValue,
+      "exec /usr/bin/ssh -o ControlMaster=yes -o ControlPersist=no -S \(control.path) -- user@box")
+    XCTAssertNil(launch["title"])
+    XCTAssertEqual(launch["startupCommandDelivery"], "shell-ready")
   }
 
   func testReusedHandleOrUntrustedAliasCannotMutate() async throws {

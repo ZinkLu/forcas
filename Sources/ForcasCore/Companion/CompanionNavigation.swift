@@ -391,7 +391,7 @@ extension CompanionStore {
     sshLinks.forget(terminal, runtime: item.session.localRuntimeID)
     inventories[item.id]?.removeAll { $0.isSameProcess(as: terminal) }
     let key = terminalKey(terminal, source: item.id)
-    sshSessions[key] = nil
+    forgetSSH(key)
     commandInfo[key] = nil
     if let current = terminalSelection, current.isSameProcess(as: terminal), item.session === session {
       item.session.terminal.unbind()

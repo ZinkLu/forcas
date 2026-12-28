@@ -209,7 +209,7 @@ final class TerminalLiveStateTests: XCTestCase {
     let initial = row()
     XCTAssertEqual(initial.icon, .asset("terminal"))
     XCTAssertEqual(initial.activity, .idle)
-    XCTAssertEqual(initial.title, "Terminal")
+    XCTAssertEqual(initial.title, "gpu-01")
     XCTAssertNil(initial.agent)
 
     // Remote CLI commands and utilities via OSC 0/2 titles.
@@ -293,9 +293,9 @@ final class TerminalLiveStateTests: XCTestCase {
       ("fish ~/project", "project"),
       ("Forcas — -zsh — 120×34", "Forcas"),
       ("/home/dev/go project", "go project"),
-      ("-zsh", "Terminal"),
-      ("Go Home", "Terminal"),
-      ("Make sure", "Terminal")
+      ("-zsh", "gpu-01"),
+      ("Go Home", "gpu-01"),
+      ("Make sure", "gpu-01")
     ]
     for (oscTitle, expectedTitle) in idleCases {
       let grid = try TerminalGrid(.init(columns: 80, rows: 24))

@@ -61,7 +61,7 @@ actor MockUnixTransport: OrcaUnaryRpcTransport {
   }
 }
 
-actor MockWebSocketTransport: OrcaStreamingRpcTransport {
+actor MockWebSocketTransport: OrcaTerminalTransport {
   struct RecordedCall: Sendable {
     let method: String
     let params: [String: JSONValue]?
@@ -179,6 +179,15 @@ actor MockWebSocketTransport: OrcaStreamingRpcTransport {
     guard let entry = streamHandlersByMethod[method] else { return }
     entry.handler(OrcaRpcStreamFrame(id: entry.id, ok: true, result: result))
   }
+
+  func emitTerminal(_ opcode: TerminalFrame.Opcode, _ text: String = "") {
+    guard let entry = streamHandlersByMethod["terminal.subscribe"] else { return }
+    entry.handler(
+      .init(id: entry.id, ok: true, terminal: .init(opcode: opcode, streamID: 2, payload: Data(text.utf8))))
+  }
+
+  private(set) var writes: [TerminalFrame] = []
+  func sendTerminalFrame(_ frame: TerminalFrame, requestID: String) { writes.append(frame) }
 
   func refuse(method: String, code: String) {
     guard let entry = streamHandlersByMethod[method] else { return }
@@ -1936,7 +1945,7 @@ extension ForcasStoreTests {
     app.directAliases = [.init(alias: "example")]
     app.rebuild()
     XCTAssertEqual(app.snapshot.terminals.first?.id, .host("alias:example"))
-    XCTAssertEqual(app.snapshot.terminals.flatMap(\.rows).first?.title, "Terminal")
+    XCTAssertEqual(app.snapshot.terminals.flatMap(\.rows).first?.title, "example")
     XCTAssertEqual(app.snapshot.terminals.flatMap(\.rows).first?.icon, .asset("terminal"))
     var values = try XCTUnwrap(original.objectValue)
     values["incarnationId"] = "next"
@@ -1949,11 +1958,10 @@ extension ForcasStoreTests {
     XCTAssertEqual(app.snapshot.terminals.flatMap(\.rows).first?.title, "scratch")
   }
 
-  func testATerminalOnAnSSHHostTakesThisMacsAliasAndNeverAWorktree() async throws {
-    let unix = MockUnixTransport()
-    let live = MockWebSocketTransport()
+  private func sshCompanion(_ unix: MockUnixTransport, _ live: MockWebSocketTransport) async throws
+    -> CompanionStore
+  {
     let store = peerRoot(.init(unix: unix, first: live, second: MockWebSocketTransport()))
-    defer { store.stop() }
     let shell: JSONValue = [
       "handle": "tty", "executionHostId": "local", "worktreeId": "global-floating-terminal",
       "connected": true, "writable": true, "ptyId": "pty", "incarnationId": "i"
@@ -1984,6 +1992,16 @@ extension ForcasStoreTests {
     let app = CompanionStore(primary: store, preferences: TestPreferences())
     let source = try XCTUnwrap(app.source)
     await app.refreshTerminals(on: source, includeHosts: true)
+    return app
+  }
+
+  func testATerminalOnAnSSHHostTakesThisMacsAliasAndNeverAWorktree() async throws {
+    let unix = MockUnixTransport()
+    let live = MockWebSocketTransport()
+    let app = try await sshCompanion(unix, live)
+    defer { app.stop() }
+    app.prepareSSHControl = { _ in nil }
+    let source = try XCTUnwrap(app.source)
     let host = source.id + "|ssh:box"
     XCTAssertTrue(app.hosts.contains { $0.id == host })
     XCTAssertNotNil(app.tree(source.id, .init(host: "ssh:box", worktree: "far")))
@@ -2010,6 +2028,68 @@ extension ForcasStoreTests {
     let made = await live.calls.filter { $0.method == "terminal.create" }
     XCTAssertEqual(made.map { $0.params?["worktree"] }, ["id:global-floating-terminal"])
     XCTAssertEqual(made.map { $0.params?["command"] }, ["exec /usr/bin/ssh -- box"])
+    XCTAssertNil(made.first?.params?["title"])
+  }
+
+  func testExecSSHUpdatesBothSidebarFieldsThroughTheSelectedTerminalStream() async throws {
+    let live = MockWebSocketTransport()
+    let app = try await sshCompanion(MockUnixTransport(), live)
+    defer { app.stop() }
+    app.prepareSSHControl = { _ in TerminalSSHControl() }
+    let result = OSAllocatedUnfairLock<SSHForeground?>(initialState: nil)
+    app.readSSHForeground = { _ in result.withLock { $0 } }
+    app.aliases = [SSHHost(alias: "box")]
+    app.rebuild()
+    await app.createTerminal(in: .host("alias:box"))
+    let target = CompanionTarget.terminal(host: "alias:box", handle: "tty")
+    XCTAssertEqual(app.selection, target)
+    let session = app.session.terminal
+    let binding = Task { await app.observeSelection() }
+    defer { binding.cancel() }
+    try await until { await live.subscribedMethods.contains("terminal.subscribe") }
+    await live.emit(method: "terminal.subscribe", result: ["type": "subscribed", "streamId": 2])
+    await live.emitTerminal(.snapshotStart, #"{"rows":24,"cols":80,"cwd":"/Users/mac/local"}"#)
+    await live.emitTerminal(.snapshotEnd)
+    try await until { session.canControl }
+    func expect(_ icon: String, _ label: String) async throws {
+      try await until { app.selected?.icon == .asset(icon) && app.selected?.title == label }
+      XCTAssertEqual(app.snapshot.row(target)?.activity, icon == "terminal" ? .idle : .working)
+    }
+    // No remote shell integration. The local shell's C has no corresponding D.
+    await live.emitTerminal(.output, "\u{1b}]7;file://localhost/Users/mac/local\u{7}\u{1b}]133;C\u{7}")
+    try await until { session.liveState.phase == .running }
+    try await expect("terminal", "box")
+    await live.emitTerminal(.output, "\u{1b}]0;vim main.py\u{7}")
+    try await expect("pencil", "vim")
+    await app.refreshTerminals()
+    try await expect("pencil", "vim")
+    await live.emitTerminal(.outputSpan, #"{"data":"\u001b]2;docker compose up\u0007","rawLength":22}"#)
+    try await expect("docker", "docker")
+    await live.emitTerminal(.output, "\u{1b}]2;me@box: ~/work\u{7}")
+    try await expect("terminal", "work")
+
+    // Stock shells can leave that prompt title unchanged throughout multiple commands.
+    session.updateViewport(.init(columns: 80, rows: 24))
+    session.setControl(true)
+    func remote(_ program: String) {
+      result.withLock { $0 = SSHForeground(Data("forcas-tty\t\(program)\t/srv/work\n".utf8)) }
+    }
+    remote("python3")
+    session.input(.key(.init(.enter)))
+    try await expect("python", "python3")
+    remote("htop")
+    await app.refreshTerminals()
+    try await expect("activity", "htop")
+    remote("bash")
+    session.type("\u{3}")
+    try await expect("terminal", "work")
+    let inputs = await live.writes.filter { $0.opcode == .input }
+    XCTAssertEqual(inputs.map(\.payload), [Data([13]), Data([3])])
+    let calls = await live.calls
+    XCTAssertFalse(calls.contains { $0.method == "terminal.inspectProcess" })
+    let tty = try XCTUnwrap(app.terminalSelection)
+    app.forgetTerminal(tty, on: try XCTUnwrap(app.source))
+    XCTAssertTrue(app.sshMonitors.isEmpty)
   }
 
   func testCompanionCreatedTerminalStaysOnSelectedServerAndRetainsLastHost() async throws {

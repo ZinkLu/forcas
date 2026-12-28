@@ -74,6 +74,32 @@ final class SSHAndIconsTests: XCTestCase {
     XCTAssertNotNil(FuzzySearch.score("sub", in: "Subscriptions"))
   }
 
+  func testDirectShellDoesNotOverrideSSHSharingOptOutsOrRemoteCommands() throws {
+    let root = URL.temporaryDirectory.appending(path: "ssh-options-" + UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let contents = """
+      Host host-* !host-safe
+        ControlMaster no
+      Host disabled
+        ControlPath none
+      Host gated
+        ControlMaster autoask
+      Host appliance
+        RemoteCommand connect
+      Host *
+        ProxyJump bastion
+        ControlMaster auto
+      """
+    try Data(contents.utf8).write(to: root.appending(path: "config"))
+    let config = SSHConfig(root: root)
+    for host in ["user@host-prod", "disabled", "gated", "appliance"] {
+      XCTAssertFalse(config.allowsTerminalControl(host))
+    }
+    XCTAssertTrue(config.allowsTerminalControl("host-safe"))
+    XCTAssertTrue(config.allowsTerminalControl("user@lab"))
+  }
+
   func testForegroundIdentityPrecedesAgentAndCommandAliases() throws {
     let samples = [
       "SWIFT test": "swift", "sudo env DEBUG=1 /usr/bin/xcodebuild test": "swift",
@@ -164,12 +190,17 @@ extension SSHAndIconsTests {
     history.record(try terminal(scope: "workspace"), runtime: "local", alias: "dev")
     history.record(tty, runtime: "local", alias: "-p2222")
     XCTAssertTrue(prefs.lists.isEmpty)
-    history.record(tty, runtime: "local", alias: "me@gpu-01")
+    let socket = TerminalSSHControl()
+    history.record(tty, runtime: "local", alias: "me@gpu-01", control: socket)
     XCTAssertFalse(prefs.lists.values.flatMap { $0 }.joined().contains("pty-1"))
     let restart = SSHSessionLinks(prefs)
     XCTAssertTrue(restart.restore([tty], runtime: nil).isEmpty)
     XCTAssertEqual(restart.restore([tty], runtime: "local"), ["term-1": "me@gpu-01"])
+    XCTAssertEqual(restart.control(for: tty, runtime: "local"), socket)
+    XCTAssertNil(restart.control(for: tty, runtime: "different"))
+    XCTAssertNil(restart.control(for: try terminal("second"), runtime: "local"))
     XCTAssertTrue(restart.restore([try terminal("second")], runtime: "local").isEmpty)
+    XCTAssertNil(restart.control(for: tty, runtime: "local"))
     XCTAssertTrue(SSHSessionLinks(prefs).restore([tty], runtime: "local").isEmpty)
     history.record(tty, runtime: "local", alias: "dev")
     XCTAssertTrue(SSHSessionLinks(prefs).restore([tty], runtime: "new-local").isEmpty)

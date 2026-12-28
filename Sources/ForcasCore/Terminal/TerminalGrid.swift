@@ -247,8 +247,7 @@ final class TerminalGrid {
       let grid = Unmanaged<TerminalGrid>.fromOpaque(context).takeUnretainedValue()
       var value = GhosttyString()
       ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_TITLE, &value)
-      grid.state.title = TerminalGrid.plain(value)
-      grid.state.titleSource = .osc
+      grid.state.setTitle(TerminalGrid.plain(value), source: .osc)
     }
     let pwd: GhosttyTerminalPwdChangedFn = { terminal, context in
       guard let context else { return }
@@ -317,8 +316,7 @@ final class TerminalGrid {
   func inheritMetadata(_ prior: TerminalLiveState) throws {
     if let title = prior.title { try set(GHOSTTY_TERMINAL_OPT_TITLE, title) }
     if let cwd = prior.workingDirectory { try set(GHOSTTY_TERMINAL_OPT_PWD, cwd) }
-    state.title = prior.title
-    state.titleSource = prior.titleSource
+    state.inheritTitle(from: prior)
     state.workingDirectory = prior.workingDirectory
     state.directorySource = prior.directorySource
     state.exitCode = prior.exitCode
@@ -330,8 +328,7 @@ final class TerminalGrid {
     }
     if let title = metadata.lastTitle {
       try set(GHOSTTY_TERMINAL_OPT_TITLE, title)
-      state.title = title.isEmpty ? nil : title
-      state.titleSource = source
+      state.setTitle(title.isEmpty ? nil : title, source: source)
     }
     if let directory = metadata.workingDirectory {
       try set(GHOSTTY_TERMINAL_OPT_PWD, directory)
@@ -350,6 +347,7 @@ final class TerminalGrid {
   }
 
   func write(_ bytes: Data) {
+    let previousTitle = state.title
     bytes.withUnsafeBytes { buffer in
       if let base = buffer.bindMemory(to: UInt8.self).baseAddress {
         ghostty_terminal_vt_write(terminal, base, buffer.count)
@@ -361,7 +359,7 @@ final class TerminalGrid {
       selectionID = nil
       didReset = false
     }
-    state.alternate = activeScreen == GHOSTTY_TERMINAL_SCREEN_ALTERNATE
+    state.setAlternate(activeScreen == GHOSTTY_TERMINAL_SCREEN_ALTERNATE, previousTitle: previousTitle)
   }
 
   func writeLive(_ bytes: Data) -> Data {
