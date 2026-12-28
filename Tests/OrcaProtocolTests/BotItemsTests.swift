@@ -118,6 +118,7 @@ final class BotItemsTests: XCTestCase {
     let older = try XCTUnwrap(detail(waitingAsk: "e41"))
     XCTAssertEqual(older.waiting?.eventId, "e41")
     XCTAssertEqual(older.waiting?.gist, "Two are ready.")
+    XCTAssertEqual(older.waitingContext, "**Two** are ready.\nMore below.")
     XCTAssertEqual(older.waiting?.decisions.first?.replies.map(\.recommended), [false, true])
     XCTAssertEqual(older.waiting?.decisions.first?.multi, true)
     XCTAssertEqual(older.events.count, 1)
@@ -125,6 +126,51 @@ final class BotItemsTests: XCTestCase {
     XCTAssertNil(unloaded.waiting)
     XCTAssertTrue(unloaded.asksElsewhere)
     XCTAssertEqual(detail(waitingAsk: .null)?.waiting?.eventId, "e50")
+  }
+
+  func testContextWithoutTheEventExcludesTheFormattedQuestions() throws {
+    func detail(_ text: String, decisions: JSONValue) throws -> BotItemDetail {
+      try XCTUnwrap(
+        BotItemDetail([
+          "item": [
+            "uid": "u1", "number": 12, "title": "Ship", "status": "needs_you",
+            "question": [
+              "eventId": "e41", "text": .string(text), "gist": "Ready", "decisions": decisions
+            ]
+          ]
+        ]))
+    }
+    let many: JSONValue = [["question": "When?"], ["question": "Where?"]]
+    let ask = try detail("Ready\nAll checks passed.\n\n1. When?\n\n2. Where?", decisions: many)
+    XCTAssertEqual(ask.waitingContext, "Ready\nAll checks passed.")
+    XCTAssertEqual(try detail("When?", decisions: many).waitingContext, "Ready")
+    XCTAssertNil(try detail("Ready\nWhen?", decisions: []).waitingContext)
+  }
+
+  func testAnOlderWaitingAskIsFetchedWithoutReplacingTheActivityPage() async throws {
+    let item: JSONValue = [
+      "uid": "u1", "number": 12, "title": "Ship", "status": "needs_you", "waitingAsk": "e41",
+      "question": ["eventId": "e100", "text": "Another comment"]
+    ]
+    let message: JSONValue = [
+      "id": "e41", "kind": "commented", "actor": ["kind": "bot"],
+      "data": [
+        "text": "Ready\n\nWhen?",
+        "ask": ["context": "Ready", "questions": [["prompt": "When?", "options": []]]]
+      ]
+    ]
+    let transport = CompanionRPCFixture([
+      "bots.items.owner.show": [
+        ["item": item, "events": [["id": "e51", "kind": "made", "data": [:]]], "earlierCursor": "e51"],
+        ["item": item, "events": [message]]
+      ]
+    ])
+    let page = try await BotItemsClient(transport).show("u1", bot: "b")
+    XCTAssertEqual(page.waiting?.eventId, "e41")
+    XCTAssertEqual(page.waitingContext, "Ready")
+    XCTAssertEqual(page.events.map(\.id), ["e51"])
+    let calls = await transport.calls
+    XCTAssertEqual(calls.last?.params, ["item": "u1", "newest": true, "botId": "b", "before": "e42"])
   }
 
   func testSharedActorsKeepTheirIdentityAndCannotClaimTheOwnersAnswer() throws {

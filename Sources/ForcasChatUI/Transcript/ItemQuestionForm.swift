@@ -50,6 +50,7 @@ public struct ItemQuestionDraft: Equatable {
 // elyx: blocks/bot-item-detail.elyx#itemQuestion
 public struct ItemQuestionForm: View {
   private let question: BotItemQuestion
+  private let context: String?
   private let status: BotItemAnswerStatus?
   private let canAnswer: Bool
   private let submit: ([BotItemPick]) -> Void
@@ -60,10 +61,11 @@ public struct ItemQuestionForm: View {
 
   /// - Parameter canAnswer: False on a host that can't tell which question an answer is for.
   public init(
-    question: BotItemQuestion, status: BotItemAnswerStatus?, canAnswer: Bool,
+    question: BotItemQuestion, context: String? = nil, status: BotItemAnswerStatus?, canAnswer: Bool,
     submit: @escaping ([BotItemPick]) -> Void, openOrca: @escaping () -> Void
   ) {
     self.question = question
+    self.context = context
     self.status = status
     self.canAnswer = canAnswer
     self.submit = submit
@@ -76,6 +78,10 @@ public struct ItemQuestionForm: View {
 
   public var body: some View {
     VStack(alignment: .leading, spacing: 8) {
+      if let context {
+        Text(verbatim: context).font(.chat(11)).foregroundStyle(glass.secondary)
+          .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+      }
       Text(verbatim: draft.prompt).font(.chat(12, medium: true)).foregroundStyle(glass.primary)
         .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
       if draft.decision?.replies.isEmpty == false || !needsOrca {
@@ -101,10 +107,10 @@ public struct ItemQuestionForm: View {
       DesignIcon("edit").foregroundStyle(glass.secondary)
       TextField(
         draft.decision?.replies.isEmpty == false ? "Something else…" : "Your answer",
-        text: Binding(get: { draft.pick.reply }, set: { draft.write($0) })
-      ).glassInput(size: 11).focused($writing).disabled(isLocked)
+        text: Binding(get: { draft.pick.reply }, set: { draft.write($0) }), axis: .vertical
+      ).glassInput(size: 11).lineLimit(1...6).focused($writing).disabled(isLocked)
         .onSubmit(advance).onExitCommand { writing = false }
-    }.padding(.horizontal, 8).frame(height: 28).contentShape(Rectangle())
+    }.padding(.horizontal, 8).padding(.vertical, 4).frame(minHeight: 28).contentShape(Rectangle())
       .glassBox(.clear, stroke: writing ? glass.borderDropSlot : glass.strong)
       .onTapGesture { writing = true }
   }
@@ -121,30 +127,32 @@ public struct ItemQuestionForm: View {
   private var hint: String {
     if isLocked { return "Submitting…" }
     if needsOrca { return "Update Orca to answer" }
-    return status?.problem?.text(short: true) ?? draft.place ?? ""
+    return status?.problem?.text(short: true) ?? ""
   }
 
-  private var foot: some View {
-    HStack(spacing: 4) {
-      Text(verbatim: hint).font(.chat(10)).lineLimit(2).help(hint)
+  @ViewBuilder private var foot: some View {
+    if !hint.isEmpty {
+      Text(verbatim: hint).font(.chat(10))
         .foregroundStyle(status?.problem == nil ? glass.secondary : glass.primary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    HStack(spacing: 4) {
+      Text(verbatim: draft.place ?? "").font(.chat(10)).foregroundStyle(glass.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
-      if needsOrca {
+      if draft.page > 0 {
+        Button("Back") { draft.turn(-1) }.buttonStyle(ChatActionStyle(.compact)).fixedSize()
+          .disabled(isLocked)
+      }
+      if !draft.isLast {
+        Button("Next") { draft.turn(1) }
+          .buttonStyle(ChatActionStyle(.compact, prominent: true)).fixedSize().disabled(isLocked)
+      } else if needsOrca {
         Button("Open", action: openOrca).buttonStyle(ChatActionStyle(.compact)).fixedSize()
           .help("Open in Orca")
       } else {
-        if draft.page > 0 {
-          Button("Back") { draft.turn(-1) }.buttonStyle(ChatActionStyle(.compact)).fixedSize()
-            .disabled(isLocked)
-        }
-        if draft.isLast {
-          Button(status?.problem?.canRetry == true ? "Retry" : "Submit") { submit(draft.picks) }
-            .buttonStyle(ChatActionStyle(.compact, prominent: true)).fixedSize()
-            .disabled(isLocked || !draft.canSubmit)
-        } else {
-          Button("Next") { draft.turn(1) }
-            .buttonStyle(ChatActionStyle(.compact, prominent: true)).fixedSize().disabled(isLocked)
-        }
+        Button(status?.problem?.canRetry == true ? "Retry" : "Submit") { submit(draft.picks) }
+          .buttonStyle(ChatActionStyle(.compact, prominent: true)).fixedSize()
+          .disabled(isLocked || !draft.canSubmit)
       }
     }.frame(minHeight: 24)
   }
@@ -182,7 +190,8 @@ private struct ItemChoice: View {
           if let detail {
             Text(verbatim: detail).font(.chat(10)).foregroundStyle(glass.secondary)
           }
-        }.lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+        }.fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+          .frame(maxWidth: .infinity, alignment: .leading)
       }.padding(.horizontal, 8).padding(.vertical, 4).frame(minHeight: 40)
         .contentShape(Rectangle())
         .glassBox(

@@ -19,6 +19,7 @@ public final class BotItemsStore {
   struct Link: Sendable {
     let client: any OrcaUnaryRpcTransport
     let access: BotItemAccess
+    var supportsBotScope = false
   }
 
   private struct List {
@@ -136,9 +137,21 @@ public final class BotItemsStore {
     wake()
   }
 
+  /// Resolve a chat link through the same paired owner connection as the drawer.
+  public func resolve(_ number: Int, of bot: String) async -> String? {
+    if let item = lists[bot]?.items.values.first(where: { $0.number == number }) { return item.uid }
+    let epoch = epoch
+    let uid = try? await client().uid(number: number, bot: bot)
+    return self.epoch == epoch ? uid : nil
+  }
+
   private func turn(to uid: String, of bot: String) {
-    var page = pages[uid] ?? Page(bot: bot)
-    if case .failed = page.reading { page.reading = .idle }
+    var page = pages[uid].flatMap { $0.bot == bot ? $0 : nil } ?? Page(bot: bot)
+    // Keep cached content visible, but recheck on entry even if no notice reached this connection.
+    if page.reading != .loading {
+      page.reading = .idle
+      page.isStale = true
+    }
     turns += 1
     page.turn = turns
     pages[uid] = page
@@ -257,17 +270,18 @@ public final class BotItemsStore {
     let epoch = epoch
     switch job {
     case .page(let uid):
+      guard let bot = pages[uid]?.bot else { return }
       pages[uid]?.reading = .loading
       pages[uid]?.isStale = false
       let mark = sends
       do {
-        let detail = try await client().show(uid)
-        guard self.epoch == epoch else { return }
+        let detail = try await client().show(uid, bot: bot)
+        guard self.epoch == epoch, pages[uid]?.bot == bot else { return }
         install(detail, asOf: mark)
         // A change that came meanwhile has already set it back.
         if pages[uid]?.reading == .loading { pages[uid]?.reading = .idle }
       } catch {
-        guard self.epoch == epoch else { return }
+        guard self.epoch == epoch, pages[uid]?.bot == bot else { return }
         fail(uid, error)
       }
     case .list(let bot, let rows):
@@ -386,11 +400,12 @@ public final class BotItemsStore {
     let request = requests[asked] ?? "forcas:\(question.eventId.prefix(64)):" + UUID().uuidString.lowercased()
     requests[asked] = request
     let epoch = epoch
-    let status = await send(answer, to: question, of: uid, request: request)
+    let bot = pages[uid]?.bot
+    let status = await send(answer, to: question, of: uid, bot: bot, request: request)
     // A deleted Bot or a replacement host no longer owns this request.
     guard requests[asked] == request else { return }
     answers[asked] = status
-    if let detail = try? await client().show(uid), self.epoch == epoch {
+    if let detail = try? await client().show(uid, bot: bot), self.epoch == epoch {
       install(detail, asOf: sends)
       if let bot = pages[uid]?.bot { mark(bot, .some([uid], workers: false)) }
       wake(after: settle)
@@ -400,7 +415,7 @@ public final class BotItemsStore {
   }
 
   private func send(
-    _ answer: BotItemAnswer, to question: BotItemQuestion, of uid: String, request: String
+    _ answer: BotItemAnswer, to question: BotItemQuestion, of uid: String, bot: String?, request: String
   ) async -> BotItemAnswerStatus {
     guard let link = await link() else { return .failed(.offline) }
     guard case .answers(let namesRequest, let skips) = link.access else {
@@ -410,7 +425,7 @@ public final class BotItemsStore {
     // A read that began before the host took the answer says nothing about it.
     defer { sends += 1 }
     do {
-      let now = try await client.show(uid)
+      let now = try await client.show(uid, bot: bot)
       guard now.waiting?.eventId == question.eventId else {
         switch now.outcome(of: question.eventId) {
         case .answered: return .sent
@@ -421,7 +436,8 @@ public final class BotItemsStore {
       }
       guard now.waiting?.decisions == question.decisions else { return .failed(.changed) }
       try await client.answer(
-        answer, item: uid, question: question.eventId, request: namesRequest ? request : nil, skips: skips)
+        answer, item: uid, question: question.eventId, request: namesRequest ? request : nil, skips: skips,
+        bot: link.supportsBotScope ? bot : nil)
       return .sent
     } catch {
       return .failed(BotItemAnswerStatus.Problem(error))

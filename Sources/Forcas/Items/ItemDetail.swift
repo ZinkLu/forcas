@@ -30,7 +30,10 @@ struct ItemDetail: View {
       VStack(alignment: .leading, spacing: 16) {
         if let item { summary(item) }
         if let page { question(page) }
-        if let goal = item?.doneMeans { block("Done means") { goalText(goal) } }
+        if let description = item?.description, description != page?.questionContext {
+          block("Description") { bodyText(description) }
+        }
+        if let goal = item?.doneMeans { block("Done means") { bodyText(goal) } }
         if let page {
           if !page.chips.isEmpty { block("Links") { links(page) } }
           if !page.activity.isEmpty { block("Activity") { activity(page) } }
@@ -84,7 +87,7 @@ struct ItemDetail: View {
   private func summary(_ item: BotItem) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       Text(verbatim: item.title).font(CompanionType.body.medium).foregroundStyle(glass.primary)
-        .lineLimit(3).truncationMode(.tail).textSelection(.enabled).help(item.title)
+        .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
       HStack(spacing: 8) {
         TimelineView(.periodic(from: .now, by: 60)) { time in
           let age = BotItemRow.age(item.activity(at: time.date), at: time.date)
@@ -103,7 +106,8 @@ struct ItemDetail: View {
   @ViewBuilder private func question(_ page: BotItemPageView) -> some View {
     if let question = page.question {
       ItemQuestionForm(
-        question: question, status: status(of: question), canAnswer: items.access.canAnswer,
+        question: question, context: page.questionContext, status: status(of: question),
+        canAnswer: items.access.canAnswer,
         submit: { picks in
           answered = question
           Task { await items.send(picks, to: question, of: uid) }
@@ -133,9 +137,9 @@ struct ItemDetail: View {
     }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
   }
 
-  private func goalText(_ text: String) -> some View {
+  private func bodyText(_ text: String) -> some View {
     Text(verbatim: text).font(CompanionType.caption.regular).foregroundStyle(glass.primary)
-      .lineLimit(4).truncationMode(.tail).textSelection(.enabled).help(text)
+      .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
   }
 
   private func notice(_ text: String, _ item: BotItem) -> some View {
@@ -212,10 +216,11 @@ private struct ItemEvent: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      Text(verbatim: fact).foregroundStyle(glass.secondary).monospacedDigit().lineLimit(2)
+      Text(verbatim: fact).foregroundStyle(glass.secondary).monospacedDigit()
+        .fixedSize(horizontal: false, vertical: true)
       if let text {
-        Text(verbatim: text).foregroundStyle(glass.primary).lineLimit(4).truncationMode(.tail)
-          .textSelection(.enabled).help(text)
+        Text(verbatim: text).foregroundStyle(glass.primary)
+          .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
       }
     }.font(CompanionType.caption.regular).padding(.leading, 20).padding(.bottom, 8)
       .frame(maxWidth: .infinity, alignment: .leading)

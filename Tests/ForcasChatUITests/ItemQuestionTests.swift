@@ -94,4 +94,31 @@ final class ItemQuestionTests: XCTestCase {
       XCTAssertLessThan(host.fittingSize.height, 240)
     }
   }
+
+  func testLongContextAndRecommendedChoiceGrowInsteadOfTruncating() {
+    let context = String(repeating: "改动摘要与审批说明。\n", count: 6)
+    let label = String(repeating: "Review and merge the branch. ", count: 4)
+    let detail = String(repeating: "审批通过后归档实验记录并清理工作树。", count: 6)
+    for canAnswer in [false, true] {
+      for width: CGFloat in [208, 360] {
+        func height(_ context: String?, _ label: String, _ detail: String) -> CGFloat {
+          let choice = Reply(label: label, detail: detail, recommended: true)
+          let ask = question([
+            Decision(question: "How should we proceed?", replies: [choice]), Decision(question: "Notes?")
+          ])
+          let form = ItemQuestionForm(
+            question: ask, context: context, status: nil, canAnswer: canAnswer, submit: { _ in },
+            openOrca: {})
+          let host = NSHostingView(rootView: form.padding(.horizontal, 8).frame(width: width))
+          return host.fittingSize.height
+        }
+        let short = height(nil, "Merge", "After approval")
+        let withLabel = height(nil, label, "After approval")
+        let withDetail = height(nil, label, detail)
+        XCTAssertGreaterThan(withLabel, short + 12)
+        XCTAssertGreaterThan(withDetail, withLabel + 24)
+        XCTAssertGreaterThan(height(context, label, detail), withDetail + 60)
+      }
+    }
+  }
 }

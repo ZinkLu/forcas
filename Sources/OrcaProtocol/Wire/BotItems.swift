@@ -132,6 +132,7 @@ public struct BotItem: Equatable, Sendable, Identifiable {
   public let number: Int
   public let title: String
   public let status: BotItemStatus
+  public let description: String?
   /// Only a single item's own read has it.
   public let doneMeans: String?
   public let question: BotItemQuestion?
@@ -155,6 +156,7 @@ public struct BotItem: Equatable, Sendable, Identifiable {
     self.number = number
     self.title = title
     self.status = BotItemStatus(wire: status)
+    description = raw.nonemptyString("description")
     doneMeans = raw.nonemptyString("doneMeans")
     question = raw["question"].flatMap(BotItemQuestion.init(item:))
     waitingAsk = raw.nonemptyString("waitingAsk")
@@ -230,6 +232,7 @@ public struct BotItemEvent: Equatable, Sendable, Identifiable {
   public let answers: String?
   /// What a Bot's comment asks.
   public let question: BotItemQuestion?
+  fileprivate let askContext: String?
 
   /// Events are numbered in the order they happened: `e41`.
   public static func order(_ id: String) -> UInt64? {
@@ -266,6 +269,7 @@ public struct BotItemEvent: Equatable, Sendable, Identifiable {
     answers = data.nonemptyString("answers")
     question =
       kind == .commented && !self.actor.isPerson ? BotItemQuestion(event: id, data: data) : nil
+    askContext = data["ask"]?.nonemptyString("context")
   }
 }
 
@@ -295,6 +299,8 @@ public struct BotItemDetail: Equatable, Sendable {
   /// Oldest first.
   public let events: [BotItemEvent]
   public let earlier: String?
+  /// A pending ask can predate the newest page. It is not part of that page's timeline.
+  var earlierAsk: BotItemEvent?
 
   public init?(_ raw: JSONValue) {
     guard let item = raw["item"].flatMap(BotItem.init) else { return nil }
@@ -303,12 +309,29 @@ public struct BotItemDetail: Equatable, Sendable {
     earlier = raw.nonemptyString("earlierCursor")
   }
 
-  /// The question to answer now. When the item's own question is not the one waited on, it is read from the
-  /// comment that asked. Nil with `asksElsewhere` set means only Orca can show it.
+  private var comment: BotItemEvent? {
+    guard let id = waitingId else { return nil }
+    return events.last { $0.id == id } ?? (earlierAsk?.id == id ? earlierAsk : nil)
+  }
+
+  /// The question to answer now. Only the matching comment may supply missing decisions.
   public var waiting: BotItemQuestion? {
     guard let id = waitingId else { return nil }
-    if let question = item.question, question.eventId == id { return question }
-    return events.last { $0.id == id }?.question
+    guard let question = item.question, question.eventId == id else { return comment?.question }
+    if question.decisions.isEmpty, let ask = comment?.question, !ask.decisions.isEmpty { return ask }
+    return question
+  }
+
+  /// The event carries the full comment. The item's text also includes all the prompts and options.
+  public var waitingContext: String? {
+    guard let ask = waiting, let first = ask.decisions.first else { return nil }
+    if let context = comment?.askContext { return context }
+    // Orca's botItemAskText separates the body from its first (possibly numbered) prompt.
+    let head = (ask.decisions.count > 1 ? "1. " : "") + first.question
+    if let start = ask.text.range(of: "\n\n" + head, options: .backwards) {
+      return String(ask.text[..<start.lowerBound]).nonEmpty
+    }
+    return ask.gist == first.question ? nil : ask.gist
   }
 
   public var asksElsewhere: Bool { waitingId != nil && waiting == nil }
