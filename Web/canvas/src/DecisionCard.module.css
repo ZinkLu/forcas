@@ -1,6 +1,13 @@
+/* WebKit can reuse the previous grid row heights when the pane narrows.
+   Keep the vertical stacks in flow as the title and replies rewrap. */
+.card,
+.heading,
+.options {
+  display: flex;
+  flex-direction: column;
+}
 .card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
   gap: 12px;
   padding: 16px;
   box-shadow: inset 0 0 0 1px var(--elyx-accent-needs-you-border);
@@ -19,8 +26,6 @@
   overflow-wrap: anywhere;
 }
 .heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
 }
 .head {
@@ -41,11 +46,13 @@
 }
 .head small {
   flex: none;
+  white-space: nowrap;
   line-height: 20px;
 }
 .status {
   flex: none;
-  height: 20px;
+  white-space: nowrap;
+  min-height: 20px;
   margin-left: auto;
   display: flex;
   align-items: center;
@@ -84,8 +91,6 @@
   font-family: var(--fx-mono);
 }
 .options {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   margin: 0;
   padding: 0;
@@ -165,7 +170,8 @@
   font-family: var(--fx-ui);
 }
 .option em {
-  height: 16px;
+  white-space: nowrap;
+  min-height: 16px;
   padding: 0 8px;
   box-shadow: inset 0 0 0 0.5px var(--elyx-border-strong);
   border-radius: 999px;
@@ -207,10 +213,47 @@
 }
 .foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
   min-height: 28px;
+}
+@container (max-width: 320px) {
+  .head {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+  .head b {
+    grid-column: 2 / -1;
+  }
+  .head small {
+    grid-column: 1 / 3;
+    justify-self: end;
+  }
+  .status {
+    grid-column: 3;
+  }
+  .option {
+    grid-template-columns: 20px minmax(0, 1fr) 12px;
+  }
+  .option kbd {
+    align-self: start;
+    margin-top: 8px;
+  }
+  .option span small {
+    display: block;
+    margin-left: 0;
+  }
+  .option em {
+    grid-column: 2;
+    justify-self: start;
+    margin-bottom: 6px;
+  }
+  .option > :last-child {
+    grid-area: 1 / 3;
+  }
 }
 .foot > small {
   display: flex;
