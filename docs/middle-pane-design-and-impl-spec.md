@@ -8,7 +8,7 @@
 
 | 来源 | 决定什么 |
 | --- | --- |
-| `design/elyx/` | 外观、尺寸、文案和状态。规则写在 `design/elyx/AGENTS.md`，与本文冲突时以它为准 |
+| `design/elyx/` | 外观、尺寸、文案和状态。规则写在 `design/elyx/AGENTS.md`，与本文冲突时以它为准。画板怎样放置、复用和删除，见 `design/Agent.md` |
 | Orca 源码 | 协议。本文只收录在审计版本里逐行核对过的接口和字段 |
 | 本文 | 两者怎么对应、现有代码差在哪里、先做什么 |
 
@@ -1879,11 +1879,19 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 | `controls/header-group.elyx` **新** | `headerCount`、`headerCountHover`、`headerCountOpen` | Workers 和 Ports 的数字段 |
 | | `headerAction`、`headerActionHover`、`headerActionOpen`、`headerActionDisabled` | 抽屉、More、换行按钮 |
 | | `headerActions`、`headerActionsQuiet` | 右侧整组。Quiet 是只剩两个按钮 |
-| | `headerBack` | 左侧返回按钮 |
+| | `headerPill`、`headerBack` | 左侧单独的胶囊，图标加文字：打开的文件、返回按钮 |
+| `controls/text.elyx` **新** | `micro`、`caption`、`label`、`body`、`title`、`terminal`，以及带 `Medium`、`Tabular`、`Mono` 的变体 | 全部文字样式，名字与 `CompanionType` 一致。每个文字图层都是其中一个的实例 |
+| `controls/action-button.elyx` | 新增带 `Small`、`Compact` 的两种尺寸 | 面板和对话框里高 32，卡片里 28，行和横条里 24 |
+| | 新增 `returnButton`、`textButton`、`textButtonPrimary` | 创建面板里按 Return 执行的按钮，底色上的纯文字按钮 |
+| `controls/icon-button.elyx` | 新增 `iconButtonSmall`、`iconButtonFloating` | 24 的紧凑尺寸，侧栏和窄栏底部的圆形玻璃按钮 |
+| `controls/segments.elyx` **新** | `segmentPair`、`segmentPairSecond`、`segmentTriple`、`segmentTripleSecond`、`segmentTripleThird` | 两段和三段切换，后缀是选中的那一段。单段是 `segment`、`segmentOn` |
+| `controls/switch.elyx` **新** | `toggleSwitch`、`toggleSwitchOn` | 32 × 16 的开关 |
+| `controls/sidebar-row.elyx` | 新增 `rowAction`、`rowMore`、`rowChevron`，以及各自的状态 | 分组行末尾的 +、More 和折叠箭头 |
 | `controls/board-title.elyx` **新** | `boardTitle` | 样张页的标题，不进应用 |
 | `controls/badge.elyx` | 删除 `portPill`、`portPillActive` | 由 `headerCount` 代替 |
 | | 新增 `avatarTile`、`avatarTileIndigo`、`avatarTilePlum`、`avatarTileTeal` | 头像底色，侧栏、窄栏、Header 和 Notch 共用 |
-| `controls/menu.elyx` **新** | `contextMenu`、`menuRow`、`menuRowActive`、`menuRowDanger` | 右键菜单的外壳和行 |
+| `controls/menu.elyx` **新** | `floatingPanel` | 弹层、菜单和对话框的公共外壳，玻璃只有这一层 |
+| | `contextMenu`、`menuRow`、`menuRowActive`、`menuRowDanger` | 右键菜单的外壳和行 |
 | | `panelRule`、`panelRuleStrong` | 弹层里的分隔线 |
 | `resources/assets/` | 新增 `message-square-text.svg`、`fold-vertical.svg`、`flag.svg`、`history.svg` | 来自 Lucide。过渡文字、压缩、目标、`/resume` |
 
@@ -1893,6 +1901,7 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 
 | 符号 | 状态 |
 | --- | --- |
+| `sheetHeader` | 公共外框：两侧的胶囊。各视图插入自己的标识 |
 | `sheetHeaderBot` | Bot 的会话，有 Worker 和 Port |
 | `sheetHeaderBotWorkersOpen`、`sheetHeaderBotPortsOpen`、`sheetHeaderBotSessionsOpen`、`sheetHeaderBotFilesOpen`、`sheetHeaderBotMenuOpen` | 对应的段处于打开状态 |
 | `sheetHeaderBotQuiet` | 没有运行中的 Worker |
@@ -1971,7 +1980,7 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 
 | 符号 | 状态 |
 | --- | --- |
-| `userMessageRow`、`userMessageShort`、`userMessageLong` | 用户气泡：有附件、短、长 |
+| `userMessage`、`userMessageRow`、`userMessageShort`、`userMessageLong` | 用户气泡：只有文字、有附件、短、长 |
 | `workerCallbackRow`、`workerCallbackHover`、`workerCallbackBlocked`、`agentMailRow` | Worker 汇报：成功、悬停、失败；其他 Agent 的消息 |
 | `dispatchCard`、`dispatchReopened`、`dispatchFollowUp`、`dispatchHandoff`、`dispatchCompleted`、`dispatchFailed`、`dispatchStopped`、`dispatchQuestion`、`dispatchWaiting`、`dispatchGroup`、`dispatchExpanded` | 派发卡片的各种状态 |
 | `dispatchMail`、`dispatchMailExpanded`、`itemOwnerMail`、`unverifiedMail` | 合并的汇报、条目来信、来源不可信的消息 |
@@ -1992,7 +2001,7 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 
 | 文件 | 符号和状态 |
 | --- | --- |
-| `blocks/composer.elyx` | 编辑器：`composerIdle`、`composerFocused`、`composerWaiting`、`composerReadOnly`、`composerDropTarget`、`composerHarnessStaged`、`composerWithAttachments`、`composerWithModes`。运行中：`composerStreaming`、`composerStreamingEmpty`、`composerStopping`、`composerQueuePrimary`、`composerSteerOnly`、`composerQueueOnly`、`composerStreamingWithQueue`、`composerQueueEditing` |
+| `blocks/composer.elyx` | 编辑器：`composerIdle`、`composerFocused`、`composerWaiting`、`composerReadOnly`、`composerDropTarget`、`composerHarnessStaged`、`composerWithFile`、`composerWithAttachments`、`composerWithModes`。运行中：`composerStreaming`、`composerStreamingEmpty`、`composerStopping`、`composerQueuePrimary`、`composerSteerOnly`、`composerQueueOnly`、`composerStreamingWithQueue`、`composerQueueEditing` |
 | | 队列：`queueStrip`、`queuePaused`、`queueBusy`、`queueExpanded`、`queueEditor`、`queueFailed`、`queueChanged`、`queueLeaseExpired`、`queueGone`、`queueUndo`、`recoverDraft`、`queueUnconfirmed`。提示：`uploadProgress`、`uploadFailure`、`reconnectFeedback` |
 | | 其他：`rootTaskDock`、`rootTaskDockExpanded`、`composerAttachments`、`permissionMenu`、`contextRing`、`contextRingWarning`、`contextRingCritical`、`contextUsageMenu`、`asyncQuestion`、`asyncQuestionSkipped`。菜单：`composerSuggestions`（`@` 文件）、`composerCommands`（`/`）、`composerResume`（`/resume`） |
 | `blocks/worker-approvals.elyx` | `workerApproval`、`workerApprovalOnce`、`workerApprovalSubmitting`、`workerApprovalRetry`、`workerApprovalReadOnly`、`workerApprovalExpired`、`workerApprovalElsewhere`、`workerApprovalQueued`、`workerApprovalStack`、`workerApprovalSwitched`、`workerApprovalReceipt`、`workerDenialReceipt`、`pairedServerAsk` |
@@ -2003,8 +2012,8 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 | `blocks/file-drawer.elyx` | 占位条：`fileLoadingBar`。编辑器：`centerCodePreview`、`centerCodePreviewUnwrapped`、`centerCodePreviewReadOnly`、`editorLine`、`editorStatus`、`editorStatusDirty`、`editorStatusSaving`、`editorStatusSaved`、`editorStatusError` |
 | | 媒体和其他：`centerMediaPreview`、`centerImagePreview`、`centerAudioPreview`、`centerVideoPreview`、`imagePreviewLoading`、`previewZoomControls`、`imageZoomControls`、`minimumZoomControls`、`maximumZoomControls`、`defaultAppCard`、`defaultAppOpening`、`defaultAppOpenFailed`、`centerDefaultAppPreview`、`centerFileTooLarge` |
 | `blocks/bot-directory.elyx` **新** | `botSoulEditor`：打开 `SOUL.md` 时的编辑器 |
-| `blocks/window-shell.elyx` **新** | 主窗口外框：`windowShell`、`windowShellDrawer`（带右边栏）、`windowShellMinimal`（窄栏）。对话框背后的遮罩：`windowScrim` |
-| `blocks/new-task-panel.elyx` | 切换器复用的 `choiceRow` 和 `segmentPair`，以及它们的选中状态 `choiceRowSelected`、`segmentPairSecond`。列表外壳：`choiceMenu`。表单：`selectField`、`selectFieldOpen`、`inputField`、`inputFieldRest` |
+| `blocks/window-shell.elyx` **新** | 主窗口外框：`windowShell`、`windowShellDrawer`（带右边栏）、`windowShellMinimal`（窄栏）。中间栏：`chatSheet`，有 Header、空的消息区和输入框，画板只插入要展示的行。对话框背后的遮罩：`windowScrim` |
+| `blocks/new-task-panel.elyx` | 列表的行：`choiceRow`、`choiceRowActive`（键盘或指针所在）、`choiceRowSelected`（当前选项），行尾带说明的是 `choiceRowNote`、`choiceRowActiveNote`、`choiceRowSelectedNote`。列表外壳：`choiceMenu`。表单：`selectField`、`selectFieldOpen`、`inputField`、`inputFieldRest`。对话框：`dialogPanel`、`dialogProblem`（失败原因）、`mascotPicture`（选好的头像） |
 | `blocks/bot-create-avatar.elyx`、`blocks/bot-delete.elyx` | Bot 头像对话框，新建和已有的 Bot 共用；删除 Bot 的确认 |
 | `blocks/right-drawer-tree.elyx`、`blocks/bot-items-drawer.elyx`、`blocks/bot-item-detail.elyx` **新** | 右边栏的文件树和事项，见 `docs/right-drawer-design-and-impl-spec.md` 第 3 节 |
 | `blocks/notch-dock.elyx` **新** | Notch 和小窗，见 `docs/notch-and-edge-dock-spec.md` 第 8 节 |
@@ -2013,7 +2022,8 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 
 | 文件 | 画板 | 状态 |
 | --- | --- | --- |
-| `screens/companion-main.elyx` | `companionMain` | Bot 的会话，正在输出，3 个 Worker，一轮里有两条轨迹条 |
+| `screens/companion-main.elyx` | `companionChat` | 最简单的会话：一条请求、一条轨迹条、空的输入框。其他会话画板从它开始，只加要展示的内容 |
+| | `companionMain` | Bot 的会话，正在输出，3 个 Worker，一轮里有两条轨迹条 |
 | | `companionMainChat`、`companionMainChatOnly` | Main Chat：有其他会话、没有其他会话 |
 | | `companionBotAvatarHover`、`companionBotCollapsed`、`companionBotAvatarHoverCollapsed`、`companionMainChatCollapsed` | 悬停头像、收起其他会话，以及收起后的悬停和 Main Chat |
 | `screens/companion-header.elyx` | `companionChatSwitcher`、`companionMoreMenu`、`companionChatClosed` | 会话列表、More、关闭后的撤销 |
@@ -2061,7 +2071,7 @@ elyx find screens/companion-main.elyx --at 640,240      # 从坐标找到图层
 
 每一种聊天记录在 `blocks/message-cards.elyx` 里各有一张样张，按用途分栏排列，名字见 6.2。
 
-流程在 `flows/`，一个功能一份。先看 `flows/overview.elyx`，它只有主要入口，每个入口写着后续看哪一份。全部流程和入口见 `design/elyx/AGENTS.md` 的 Project structure & flows。箭头只写在流程文件里。
+流程在 `flows/`，一个功能一份。先看 `flows/overview.elyx`，它只有主要入口，每个入口写着后续看哪一份。全部流程和入口见 `design/elyx/AGENTS.md` 的 Project structure & flows。箭头只写在流程文件里。增删画板之前先读 `design/Agent.md`。
 
 ### 6.4 删除的内容
 

@@ -80,6 +80,7 @@ All Swift scripts resolve a full Xcode installation via `Scripts/resolve-develop
 
 - [Sources/ForcasChatUI/ORCA_PROTOCOL_MANIFEST.md](Sources/ForcasChatUI/ORCA_PROTOCOL_MANIFEST.md) — Mapping of Orca journal items, native chat blocks, Bot cards, prompts, and worker controls.
 - [design/elyx/AGENTS.md](design/elyx/AGENTS.md) — Elyx design system measurements, glass materials, status indicators, and visual acceptance rules.
+- [design/Agent.md](design/Agent.md) — How to add, reuse, remove and check parts of the Elyx project.
 - [docs/middle-pane-design-and-impl-spec.md](docs/middle-pane-design-and-impl-spec.md) — Header, transcript, composer, terminal, code editor, preview window, and shared protocol contracts.
 - [docs/notch-and-edge-dock-spec.md](docs/notch-and-edge-dock-spec.md) — Camera notch, menu bar, and four-edge docking, monitor slots (Workers / Usage), drag gestures, and compact floating panel.
 - [docs/right-drawer-design-and-impl-spec.md](docs/right-drawer-design-and-impl-spec.md) — Right drawer file tree, Finder actions, remote file upload/download transfers, Bot directory, and Bot Items.

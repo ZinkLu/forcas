@@ -941,17 +941,18 @@ extension NSScreen {
 
 ### 8.1 画板：`screens/companion-notch-dock.elyx`
 
-18 个画板，各有一个加后缀 `Dark` 的深色版。
+深色用 `--context appearance=dark` 看，不再单独画。
 
 | symbol | 大小 | 内容 |
 |---|---|---|
 | `housingWorkers`、`housingUsage` | 864 × 120 | 灵动岛：Workers，4 个圆环 |
-| `menuBarAnywhere` | 1120 × 232 | 菜单栏里的三个水平位置，中间那个是 Usage |
+| `menuBarAnywhere` | 1120 × 280 | 菜单栏里的三个水平位置，中间那个是 Usage |
 | `menuBarClear` | 864 × 120 | 菜单栏在，但没有背景 |
 | `menuBarHidden` | 864 × 120 | 菜单栏自动隐藏，直接贴屏幕顶边 |
 | `edgeRight`、`edgeLeft`、`edgeBottom` | 640 × 400 | 右边、左边、底边。底边那张有 Dock |
 | `stickyFromHousing`、`stickyFromMenuBar` | 864 × 464 | 从顶边向下展开的小窗 |
 | `stickyFromRightEdge`、`stickyFromBottomEdge` | 864 × 464 | 从右边向左、从底边向上展开的小窗 |
+| `stickyFoldedReply` | 1028 × 508 | 收起时有 Bot 回复：排到最前，单击直接进入那个会话 |
 | `unfold` | 1360 × 288 | 展开的三个时刻：单击、40%、完成 |
 | `dockStates` | 1120 × 336 | 每种状态在四种形态上的样子 |
 | `slotPaging` | 864 × 256 | 翻页的四个时刻：静止、悬停、滚动、Usage |
@@ -972,9 +973,9 @@ extension NSScreen {
 | 菜单栏 | `menuBarNotch` |
 | 自带玻璃 | `topEdgeNotch`、`bottomEdgeNotch`、`rightEdgeNotch`、`leftEdgeNotch` |
 | 拖动 | `dockCapsule`、`landingSlot`、`windowPreview`，以及后缀 `Pull` 的变体 |
-| 小窗 | `stickyPanel`、`stickyHardware`、`stickyRail`、`railSlot`、`stickyHeader`、`stickyConversation`、`quickReply`、`stickyComposer`、`expandButton` |
+| 小窗 | `stickyPanel`、`stickyPanelRight`、`stickyPanelBottom`、`expandButton`。窄栏用 `blocks/icon-rail.elyx` 的 `iconRailSticky`，Header、消息和输入框用主窗口的组件 |
 
-后缀的意思固定：`Black` 是灵动岛上用的，`Hover`、`Paging`、`Usage`、`Critical`、`Idle`、`NeedsYou`、`Unread`、`Max`、`Open` 是状态，`Right`、`Left`、`Bottom`、`BelowHousing` 是小窗的展开方向。
+后缀的意思固定：`Black` 是灵动岛上用的，`Hover`、`Paging`、`Usage`、`Critical`、`Idle`、`NeedsYou`、`Unread`、`Max`、`Open` 是状态，小窗的 `Right`、`Bottom` 是它贴着的屏幕边。
 
 ---
 

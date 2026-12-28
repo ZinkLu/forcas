@@ -2,6 +2,8 @@
 
 Forcas is a native macOS companion for Bot and Agent conversations and live terminals on local and paired Orca runtimes. Start in `flows/overview.elyx`, which shows the main entries and names the flow behind each one. Every area and every tool has its own flow (see Project structure). Open individual `screens/*.elyx` files for alternate states. Inspect Dark appearance with `--context appearance=dark` rather than duplicating `*Dark` boards (the sole intentional dark mirror set is `screens/terminal-contrast.elyx`).
 
+**Before you add, reuse, move or remove anything here, read [`design/Agent.md`](../Agent.md).** It says where new work goes, when to use a variant, how to remove a part safely, what Elyx ignores without a message, and what to check before a commit. This file holds the measurements, the list of flows and the shared parts. `docs/middle-pane-design-and-impl-spec.md`, `docs/notch-and-edge-dock-spec.md` and `docs/right-drawer-design-and-impl-spec.md` hold the full protocol and behavior.
+
 ## Layout, column resizing and materials
 
 Use a 4 pt grid for layout. Elyx lengths written in px map to points in the app. Keep the 44 pt header aligned with the top of the navigation area. Level 1 rows are 32 pt high, Level 2 rows and header capsules are 28 pt high, and the sidebar footer is a 44 pt band carrying 28 pt floating Liquid Glass controls (`8 pt` top/bottom inset).
@@ -112,7 +114,7 @@ Follow `controls/status-dot.elyx`. Reserve a 12 pt optical slot where a status i
 
 ## Project structure & flows
 
-Keep tokens in `tokens/`, authentic SVGs in `resources/assets/`, primitives in `controls/`, composites in `blocks/`, whole windows in `screens/` and journeys in `flows/`. A flow covers one area or one tool. Each state is shown in one flow, and only the frame a flow starts from may repeat. Never collect several tools on one canvas.
+Keep tokens in `tokens/`, authentic SVGs in `resources/assets/`, primitives in `controls/`, composites in `blocks/`, whole windows in `screens/` and journeys in `flows/`. Samples use made-up host names such as `lab-1` and `gpu-01`, and relative paths.
 
 | Flow | Covers | Starts from |
 | --- | --- | --- |
@@ -143,9 +145,7 @@ Keep tokens in `tokens/`, authentic SVGs in `resources/assets/`, primitives in `
 | **Reference** | | |
 | `flow-design-kit` | Glass, motion, file icons, terminal contrast and palettes | — |
 
-- Every `screens/*.elyx` file is used by a flow. The full light and dark contrast set stays in `screens/terminal-contrast.elyx`.
-- A flow frame is an instance of a board. Draw a new state as a variant in `blocks/` or `screens/`, then place it.
-- Elyx links only frames of the same file. Where a journey continues elsewhere, the `doc` of the frame names that flow.
+Every `screens/*.elyx` file is used by a flow. The full light and dark contrast set stays in `screens/terminal-contrast.elyx`.
 
 Reuse these before drawing a new one:
 
@@ -153,11 +153,19 @@ Reuse these before drawing a new one:
 | --- | --- |
 | Text styles | `controls/text.elyx#label`, `#labelMedium`, `#caption`, `#captionTabular`, `#captionMono`, `#micro`, `#body`, `#title`, `#terminal` and variants |
 | Main window outline and scrim | `blocks/window-shell.elyx#windowShell`, `#windowShellDrawer`, `#windowShellMinimal`, `#windowScrim` |
+| Chat in a window | `screens/companion-main.elyx#companionChat` for a whole window, `blocks/window-shell.elyx#chatSheet` for its header, empty history and composer |
+| Header | `blocks/sheet-header.elyx#sheetHeader`, `controls/header-group.elyx#headerActions`, `#headerPill`, `#headerBack` |
+| Popover, menu or dialog | `controls/menu.elyx#floatingPanel`. Centered dialogs use `blocks/new-task-panel.elyx#dialogPanel` and `#dialogProblem` |
 | Context menu | `controls/menu.elyx#contextMenu`, `#menuRow` and variants. Rows with a shortcut use `blocks/sheet-header.elyx#menuRow` |
 | Divider inside a panel | `controls/menu.elyx#panelRule`, `#panelRuleStrong` |
-| Choice list | `blocks/new-task-panel.elyx#choiceMenu`, `#choiceRow`, `#choiceRowSelected` |
-| Form field and segments | `blocks/new-task-panel.elyx#selectField`, `#selectFieldOpen`, `#inputField`, `#inputFieldRest`, `#segmentPair`, `#segmentTriple` and variants |
-| Avatar and its tint | `controls/badge.elyx#avatar` and variants, `#avatarTile`, `#avatarTileIndigo`, `#avatarTilePlum`, `#avatarTileTeal` |
+| Choice list | `blocks/new-task-panel.elyx#choiceMenu`, `#choiceRow`, `#choiceRowActive`, `#choiceRowSelected`. With a note at the end: `#choiceRowNote`, `#choiceRowActiveNote`, `#choiceRowSelectedNote` |
+| Form field | `blocks/new-task-panel.elyx#selectField`, `#selectFieldOpen`, `#inputField`, `#inputFieldRest` |
+| Segments and switch | `controls/segments.elyx#segmentPair`, `#segmentTriple` and variants, `controls/switch.elyx#toggleSwitch`, `#toggleSwitchOn` |
+| Buttons | `controls/action-button.elyx#actionButton`, `#secondaryButton`, `#disabledButton`, each with a `Small` and a `Compact` size. `#returnButton` for the one action of a creation panel, `#textButton` on a tint |
+| Icon buttons | `controls/icon-button.elyx#iconButton`, `#iconButtonSmall`, `#iconButtonFloating` |
+| Rows of the sidebar and the rail | `controls/sidebar-row.elyx#sidebarRow`, `#projectRow`, `#hostRow`, `#rowAction`, `#rowMore`, `#rowChevron`, `controls/sidebar-subrow.elyx#botChatRow`, `#projectSessionRow`, `#worktreeRailCapPlain`, `blocks/icon-rail.elyx#railItem` |
+| Avatar and its tint | `controls/badge.elyx#avatar` and variants, `#avatarTile`, `#avatarTileIndigo`, `#avatarTilePlum`, `#avatarTileTeal`. A mascot uses `blocks/new-task-panel.elyx#mascotPicture` |
+| Message | `blocks/message-cards.elyx#userMessage`, `#assistantMessageRow` |
 
 ## Contract & token generator redlines
 
@@ -169,13 +177,3 @@ Reuse these before drawing a new one:
   - `accent.done`, `accent.idle-dot` (`Web/canvas/src/ui.module.css`)
   - `syntax.tag` (`Web/shared/syntax.ts`)
   - `space.base`, `space.sm` (`Web/canvas/src/base.css`)
-
-## Authoring notes
-
-- `docs/middle-pane-design-and-impl-spec.md`, `docs/notch-and-edge-dock-spec.md` and `docs/right-drawer-design-and-impl-spec.md` hold the full protocol and behavioral specifications.
-- Keep `doc` on the component and set `doc: .nil` on instances where you don't want repeated callouts. Elyx draws nested notes beside the board as well.
-- `elyx normalize` drops an override that equals the default of a swapped variant, even when the base board sets another value. Give component samples a different text from the boards that use them.
-- Write `connections` only in `flows/`. A link on a block or a screen is drawn in every flow that shows it.
-- `@with-context(appearance="dark")` on a board does not reach a flow that places it. Repeat it on the flow frame.
-- `@with-variant` changes instances only. On a plain frame Elyx ignores it without a warning.
-- Below a swapped variant Elyx ignores an override without a warning when its path does not exist in the base component. Write the qualified path and verify with `elyx tree` and `elyx render`.
