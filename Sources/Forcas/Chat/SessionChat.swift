@@ -243,6 +243,7 @@ private struct SessionTranscriptPane<Dock: View>: View {
   private var callbacks: ChatCallbacks {
     var output = ChatCallbacks()
     output.disclosures = $draft.disclosures
+    output.localSendID = draft.localSendID
     output.submissionProblems = session.submissionProblems
     let source = session.chatImageSource
     let id = session.activeSessionId

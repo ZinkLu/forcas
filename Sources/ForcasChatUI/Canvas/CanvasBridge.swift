@@ -371,8 +371,10 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       waitingImages = []
       for (key, text) in waiting { loadAsset(key, .image, text: text, width: 0) }
     }
-    if insetsChanged { immediateFlush = true }
-    flushSoon(immediate: insetsChanged)
+    if insetsChanged || next.source.callbacks.localSendID != projection?.source.callbacks.localSendID {
+      immediateFlush = true
+    }
+    flushSoon()
   }
 
   private func begin() {
@@ -473,7 +475,6 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     guard sendsRows || sent != nil else { return }
     if sendsRows {
       let next = CanvasProjection(update.source, memory)
-      projection = next
       if let sent {
         ops = CanvasDiff.ops(from: sent, to: next.rows, older: canLoadOlder, now: now)
         // A live update can prepend rows before the history read returns. Only the
@@ -519,6 +520,14 @@ final class CanvasBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate
       if let id = next.keyboard, offered.insert(id).inserted, takesKeyboard() {
         ops.append(["op": "focus", "id": .string(id)])
       }
+      // Consume the send only with a row batch. Parked pages and pending history reads can
+      // produce intervening control batches. A fresh reset already starts at the end.
+      if let projection, let id = next.source.callbacks.localSendID,
+        id != projection.source.callbacks.localSendID
+      {
+        ops.append(["op": "latest"])
+      }
+      projection = next
       sent = next.rows
       readMissing(next)
     }

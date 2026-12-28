@@ -9,7 +9,7 @@ export function follow(
   box: HTMLElement,
   stream: HTMLElement,
   onLatest: (show: boolean, gap: number) => void,
-  onNearTop?: () => void,
+  onNearTop?: () => boolean | undefined,
 ) {
   let on = true,
     shown = false,
@@ -106,7 +106,7 @@ export function follow(
     const to = end(),
       at = box.scrollTop;
     if (at !== put) y = at; // someone else moved the view, go on from there
-    const step = 1 - Math.exp(-Math.min(50, now - then) / TAU);
+    const step = 1 - Math.exp(-Math.min(50, Math.max(1, now - then)) / TAU);
     y = Math.max(y + (to - y) * step, to - box.clientHeight); // never more than one screen behind
     if (to - y < 0.5) y = to;
     then = now;
@@ -142,8 +142,8 @@ export function follow(
     if (suspended || deltaY >= 0) return;
     // Folded worker steps can fit a whole history page into one line. At the top there may
     // be no scroll event at all, including during the first frames after a session switch.
-    if (box.scrollTop <= TOP_TRIGGER_PX) onNearTop?.();
-    if (box.scrollTop <= 0) return;
+    const paging = box.scrollTop <= TOP_TRIGGER_PX && onNearTop?.();
+    if (box.scrollTop <= 0 && !paging && !frame) return;
     on = false; // leave before the next frame can pull back
     settle();
   };
@@ -168,7 +168,7 @@ export function follow(
     if (on && selecting()) on = false;
     if (on) {
       // The last message rides with the dock and viewport. Only new text needs a separate glide.
-      if (dockMoved || last.view !== box.clientHeight) pinEnd();
+      if (last.view !== box.clientHeight || (dockMoved && !frame)) pinEnd();
       else chase();
     } else if (read().gap <= 4) on = true;
     settle();
@@ -214,6 +214,11 @@ export function follow(
         pinEnd();
       } else settle();
     },
+    beforePrepend: () => {
+      // hold() will move the scroll offset, possibly before WebKit delivers the user's scroll.
+      // Preserve a pending upward move, but leave a running Latest glide alone.
+      if (on && box.scrollTop < last.top && read().gap > 4) on = false;
+    },
     beforeLayoutChange: () => {
       if (!suspended) captureAnchor();
       layoutDirty = true;
@@ -255,9 +260,13 @@ export function follow(
     }, // before a strip opens
     wheelBy, // synchronous leave for both precise and discrete wheels
     jump: () => {
+      if (selecting()) getSelection()?.removeAllRanges();
+      // Cancel a smooth Find or item jump before it can emit another upward scroll.
+      box.scrollTo({ top: box.scrollTop, behavior: "instant" });
       on = true;
       anchor = null;
-      chase();
+      if (document.hidden) pinEnd();
+      else chase();
       settle();
     }, // "Latest"
     snap: () => {

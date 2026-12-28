@@ -70,13 +70,17 @@ final class ChatDeliveryTests: XCTestCase {
     let store = try await opened(rig)
     let draft = store.activeDraft
     await rig.east.peer.on("agentSession.send") { Self.answer($0, "pending") }
+    XCTAssertNil(draft.localSendID)
     await send("First", in: store)
+    let firstSend = try XCTUnwrap(draft.localSendID)
     XCTAssertTrue(draft.text.isEmpty)
     XCTAssertNil(draft.deliveryWarning)
     XCTAssertTrue(store.expectsReply)
     draft.text = "Second"
     XCTAssertTrue(store.canSubmitDraft)
     await store.submit(draft)
+    let secondSend = try XCTUnwrap(draft.localSendID)
+    XCTAssertNotEqual(secondSend, firstSend)
 
     // Orca rejects the first one only now. Its text returns, although another message went out since.
     let ids = await sentIDs(rig)
@@ -87,6 +91,7 @@ final class ChatDeliveryTests: XCTestCase {
       "clientMessageId": .string(first), "dispatchState": "rejected", "rejection": ["kind": "notDelivered"]
     ]
     publish([rejected, ["clientMessageId": .string(second), "dispatchState": "accepted"]], to: store)
+    XCTAssertEqual(draft.localSendID, secondSend)
     XCTAssertEqual(draft.text, "First")
     XCTAssertEqual(store.lastErrorMessage, "Your message didn’t reach the agent. Send it again.")
     XCTAssertEqual(store.submissionProblems, ["orca:" + first: "Not sent"])

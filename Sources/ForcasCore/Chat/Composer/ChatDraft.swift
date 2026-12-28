@@ -167,6 +167,8 @@ public final class ChatDraft {
   @ObservationIgnored var observedOperation: String?
   @ObservationIgnored var dispatchConfirmed = false
   @ObservationIgnored var restoredAfterUncertainty: String?
+  /// One change per local send, even when retrying with the same RPC operation ID.
+  public internal(set) var localSendID: UUID?
   @ObservationIgnored var lastOperation: String? {
     didSet {
       guard oldValue != lastOperation else { return }

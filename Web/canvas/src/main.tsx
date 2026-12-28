@@ -112,6 +112,10 @@ function App() {
     wheel = glide;
     tailControl = {
       ...f,
+      jump: () => {
+        glide.cancel();
+        f.jump();
+      },
       suspend: () => {
         glide.suspend();
         f.suspend();

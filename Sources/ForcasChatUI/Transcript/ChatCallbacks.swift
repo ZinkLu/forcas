@@ -24,6 +24,8 @@ public struct ChatCallbacks {
   public var openWindow: () -> Void = {}
   public var copy: (String) -> Void = { _ in }
   public var disclosures: Binding<[String: Bool]>?
+  /// The latest local send for this draft. Never sent to the page.
+  public var localSendID: UUID?
   public var submissionProblems: [String: String] = [:]
   /// Loads an older page of history for the canvas. False: nothing could be read.
   public var loadEarlier: (() async -> Bool)?

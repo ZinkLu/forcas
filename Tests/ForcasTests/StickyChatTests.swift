@@ -86,10 +86,31 @@ final class StickyChatTests: XCTestCase {
     session.activeDraft.queue.acknowledge(queued, versionAtSend: session.activeDraft.queue.version)
     try await checkTail("Queue")
     XCTAssertGreaterThan(ui.dock.height, multiline)
+    // Observe the batches that actually reach WebKit, including any extra inset-only flushes.
+    _ = try await view.evaluateJavaScript(
+      """
+      window.batches = [];
+      const apply = window.forcas.apply;
+      window.forcas.apply = batch => {
+        window.batches.push(batch.ops.map(op => op.op === "upsert" ? op.row.id : op.op));
+        apply(batch);
+      };
+      document.querySelector("#scroll").scrollTop = 0;
+      document.querySelector("#scroll").dispatchEvent(new Event("scroll"));
+      """)
     session.chatItems.append(.init(itemId: "new", sequence: 13, kind: .userMessage(text: "New message")))
+    session.activeDraft.localSendID = UUID()
     try await checkTail("New message")
     let last = try await view.evaluateJavaScript(
       "document.querySelector('#stream').lastElementChild.innerText")
     XCTAssertTrue(try XCTUnwrap(last as? String).contains("New message"))
+    session.chatItems.append(
+      .init(itemId: "reply", sequence: 14, kind: .assistantMessage(text: "Streaming", isStreaming: true)))
+    try await checkTail("Streaming reply")
+    let batches = try await view.evaluateJavaScript("window.batches")
+    let operations = try XCTUnwrap(batches as? [[String]])
+    XCTAssertEqual(operations.filter { $0.contains("latest") }.count, 1)
+    XCTAssertTrue(operations.contains { $0.contains("new") && $0.contains("latest") })
+    XCTAssertTrue(operations.contains { $0.contains("reply") && !$0.contains("latest") })
   }
 }
