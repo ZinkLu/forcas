@@ -257,7 +257,7 @@ export iconRailBots = frame {
         layout: {stack: {direction: .column, align-items: .stretch}},
         corner-radius: lengthTokens.radius.pill,
         overflow: .clip,
-        children: [usageStack, edgeFade],
+        children: usageStack,
 
         usageStack = frame {
           doc: "Bottom-anchored 28 pt vertical Liquid Glass capsule above search and expand buttons; hugs upward (0 -> 28 × 28 circle, 1 -> 37 pt, 3 -> 103 pt, 4–10 -> max 120 pt scrollable with 18 pt inner top/bottom fades).",
@@ -303,25 +303,6 @@ export iconRailBots = frame {
 
             percent {
               contents: "46"
-            }
-          }
-        }
-
-        edgeFade = frame {
-          left: 0px,
-          bottom: 0px,
-          width: 100%,
-          height: 18px,
-          display: .none,
-          mix-blend-mode: .destination-out,
-          ignore-stack: .true,
-          fill: {
-            linear-gradient: {
-              angle: 180deg,
-              stops: [
-                stop(0%, opacity(colorTokens.primary.black, 0%)),
-                stop(100%, colorTokens.primary.black)
-              ]
             }
           }
         }

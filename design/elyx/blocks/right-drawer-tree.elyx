@@ -47,7 +47,7 @@ export treeFile = frame {
   },
   corner-radius: l.radius.sm,
   padding: [0px, 8px],
-  children: [ico, name, gitFlag, cloudDot],
+  children: [ico, name],
 
   ico = asset : kinds.fileIcon {}
 
@@ -55,24 +55,35 @@ export treeFile = frame {
     meta: {lineLimit: 1, truncation: "middle"},
     contents: "notes.txt"
   }
+}
 
-  // The letter carries the color. The name stays neutral.
-  gitFlag = text : t.micro {
-    meta: {label: "Modified"},
-    display: .none,
-    fill: files.gitMark.modified,
-    contents: "M",
-    font-style: "Semibold"
-  }
+// A row inserts its mark after the name. The letter carries the color. The name stays neutral.
+@variants(gitMarkAdded)
+gitMark = text : t.micro {
+  meta: {label: "Modified"},
+  left: 520px,
+  top: 40px,
+  fill: files.gitMark.modified,
+  contents: "M",
+  font-style: "Semibold"
+}
 
-  cloudDot = asset {
-    meta: {label: "Cached"},
-    width: 10px,
-    height: 10px,
-    display: .none,
-    fill: c.ink.secondary,
-    contents: server
-  }
+gitMarkAdded = text : gitMark {
+  meta: {label: "Added"},
+  left: 584px,
+  top: 40px,
+  fill[0].color: files.gitMark.added,
+  contents: "A"
+}
+
+cachedMark = asset {
+  meta: {label: "Cached"},
+  left: 520px,
+  top: 104px,
+  width: 10px,
+  height: 10px,
+  fill: c.ink.secondary,
+  contents: server
 }
 
 export treeFileHover = frame : treeFile {
@@ -365,14 +376,8 @@ export rightDrawerFiles = frame {
 
     fileBridge = frame : treeFile {
       width: 100%,
+      overrides: [insert(gitFlag, after = treeFile.name)],
       padding-left: 32px,
-
-      gitFlag {
-        fill[0].color: files.gitMark.added,
-        meta: {label: "Added"},
-        contents: "A",
-        display: .visible
-      }
 
       name {
         contents: "FilePreview.swift"
@@ -380,26 +385,23 @@ export rightDrawerFiles = frame {
 
       @with-variant(kinds.fileIconSwift)
       ico {}
+
+      gitFlag = text : gitMarkAdded {}
     }
 
-    fileIsland = frame : treeFile {
+    fileIsland = frame : treeFileSelected {
       width: 100%,
+      overrides: [insert(gitFlag, after = treeFile.name)],
       padding-left: 32px,
-      border[0].color: c.border.subtle,
-      border[0].width: l.size.hairline,
-      fill[0].color: c.surface.shell-selected,
 
       name {
-        fill[0].color: c.ink.primary,
         contents: "NotchIsland.swift"
-      }
-
-      gitFlag {
-        display: .visible
       }
 
       @with-variant(kinds.fileIconSwift)
       ico {}
+
+      gitFlag = text : gitMark {}
     }
 
     dirTransport = frame : treeFolder {
@@ -429,18 +431,17 @@ export rightDrawerFiles = frame {
 
     fileSearch = frame : treeFile {
       width: 100%,
+      overrides: [insert(gitFlag, after = treeFile.name)],
       padding-left: 20px,
 
       name {
         contents: "FileSearch.ts"
       }
 
-      gitFlag {
-        display: .visible
-      }
-
       @with-variant(kinds.fileIconTypeScript)
       ico {}
+
+      gitFlag = text : gitMark {}
     }
 
     fileView = frame : treeFile {
@@ -490,17 +491,16 @@ export rightDrawerFiles = frame {
 
     filePkg = frame : treeFile {
       width: 100%,
+      overrides: [insert(gitFlag, after = treeFile.name)],
 
       name {
         contents: "Package.swift"
       }
 
-      gitFlag {
-        display: .visible
-      }
-
       @with-variant(kinds.fileIconSwift)
       ico {}
+
+      gitFlag = text : gitMark {}
     }
 
     fileReadme = frame : treeFile {
@@ -548,30 +548,16 @@ export rightDrawerFilesRemote = frame : rightDrawerFiles {
   }
 
   treeBody {
-    fileIsland {
-      border[0]: .nil,
-      fill[0]: .nil,
+    @with-variant(treeFile)
+    fileIsland {}
 
-      name {
-        fill[0].color: c.ink.secondary
-      }
-    }
-
+    @with-variant(treeFileSelected)
     filePdf {
-      border[0].color: c.border.subtle,
-      fill[0].color: c.surface.shell-selected,
-
-      name {
-        fill[0].color: c.ink.primary
-      }
-
-      border[0].width: l.size.hairline,
-
-      cloudDot {
-        display: .visible
-      }
+      overrides: [insert(cloudDot, after = treeFile.name)]
     }
   }
+
+  cloudDot = asset : cachedMark {}
 }
 
 export rightDrawerFilesLoading = frame : rightDrawerFilesRemote {
@@ -581,7 +567,7 @@ export rightDrawerFilesLoading = frame : rightDrawerFilesRemote {
 
   treeBody {
     filePdf {
-      overrides: [remove(treeFile.cloudDot)]
+      overrides: [remove(rightDrawerFilesRemote.cloudDot)]
     }
   }
 
@@ -773,25 +759,11 @@ export rightDrawerFilesBinary = frame : rightDrawerFiles {
   top: 264px,
 
   treeBody {
-    fileIsland {
-      border[0]: .nil,
-      fill[0]: .nil,
+    @with-variant(treeFile)
+    fileIsland {}
 
-      name {
-        fill[0].color: c.ink.secondary
-      }
-    }
-
-    fileArchive {
-      border[0].color: c.border.subtle,
-      fill[0].color: c.surface.shell-selected,
-
-      name {
-        fill[0].color: c.ink.primary
-      }
-
-      border[0].width: l.size.hairline
-    }
+    @with-variant(treeFileSelected)
+    fileArchive {}
   }
 }
 
@@ -997,16 +969,8 @@ export rightDrawerBotFilesSelected = frame : rightDrawerBotFiles {
   top: 264px,
 
   botBody {
-    soul {
-      border[0].color: c.border.subtle,
-      fill[0].color: c.surface.shell-selected,
-
-      name {
-        fill[0].color: c.ink.primary
-      }
-
-      border[0].width: l.size.hairline
-    }
+    @with-variant(treeFileSelected)
+    soul {}
   }
 }
 
@@ -1400,14 +1364,9 @@ export rightDrawerFilesDrop = frame : rightDrawerFilesRemote {
     @with-variant(treeFolder)
     dirSources {}
 
+    @with-variant(treeFile)
     filePdf {
-      overrides: [remove(treeFile.cloudDot)],
-      fill[0]: .nil,
-      border[0]: .nil,
-
-      name {
-        fill[0].color: c.ink.secondary
-      }
+      overrides: [remove(rightDrawerFilesRemote.cloudDot)]
     }
   }
 

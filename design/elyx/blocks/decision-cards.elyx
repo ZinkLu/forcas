@@ -61,21 +61,7 @@ export decisionOption = frame {
 
   trailing = frame {
     layout: {stack: {align-items: .center, item-gap: 8px}},
-    children: [recommended, mark],
-
-    recommended = frame {
-      height: l.size.chip-h,
-      display: .none,
-      layout: {stack: {align-items: .center}},
-      border: {color: c.border.strong, width: l.size.hairline},
-      corner-radius: l.radius.pill,
-      padding: [0px, 8px],
-      children: tag,
-
-      tag = text : t.microMedium {
-        contents: "Recommended"
-      }
-    }
+    children: mark,
 
     mark = asset {
       width: l.size.icon,
@@ -84,6 +70,21 @@ export decisionOption = frame {
       fill: c.ink.primary,
       contents: check
     }
+  }
+}
+
+recommendedTag = frame {
+  left: 2960px,
+  top: 80px,
+  height: l.size.chip-h,
+  layout: {stack: {align-items: .center}},
+  border: {color: c.border.strong, width: l.size.hairline},
+  corner-radius: l.radius.pill,
+  padding: [0px, 8px],
+  children: tag,
+
+  tag = text : t.microMedium {
+    contents: "Recommended"
   }
 }
 
@@ -389,12 +390,12 @@ export taskItemCard = frame : decisionCard {
   options {
     o1 {
       trailing {
-        recommended {
-          display: .visible
-        }
+        overrides: [insert(recommended, after = .nil)]
       }
     }
   }
+
+  recommended = frame : recommendedTag {}
 }
 
 @variants(
@@ -628,7 +629,7 @@ export taskItemMultipleNext = frame : taskItemMultiple {
 
     o1 {
       trailing {
-        overrides: [remove(decisionOption.trailing.recommended)]
+        overrides: [remove(taskItemCard.recommended)]
       }
 
       words {

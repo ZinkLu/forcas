@@ -8,6 +8,7 @@ import "screens/companion-minimal.elyx" as minimal
 import "screens/companion-files.elyx" as files
 import "./companion-notch-dock.elyx" as pills
 import "controls/text.elyx" as t
+import "blocks/sidebar.elyx" as side
 
 // Red hides the window, yellow minimizes to the notch and green toggles the centered size.
 export companionGreenHover = frame : main.companionMain {
@@ -672,14 +673,16 @@ export sidebarResize = frame {
 
               maskGroup {
                 max-width: 100px,
+                overrides: [
+                  insert(
+                    edgeFade,
+                    after = side.sidebarFooter.bar.usageViewport.maskGroup.usageStrip
+                  )
+                ],
 
                 usageStrip {
                   max-width: 100px,
                   layout.stack.justify-content: .start
-                }
-
-                edgeFade {
-                  display: .visible
                 }
               }
             }
@@ -731,6 +734,13 @@ export sidebarResize = frame {
             }
           }
         }
+      }
+
+      edgeFade = frame : side.usageFade {
+        top: 0px,
+        right: 0px,
+        height: 100%,
+        ignore-stack: .true
       }
 
       seamLine = frame {

@@ -87,6 +87,17 @@ quotaWindowWarn = frame : quotaWindow {
   }
 }
 
+// A limit outside the usual pair of 5 h and 7 d windows.
+oddQuotaWindow = frame : quotaWindow {
+  left: 2136px,
+  top: 624px,
+  width: 352px,
+  padding-top: 0px,
+  padding-left: 16px,
+  padding-bottom: 0px,
+  padding-right: 0px
+}
+
 // One account once, however many hosts are signed in to it. The host label lists every source.
 subscriptionAccount = frame {
   meta: {drag: "Drag to reorder", exclude: "watchBtn"},
@@ -95,7 +106,7 @@ subscriptionAccount = frame {
   width: 352px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
   padding: 8px,
-  children: [headRow, barsRow, oddWindow],
+  children: [headRow, barsRow],
 
   headRow = frame {
     width: 100%,
@@ -201,15 +212,6 @@ subscriptionAccount = frame {
       meta: {help: "7d · resets Thu"},
       width: 100%
     }
-  }
-
-  oddWindow = frame : quotaWindow {
-    width: 100%,
-    display: .none,
-    padding-top: 0px,
-    padding-left: 16px,
-    padding-bottom: 0px,
-    padding-right: 0px
   }
 }
 
@@ -466,6 +468,7 @@ export subscriptionsPopover = frame : menus.floatingPanel {
 
     cardAntigravity = frame : subscriptionAccount {
       width: 100%,
+      overrides: [insert(oddWindow, after = subscriptionAccount.barsRow)],
 
       headRow {
         hostsTag {
@@ -535,8 +538,8 @@ export subscriptionsPopover = frame : menus.floatingPanel {
         }
       }
 
-      oddWindow {
-        display: .visible,
+      oddWindow = frame : oddQuotaWindow {
+        width: 100%,
 
         lblRow {
           v {
@@ -563,7 +566,10 @@ export subscriptionsPopover = frame : menus.floatingPanel {
 
     cardClaudeRemote = frame : subscriptionAccount {
       width: 100%,
-      overrides: [remove(subscriptionAccount.barsRow)],
+      overrides: [
+        insert(oddWindow, after = subscriptionAccount.headRow),
+        remove(subscriptionAccount.barsRow)
+      ],
 
       headRow {
         hostsTag {
@@ -605,8 +611,8 @@ export subscriptionsPopover = frame : menus.floatingPanel {
         }
       }
 
-      oddWindow {
-        display: .visible,
+      oddWindow = frame : oddQuotaWindow {
+        width: 100%,
         opacity: 0.52,
 
         lblRow {

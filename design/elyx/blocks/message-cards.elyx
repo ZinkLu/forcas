@@ -1261,7 +1261,7 @@ export workerCallbackRow = frame {
     fill: c.surface.sheet-hover,
     corner-radius: 12px,
     padding: [8px, 12px],
-    children: [header, result, details, attachment],
+    children: [header, result, attachment],
 
     header = frame {
       width: 100%,
@@ -1327,24 +1327,6 @@ export workerCallbackRow = frame {
 
       summary = text : t.body {
         contents: "48 tests passed. History loads in 172 ms, down from 340 ms."
-      }
-    }
-
-    details = frame {
-      width: 100%,
-      display: .none,
-      layout: {
-        stack: {direction: .column, align-items: .stretch, item-gap: 4px}
-      },
-      children: report,
-
-      report = text : t.body {
-        width: 100%,
-        contents: "All five runs kept the same line in view.\nThe slowest load took 188 ms.",
-        font-size: n.typeSize.body,
-        line-height: 1.5385,
-        vertical-align: .top,
-        fill[0].color: c.ink.secondary
       }
     }
 
@@ -1444,12 +1426,6 @@ export workerCallbackBlocked = frame : workerCallbackRow {
         contents: "The required macOS build failed. No changes were merged."
       }
     }
-
-    details {
-      report {
-        contents: "The build host disconnected during the test run."
-      }
-    }
   }
 
   avatar {
@@ -1483,12 +1459,6 @@ export agentMailRow = frame : workerCallbackRow {
 
       summary {
         contents: "The test plan is ready for Mira."
-      }
-    }
-
-    details {
-      report {
-        contents: "The plan covers history loading and keyboard focus."
       }
     }
   }

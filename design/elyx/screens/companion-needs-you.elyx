@@ -110,12 +110,6 @@ export companionNeedsYou = frame : main.companionChat {
     width: 100%,
 
     bubble {
-      details {
-        report {
-          contents: "The working tree is clean. No commits were created."
-        }
-      }
-
       result {
         subject {
           contents: "Merge paused"

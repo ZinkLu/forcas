@@ -236,7 +236,7 @@ export sidebarFooter = frame {
         layout: {stack: {align-items: .stretch}},
         corner-radius: lengthTokens.radius.pill,
         overflow: .clip,
-        children: [usageStrip, edgeFade],
+        children: usageStrip,
 
         usageStrip = frame {
           doc: "Right-aligned 28 pt Liquid Glass capsule (8 pt side padding, 3 pt in-item, 12 pt gap). Caps at max(48, width - 96) = 144 pt with scroll and inner fades.",
@@ -280,26 +280,25 @@ export sidebarFooter = frame {
             }
           }
         }
-
-        edgeFade = frame {
-          top: 0px,
-          right: 0px,
-          width: 28px,
-          height: 100%,
-          display: .none,
-          mix-blend-mode: .destination-out,
-          ignore-stack: .true,
-          fill: {
-            linear-gradient: {
-              angle: 90deg,
-              stops: [
-                stop(0%, opacity(colorTokens.primary.black, 0%)),
-                stop(100%, colorTokens.primary.black)
-              ]
-            }
-          }
-        }
       }
+    }
+  }
+}
+
+// More accounts than fit: the trailing edge fades out.
+export usageFade = frame {
+  left: 1744px,
+  top: 3600px,
+  width: 28px,
+  height: 28px,
+  mix-blend-mode: .destination-out,
+  fill: {
+    linear-gradient: {
+      angle: 90deg,
+      stops: [
+        stop(0%, opacity(colorTokens.primary.black, 0%)),
+        stop(100%, colorTokens.primary.black)
+      ]
     }
   }
 }
@@ -331,6 +330,13 @@ export sidebarFooterOverflow = frame : sidebarFooter {
   bar {
     usageViewport {
       maskGroup {
+        overrides: [
+          insert(
+            edgeFade,
+            after = sidebarFooter.bar.usageViewport.maskGroup.usageStrip
+          )
+        ],
+
         usageStrip {
           overrides: [
             insert(
@@ -352,12 +358,15 @@ export sidebarFooterOverflow = frame : sidebarFooter {
 
           layout.stack.justify-content: .start
         }
-
-        edgeFade {
-          display: .visible
-        }
       }
     }
+  }
+
+  edgeFade = frame : usageFade {
+    top: 0px,
+    right: 0px,
+    height: 100%,
+    ignore-stack: .true
   }
 
   fourth = frame : badges.usageItem {

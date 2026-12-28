@@ -119,6 +119,13 @@ export minimalUsageOverflow = frame : minimal.minimalCompanionZen {
     bottomActions {
       usageViewport {
         maskGroup {
+          overrides: [
+            insert(
+              edgeFade,
+              after = rail.iconRailBots.bottomActions.usageViewport.maskGroup.usageStack
+            )
+          ],
+
           usageStack {
             overrides: [
               insert(
@@ -138,11 +145,25 @@ export minimalUsageOverflow = frame : minimal.minimalCompanionZen {
               meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
             }
           }
-
-          edgeFade {
-            display: .visible
-          }
         }
+      }
+    }
+  }
+
+  edgeFade = frame {
+    left: 0px,
+    bottom: 0px,
+    width: 100%,
+    height: 18px,
+    mix-blend-mode: .destination-out,
+    ignore-stack: .true,
+    fill: {
+      linear-gradient: {
+        angle: 180deg,
+        stops: [
+          stop(0%, opacity(c.primary.black, 0%)),
+          stop(100%, c.primary.black)
+        ]
       }
     }
   }
