@@ -835,7 +835,7 @@ export previewZoomControls = frame {
     stack: {justify-content: .center, align-items: .center, item-gap: 8px}
   },
   padding: [0px, 16px, 0px, 12px],
-  children: [controlsMaterial, pages, dimensions, sep1, zoom, sep2, sizeTxt],
+  children: [controlsMaterial, pages, sep1, zoom, sep2, sizeTxt],
 
   controlsMaterial = frame : glass.floatingLens {
     left: 0px,
@@ -877,13 +877,6 @@ export previewZoomControls = frame {
         contents: rightIcon
       }
     }
-  }
-
-  dimensions = text : t.microTabular {
-    width: 72px,
-    display: .none,
-    contents: "384 × 384",
-    align: .center
   }
 
   sep1 = frame {
@@ -954,7 +947,10 @@ export previewZoomControls = frame {
 }
 
 export imageZoomControls = frame : previewZoomControls {
-  overrides: [remove(previewZoomControls.pages)],
+  overrides: [
+    remove(previewZoomControls.pages),
+    insert(dimensions, after = previewZoomControls.controlsMaterial)
+  ],
   left: 1624px,
   top: 2480px,
   width: 280px,
@@ -963,8 +959,10 @@ export imageZoomControls = frame : previewZoomControls {
     contents: "120 KB"
   }
 
-  dimensions {
-    display: .visible
+  dimensions = text : t.microTabular {
+    width: 72px,
+    contents: "384 × 384",
+    align: .center
   }
 }
 
@@ -1590,7 +1588,7 @@ export defaultAppCard = frame {
   },
   corner-radius: l.radius.card,
   padding: 16px,
-  children: [fileInfo, openButton, issue],
+  children: [fileInfo, openButton],
 
   fileInfo = frame {
     width: 100%,
@@ -1637,7 +1635,7 @@ export defaultAppCard = frame {
     fill: colorTokens.surface.pill-bg,
     border: {color: colorTokens.border.strong, width: l.size.hairline},
     corner-radius: l.radius.sm,
-    children: [ico, label, loading],
+    children: [ico, label],
 
     ico = asset {
       width: l.size.icon,
@@ -1651,20 +1649,6 @@ export defaultAppCard = frame {
       contents: "Open in Default App",
       align: .center
     }
-
-    loading = frame : fileLoadingBar {
-      left: 8px,
-      bottom: 0px,
-      width: 164px,
-      display: .none,
-      ignore-stack: .true
-    }
-  }
-
-  issue = text : t.caption {
-    display: .none,
-    contents: "Couldn’t open this file",
-    align: .center
   }
 }
 
@@ -1673,6 +1657,8 @@ export defaultAppOpening = frame : defaultAppCard {
   top: 2400px,
 
   openButton {
+    overrides: [insert(loading, after = defaultAppCard.openButton.label)],
+
     ico {
       fill[0].color: colorTokens.ink.disabled
     }
@@ -1681,20 +1667,25 @@ export defaultAppOpening = frame : defaultAppCard {
       fill[0].color: colorTokens.ink.disabled
     }
 
-    meta: {disabled: .true},
+    meta: {disabled: .true}
+  }
 
-    loading {
-      display: .visible
-    }
+  loading = frame : fileLoadingBar {
+    left: 8px,
+    bottom: 0px,
+    width: 164px,
+    ignore-stack: .true
   }
 }
 
 export defaultAppOpenFailed = frame : defaultAppCard {
+  overrides: [insert(issue, after = defaultAppCard.openButton)],
   left: 2688px,
   top: 2400px,
 
-  issue {
-    display: .visible
+  issue = text : t.caption {
+    contents: "Couldn’t open this file",
+    align: .center
   }
 }
 

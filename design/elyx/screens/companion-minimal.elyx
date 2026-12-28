@@ -448,9 +448,13 @@ export minimalCompanionMainOnly = frame : minimalCompanionZen {
     ignore-stack: .true,
 
     popHeader {
-      selection {
-        display: .visible
-      }
+      overrides: [insert(selection, after = .nil)]
+    }
+
+    selection = frame : railBlock.popHeaderSelection {
+      left: 0px,
+      top: 0px,
+      ignore-stack: .true
     }
   }
 }

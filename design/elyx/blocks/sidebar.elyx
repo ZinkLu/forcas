@@ -1914,8 +1914,7 @@ export rowContextPopover = frame : menus.contextMenu {
     insert(menuMainChat, after = menus.floatingPanel.panel),
     insert(menuNewChat, after = menuMainChat),
     insert(menuEditAvatar, after = menuNewChat),
-    insert(newWorktree, after = menuEditAvatar),
-    insert(separator, after = newWorktree),
+    insert(separator, after = menuEditAvatar),
     insert(closeSession, after = separator),
     insert(deleteBot, after = closeSession)
   ],
@@ -1954,19 +1953,6 @@ export rowContextPopover = frame : menus.contextMenu {
 
     label {
       contents: "Change Avatar…"
-    }
-  }
-
-  newWorktree = frame : menus.menuRow {
-    width: 100%,
-    display: .none,
-
-    glyph {
-      contents: branchIcon
-    }
-
-    label {
-      contents: "New Worktree"
     }
   }
 
@@ -2019,7 +2005,8 @@ projectContext = frame : rowContextPopover {
   overrides: [
     remove(rowContextPopover.menuMainChat),
     remove(rowContextPopover.menuEditAvatar),
-    remove(rowContextPopover.deleteBot)
+    remove(rowContextPopover.deleteBot),
+    insert(newWorktree, after = rowContextPopover.menuNewChat)
   ],
   left: 624px,
   top: 40px,
@@ -2034,8 +2021,16 @@ projectContext = frame : rowContextPopover {
     }
   }
 
-  newWorktree {
-    display: .visible
+  newWorktree = frame : menus.menuRow {
+    width: 100%,
+
+    glyph {
+      contents: branchIcon
+    }
+
+    label {
+      contents: "New Worktree"
+    }
   }
 }
 

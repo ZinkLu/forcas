@@ -28,8 +28,7 @@ export deleteBotModal = frame : menus.floatingPanel {
   overrides: [
     insert(identity, after = menus.floatingPanel.panel),
     insert(copyBlock, after = identity),
-    insert(errorRow, after = copyBlock),
-    insert(actions, after = errorRow)
+    insert(actions, after = copyBlock)
   ],
 
   identity = frame {
@@ -42,7 +41,7 @@ export deleteBotModal = frame : menus.floatingPanel {
         align-items: .center
       }
     },
-    children: [avatar, titleCol, hostChip],
+    children: [avatar, titleCol],
 
     avatar = frame {
       width: 36px,
@@ -81,28 +80,6 @@ export deleteBotModal = frame : menus.floatingPanel {
         contents: "Local files are preserved."
       }
     }
-
-    hostChip = frame {
-      height: 18px,
-      display: .none,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      fill: c.surface.shell-hover,
-      border: {color: c.border.subtle, width: l.size.hairline},
-      corner-radius: l.radius.pill,
-      padding: [0px, 6px],
-      children: [ico, lbl],
-
-      ico = asset {
-        width: 10px,
-        height: 10px,
-        fill: c.ink.secondary,
-        contents: serverIcon
-      }
-
-      lbl = text : t.microMono {
-        contents: "lab-1"
-      }
-    }
   }
 
   copyBlock = frame {
@@ -122,30 +99,6 @@ export deleteBotModal = frame : menus.floatingPanel {
     noteLine = text : t.caption {
       width: 100%,
       contents: "Folder stays on disk with its soul and memory.",
-      line-height: 1.4
-    }
-  }
-
-  errorRow = frame {
-    width: 100%,
-    display: .none,
-    layout: {grid: {columns: [12px, 1fr], rows: .auto, column-gap: 6px}},
-    children: [ico, msg],
-
-    ico = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.accent.error,
-      contents: alertIcon
-    }
-
-    msg = text {
-      width: 100%,
-      fill: c.accent.error,
-      contents: "Host offline. Reconnect to delete this Bot.",
-      font-size: n.typeSize.micro,
-      font-family: f.family.ui,
-      font-style: "Regular",
       line-height: 1.4
     }
   }
@@ -197,6 +150,8 @@ export deleteBotModalRemote = frame : deleteBotModal {
   top: 40px,
 
   identity {
+    overrides: [insert(hostChip, after = deleteBotModal.identity.titleCol)],
+
     avatar {
       fill[0].color: opacity(c.avatar.plum, 20%),
 
@@ -214,10 +169,6 @@ export deleteBotModalRemote = frame : deleteBotModal {
         contents: "Remote files are preserved."
       }
     }
-
-    hostChip {
-      display: .visible
-    }
   }
 
   copyBlock {
@@ -225,9 +176,31 @@ export deleteBotModalRemote = frame : deleteBotModal {
       contents: "lab-1:~/.orca/bots/firebuddy"
     }
   }
+
+  hostChip = frame {
+    height: 18px,
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    fill: c.surface.shell-hover,
+    border: {color: c.border.subtle, width: l.size.hairline},
+    corner-radius: l.radius.pill,
+    padding: [0px, 6px],
+    children: [ico, lbl],
+
+    ico = asset {
+      width: 10px,
+      height: 10px,
+      fill: c.ink.secondary,
+      contents: serverIcon
+    }
+
+    lbl = text : t.microMono {
+      contents: "lab-1"
+    }
+  }
 }
 
 export deleteBotModalDeleting = frame : deleteBotModal {
+  overrides: [insert(errorRow, after = deleteBotModal.copyBlock)],
   doc: "In-flight deletion disables the CTA and surfaces host errors inline without dismissing.",
   left: 1520px,
   top: 40px,
@@ -246,7 +219,26 @@ export deleteBotModalDeleting = frame : deleteBotModal {
     }
   }
 
-  errorRow {
-    display: .visible
+  errorRow = frame {
+    width: 100%,
+    layout: {grid: {columns: [12px, 1fr], rows: .auto, column-gap: 6px}},
+    children: [ico, msg],
+
+    ico = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.accent.error,
+      contents: alertIcon
+    }
+
+    msg = text {
+      width: 100%,
+      fill: c.accent.error,
+      contents: "Host offline. Reconnect to delete this Bot.",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: 1.4
+    }
   }
 }

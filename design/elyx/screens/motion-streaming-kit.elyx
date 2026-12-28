@@ -945,29 +945,7 @@ crossing = frame {
       bottom: 104px,
       width: 592px,
       layout: {stack: {direction: .column, item-gap: 12px}},
-      children: [
-        earlier,
-        receipt,
-        request,
-        tests,
-        timings,
-        visual,
-        results,
-        latest
-      ],
-
-      earlier = frame : messages.assistantMessageRow {
-        width: 564px,
-        display: .none,
-
-        summary {
-          contents: "I saved a baseline from main."
-        }
-
-        detail {
-          contents: "The history view takes 340 ms to load."
-        }
-      }
+      children: [receipt, request, tests, timings, visual, results, latest],
 
       receipt = frame : messages.turnReceipt {
         width: 564px
@@ -1099,28 +1077,13 @@ crossing = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
     padding: [0px, 16px, 12px],
-    children: [input, approvalStack, queuedDraft],
+    children: input,
 
     input = frame : composer.composerFocused {
       doc: .nil,
 
       draftInput {
         contents: "Push the patch and attach the report."
-      }
-    }
-
-    approvalStack = frame : decisions.workerApprovalStack {
-      width: 100%,
-      display: .none
-    }
-
-    queuedDraft = frame : composer.composerStreamingWithQueue {
-      display: .none,
-
-      inputShell {
-        draftInput {
-          contents: "Keep the original timings in the report.\nInclude the cold and warm runs separately.\nFlag any regression over 10%."
-        }
       }
     }
   }
@@ -1144,15 +1107,24 @@ readingHistory = frame : crossing {
 
   viewport {
     transcript {
-      bottom: 48px,
-
-      earlier {
-        display: .visible
-      }
+      overrides: [insert(earlier, after = .nil)],
+      bottom: 48px
     }
 
     latestButton {
       display: .visible
+    }
+  }
+
+  earlier = frame : messages.assistantMessageRow {
+    width: 564px,
+
+    summary {
+      contents: "I saved a baseline from main."
+    }
+
+    detail {
+      contents: "The history view takes 340 ms to load."
     }
   }
 }
@@ -1209,14 +1181,22 @@ export composerRaisedEdge = frame : crossing {
   }
 
   fixedArea {
-    overrides: [remove(crossing.fixedArea.input)],
+    overrides: [
+      remove(crossing.fixedArea.input),
+      insert(approvalStack, after = .nil),
+      insert(queuedDraft, after = approvalStack)
+    ]
+  }
 
-    queuedDraft {
-      display: .visible
-    }
+  approvalStack = frame : decisions.workerApprovalStack {
+    width: 100%
+  }
 
-    approvalStack {
-      display: .visible
+  queuedDraft = frame : composer.composerStreamingWithQueue {
+    inputShell {
+      draftInput {
+        contents: "Keep the original timings in the report.\nInclude the cold and warm runs separately.\nFlag any regression over 10%."
+      }
     }
   }
 }

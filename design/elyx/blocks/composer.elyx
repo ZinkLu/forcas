@@ -289,7 +289,7 @@ export queueStrip = frame {
 
   queueActions = frame {
     layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [editBtn, sendBtn, steerBtn, resumeBtn, removeBtn],
+    children: [editBtn, steerBtn, removeBtn],
 
     editBtn = frame : icons.iconButtonSmall {
       glyph {
@@ -297,26 +297,9 @@ export queueStrip = frame {
       }
     }
 
-    sendBtn = frame : icons.iconButtonSmall {
-      display: .none,
-
-      glyph {
-        contents: sendUpIcon
-      }
-    }
-
     steerBtn = frame : buttons.textButton {
       label {
         contents: "Steer"
-      }
-    }
-
-    resumeBtn = frame : buttons.textButton {
-      width: 60px,
-      display: .none,
-
-      label {
-        contents: "Resume"
       }
     }
 
@@ -334,14 +317,24 @@ export queuePaused = frame : queueStrip {
   top: 576px,
 
   queueActions {
-    overrides: [remove(queueStrip.queueActions.steerBtn)],
+    overrides: [
+      remove(queueStrip.queueActions.steerBtn),
+      insert(sendBtn, after = queueStrip.queueActions.editBtn),
+      insert(resumeBtn, after = sendBtn)
+    ]
+  }
 
-    sendBtn {
-      display: .visible
+  sendBtn = frame : icons.iconButtonSmall {
+    glyph {
+      contents: sendUpIcon
     }
+  }
 
-    resumeBtn {
-      display: .visible
+  resumeBtn = frame : buttons.textButton {
+    width: 60px,
+
+    label {
+      contents: "Resume"
     }
   }
 }

@@ -182,8 +182,7 @@ export portsPopover = frame : menus.floatingPanel {
     insert(activeList, after = menus.floatingPanel.panel),
     insert(divider, after = activeList),
     insert(addRow, after = divider),
-    insert(hostChoices, after = addRow),
-    insert(issue, after = hostChoices)
+    insert(issue, after = addRow)
   ],
 
   activeList = frame {
@@ -326,10 +325,41 @@ export portsPopover = frame : menus.floatingPanel {
     }
   }
 
+  issue = text : t.caption {
+    width: 100%,
+    max-height: 32px,
+    display: .none,
+    fill: c.accent.error,
+    contents: "Local port 4187 is in use"
+  }
+}
+
+export portsChooseHost = frame : portsPopover {
+  overrides: [insert(hostChoices, after = portsPopover.addRow)],
+  doc: "Changing hosts refocuses the remote field. Hide the list on field focus.",
+  left: 984px,
+  top: 56px,
+
+  addRow {
+    hostSelect {
+      selector {
+        border[0].color: c.border.drop-slot,
+        border[0].width: l.size.rule
+      }
+
+      chev {
+        transform: [-1, 0, 0, 0, -1, 0]
+      }
+    }
+  }
+
+  activeList {
+    max-height: 276px
+  }
+
   hostChoices = frame {
     width: 100%,
     max-height: 148px,
-    display: .none,
     layout: {stack: {direction: .column}},
     fill: c.surface.sheet-subtle,
     border: {color: c.border.subtle, width: l.size.hairline},
@@ -372,41 +402,6 @@ export portsPopover = frame : menus.floatingPanel {
     gpu = frame : hostRow {
       width: 100%
     }
-  }
-
-  issue = text : t.caption {
-    width: 100%,
-    max-height: 32px,
-    display: .none,
-    fill: c.accent.error,
-    contents: "Local port 4187 is in use"
-  }
-}
-
-export portsChooseHost = frame : portsPopover {
-  doc: "Changing hosts refocuses the remote field. Hide the list on field focus.",
-  left: 984px,
-  top: 56px,
-
-  addRow {
-    hostSelect {
-      selector {
-        border[0].color: c.border.drop-slot,
-        border[0].width: l.size.rule
-      }
-
-      chev {
-        transform: [-1, 0, 0, 0, -1, 0]
-      }
-    }
-  }
-
-  activeList {
-    max-height: 276px
-  }
-
-  hostChoices {
-    display: .visible
   }
 }
 

@@ -145,18 +145,11 @@ export decisionReply = frame {
 
   words = frame {
     layout: {stack: {align-items: .center, item-gap: 1px}},
-    children: [answer, caret],
+    children: answer,
 
     answer = text : t.label {
       fill: c.ink.secondary,
       contents: "Something else…"
-    }
-
-    caret = frame {
-      width: 1px,
-      height: 14px,
-      display: .none,
-      fill: c.accent.primary
     }
   }
 }
@@ -174,14 +167,18 @@ export decisionReplyFocused = frame : decisionReply {
   }
 
   words {
+    overrides: [insert(caret, after = decisionReply.words.answer)],
+
     answer {
       fill[0].color: c.ink.primary,
       contents: "Ship it after the keyboard tests pass"
     }
+  }
 
-    caret {
-      display: .visible
-    }
+  caret = frame {
+    width: 1px,
+    height: 14px,
+    fill: c.accent.primary
   }
 }
 
@@ -334,12 +331,7 @@ export decisionCard = frame {
 
     hint = frame {
       layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [ring, words],
-
-      ring = frame : dots.statusDotRunning {
-        doc: .nil,
-        display: .none
-      }
+      children: words,
 
       words = text : t.captionTabular {
         contents: ""
@@ -348,7 +340,7 @@ export decisionCard = frame {
 
     actions = frame {
       layout: {stack: {align-items: .center, item-gap: 8px}},
-      children: [back, skip, submit],
+      children: [back, submit],
 
       back = frame : buttons.secondaryButtonSmall {
         width: 64px,
@@ -356,15 +348,6 @@ export decisionCard = frame {
 
         label {
           contents: "Back"
-        }
-      }
-
-      skip = frame : buttons.secondaryButtonSmall {
-        width: 64px,
-        display: .none,
-
-        label {
-          contents: "Skip"
         }
       }
 
@@ -549,14 +532,16 @@ export taskItemOffline = frame : taskItemChosen {
     }
 
     hint {
+      overrides: [insert(ring, after = .nil)],
+
       words {
         contents: "Reconnecting…"
       }
-
-      ring {
-        display: .visible
-      }
     }
+  }
+
+  ring = frame : dots.statusDotRunning {
+    doc: .nil
   }
 }
 
@@ -843,7 +828,6 @@ export approvalCard = frame : decisionCard {
         insert(always, after = decisionCard.footer.actions.submit),
         insert(deny, after = always),
         insert(never, after = deny),
-        remove(decisionCard.footer.actions.skip),
         remove(decisionCard.footer.actions.back)
       ],
 
@@ -1080,16 +1064,14 @@ export askQuestionCard = frame : decisionCard {
 
   footer {
     actions {
+      overrides: [insert(skip, after = decisionCard.footer.actions.back)],
+
       submit {
         width: 72px,
 
         label {
           contents: "Next"
         }
-      }
-
-      skip {
-        display: .visible
       }
     }
 
@@ -1144,6 +1126,14 @@ export askQuestionCard = frame : decisionCard {
       glyph {
         contents: question
       }
+    }
+  }
+
+  skip = frame : buttons.secondaryButtonSmall {
+    width: 64px,
+
+    label {
+      contents: "Skip"
     }
   }
 }

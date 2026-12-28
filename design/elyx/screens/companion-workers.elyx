@@ -998,7 +998,7 @@ export companionIrisQuestion = frame : companionWorkerView {
       actions {
         overrides: [
           remove(cards.decisionCard.footer.actions.back),
-          remove(cards.decisionCard.footer.actions.skip)
+          remove(cards.askQuestionCard.skip)
         ]
       }
 

@@ -265,8 +265,7 @@ export subscriptionsPopover = frame : menus.floatingPanel {
     insert(div1, after = mergeLine),
     insert(subList, after = div1),
     insert(div2, after = subList),
-    insert(refreshIssue, after = div2),
-    insert(footerToggle, after = refreshIssue)
+    insert(footerToggle, after = div2)
   ],
 
   topBar = frame {
@@ -634,19 +633,6 @@ export subscriptionsPopover = frame : menus.floatingPanel {
     padding: [0px, 8px]
   }
 
-  refreshIssue = frame {
-    width: 100%,
-    display: .none,
-    layout: {stack: {align-items: .center}},
-    padding: [0px, 8px],
-    children: message,
-
-    message = text : t.caption {
-      fill: c.accent.error,
-      contents: "Refresh failed"
-    }
-  }
-
   footerToggle = frame {
     meta: {
       help: "Cycle accounts in the notch independently of sidebar visibility"
@@ -841,11 +827,20 @@ export subscriptionsRefreshFailed = frame : subscriptionsPopover {
   overrides: [
     remove(subscriptionsPopover.mergeLine),
     remove(subscriptionsPopover.subList),
-    remove(subscriptionsPopover.div2)
+    remove(subscriptionsPopover.div2),
+    insert(refreshIssue, after = subscriptionsPopover.div1)
   ],
 
-  refreshIssue {
-    display: .visible
+  refreshIssue = frame {
+    width: 100%,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 8px],
+    children: message,
+
+    message = text : t.caption {
+      fill: c.accent.error,
+      contents: "Refresh failed"
+    }
   }
 }
 

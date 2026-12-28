@@ -124,7 +124,7 @@ export workerApproval = frame {
     width: 100%,
     height: 28px,
     layout: {stack: {align-items: .center, item-gap: 8px}},
-    children: [allow, session, deny, spinner, feedback, retry, open],
+    children: [allow, session, deny, feedback],
 
     allow = frame : buttons.actionButtonSmall {
       label {
@@ -144,28 +144,8 @@ export workerApproval = frame {
       }
     }
 
-    spinner = frame : dots.statusDotRunning {
-      display: .none
-    }
-
     feedback = text : t.caption {
       contents: "Session access is limited to Mira."
-    }
-
-    retry = frame : buttons.secondaryButtonSmall {
-      display: .none,
-
-      label {
-        contents: "Retry"
-      }
-    }
-
-    open = frame : buttons.secondaryButtonSmall {
-      display: .none,
-
-      label {
-        contents: "Open in Orca"
-      }
     }
   }
 }
@@ -238,17 +218,16 @@ export workerApprovalSubmitting = frame : workerApproval {
     overrides: [
       remove(workerApproval.actions.allow),
       remove(workerApproval.actions.session),
-      remove(workerApproval.actions.deny)
+      remove(workerApproval.actions.deny),
+      insert(spinner, after = .nil)
     ],
 
     feedback {
       contents: "Allowing Shell for Mira’s session…"
     }
-
-    spinner {
-      display: .visible
-    }
   }
+
+  spinner = frame : dots.statusDotRunning {}
 }
 
 export workerApprovalRetry = frame : workerApproval {
@@ -260,15 +239,18 @@ export workerApprovalRetry = frame : workerApproval {
     overrides: [
       remove(workerApproval.actions.allow),
       remove(workerApproval.actions.session),
-      remove(workerApproval.actions.deny)
+      remove(workerApproval.actions.deny),
+      insert(retry, after = workerApproval.actions.feedback)
     ],
 
     feedback {
       contents: "Couldn’t allow Shell for Mira’s session. Connection lost."
     }
+  }
 
-    retry {
-      display: .visible
+  retry = frame : buttons.secondaryButtonSmall {
+    label {
+      contents: "Retry"
     }
   }
 }
@@ -283,12 +265,9 @@ export workerApprovalReadOnly = frame : workerApproval {
       remove(workerApproval.actions.allow),
       remove(workerApproval.actions.session),
       remove(workerApproval.actions.deny),
-      remove(workerApproval.actions.feedback)
-    ],
-
-    open {
-      display: .visible
-    }
+      remove(workerApproval.actions.feedback),
+      insert(open, after = .nil)
+    ]
   }
 
   heading {
@@ -296,6 +275,12 @@ export workerApprovalReadOnly = frame : workerApproval {
       label {
         contents: "Read only"
       }
+    }
+  }
+
+  open = frame : buttons.secondaryButtonSmall {
+    label {
+      contents: "Open in Orca"
     }
   }
 }

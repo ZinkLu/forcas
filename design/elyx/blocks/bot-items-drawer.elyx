@@ -322,7 +322,7 @@ export itemSectionHeader = frame {
 
   heading = frame {
     layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [title, count, countPill],
+    children: [title, count],
 
     title = text : t.captionMedium {
       fill: c.ink.secondary,
@@ -332,21 +332,6 @@ export itemSectionHeader = frame {
     count = text : t.microTabular {
       fill: c.ink.tertiary,
       contents: "2"
-    }
-
-    countPill = frame {
-      height: l.size.chip-h,
-      display: .none,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      fill: c.accent.needs-you-soft,
-      corner-radius: l.radius.pill,
-      padding: [0px, 6px],
-      children: value,
-
-      value = text : t.microMediumTabular {
-        fill: c.accent.quota-warn-ink,
-        contents: "1"
-      }
     }
   }
 }
@@ -376,15 +361,28 @@ export itemSectionHeaderNeedsYou = frame : itemSectionHeader {
   top: 152px,
 
   heading {
-    overrides: [remove(itemSectionHeader.heading.count)],
+    overrides: [
+      remove(itemSectionHeader.heading.count),
+      insert(countPill, after = itemSectionHeader.heading.title)
+    ],
 
     title {
       fill[0].color: c.ink.primary,
       contents: "Needs You"
     }
+  }
 
-    countPill {
-      display: .visible
+  countPill = frame {
+    height: l.size.chip-h,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.accent.needs-you-soft,
+    corner-radius: l.radius.pill,
+    padding: [0px, 6px],
+    children: value,
+
+    value = text : t.microMediumTabular {
+      fill: c.accent.quota-warn-ink,
+      contents: "1"
     }
   }
 }
@@ -562,7 +560,7 @@ export itemRow = frame {
   layout: {grid: {columns: [12px, 1fr], rows: .auto, column-gap: 8px}},
   corner-radius: l.radius.sm,
   padding: 8px,
-  children: [slot, words, hoverActions],
+  children: [slot, words],
 
   slot = frame {
     width: 12px,
@@ -600,20 +598,11 @@ export itemRow = frame {
       width: 100%,
       height: l.size.chip-h,
       layout: {stack: {align-items: .center, item-gap: 4px}},
-      children: [wait, number, workerChip, prChip],
-
-      wait = text : t.micro {
-        display: .none,
-        contents: "CI"
-      }
+      children: [number, prChip],
 
       number = text : t.microTabular {
         fill: c.ink.tertiary,
         contents: "#12"
-      }
-
-      workerChip = frame : itemMetaChip {
-        display: .none
       }
 
       prChip = frame : itemMetaChipPR {
@@ -623,13 +612,50 @@ export itemRow = frame {
       }
     }
   }
+}
 
-  // Floats cleanly over the trailing edge on hover so title text never reflows.
+export itemRowHover = frame : itemRow {
+  overrides: [insert(hoverActions, after = itemRow.words)],
+  left: 280px,
+  top: 368px,
+  fill[0].color: c.surface.shell-hover,
+
+  words {
+    head {
+      overrides: [remove(itemRow.words.head.age)],
+
+      title {
+        contents: "Keep the transcript in place after resume",
+        font-style: "Regular"
+      }
+    }
+
+    meta {
+      overrides: [insert(workerChip, after = itemRow.words.meta.number)],
+
+      prChip {
+        label {
+          contents: "#45"
+        }
+      }
+
+      number {
+        contents: "#18"
+      }
+    }
+  }
+
+  slot {
+    @with-variant(itemMarkProgress)
+    mark {}
+  }
+
+  workerChip = frame : itemMetaChip {}
+
   hoverActions = frame {
     top: 4px,
     right: 4px,
     height: l.size.slot,
-    display: .none,
     ignore-stack: .true,
     layout: {stack: {align-items: .center, item-gap: 2px}},
     fill: c.surface.popover,
@@ -679,54 +705,14 @@ export itemRow = frame {
   }
 }
 
-export itemRowHover = frame : itemRow {
-  left: 280px,
-  top: 368px,
-  fill[0].color: c.surface.shell-hover,
-
-  words {
-    head {
-      overrides: [remove(itemRow.words.head.age)],
-
-      title {
-        contents: "Keep the transcript in place after resume",
-        font-style: "Regular"
-      }
-    }
-
-    meta {
-      prChip {
-        label {
-          contents: "#45"
-        }
-      }
-
-      number {
-        contents: "#18"
-      }
-
-      workerChip {
-        display: .visible
-      }
-    }
-  }
-
-  hoverActions {
-    display: .visible
-  }
-
-  slot {
-    @with-variant(itemMarkProgress)
-    mark {}
-  }
-}
-
 export itemRowProgress = frame : itemRow {
   left: 520px,
   top: 368px,
 
   words {
     meta {
+      overrides: [insert(workerChip, after = itemRow.words.meta.number)],
+
       prChip {
         label {
           contents: "#45"
@@ -735,10 +721,6 @@ export itemRowProgress = frame : itemRow {
 
       number {
         contents: "#18"
-      }
-
-      workerChip {
-        display: .visible
       }
     }
 
@@ -758,6 +740,8 @@ export itemRowProgress = frame : itemRow {
     @with-variant(itemMarkProgress)
     mark {}
   }
+
+  workerChip = frame : itemMetaChip {}
 }
 
 export itemRowWaiting = frame : itemRow {
@@ -766,16 +750,12 @@ export itemRowWaiting = frame : itemRow {
 
   words {
     meta {
-      overrides: [remove(itemRow.words.meta.number)],
+      overrides: [remove(itemRow.words.meta.number), insert(wait, after = .nil)],
 
       prChip {
         label {
           contents: "#41"
         }
-      }
-
-      wait {
-        display: .visible
       }
     }
 
@@ -794,6 +774,10 @@ export itemRowWaiting = frame : itemRow {
   slot {
     @with-variant(itemMarkWaiting)
     mark {}
+  }
+
+  wait = text : t.micro {
+    contents: "CI"
   }
 }
 
@@ -1134,33 +1118,9 @@ export rightDrawerItems = frame {
       }
     },
     padding: [0px, 12px],
-    children: [tabs, searchField, searchBtn],
+    children: [tabs, searchBtn],
 
     tabs = frame : switches.drawerTabsItems {}
-
-    searchField = frame {
-      width: 100%,
-      height: l.size.icon-button,
-      display: .none,
-      layout: {stack: {align-items: .center, item-gap: 4px}},
-      fill: c.surface.sheet,
-      border: {color: c.border.strong, width: l.size.hairline},
-      corner-radius: l.radius.pill,
-      padding: [0px, 10px],
-      children: [lens, query],
-
-      lens = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.tertiary,
-        contents: magnifier
-      }
-
-      query = text : t.caption {
-        fill: c.ink.primary,
-        contents: "scroll"
-      }
-    }
 
     searchBtn = frame : buttons.iconButton {
       meta: {label: "Search Items"},
@@ -1453,16 +1413,38 @@ export rightDrawerItemsSearch = frame : rightDrawerItems {
   }
 
   itemsHeader {
-    overrides: [remove(rightDrawerItems.itemsHeader.tabs)],
+    overrides: [
+      remove(rightDrawerItems.itemsHeader.tabs),
+      insert(searchField, after = .nil)
+    ],
 
     searchBtn {
       glyph {
         contents: cross
       }
     }
+  }
 
-    searchField {
-      display: .visible
+  searchField = frame {
+    width: 100%,
+    height: l.size.icon-button,
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    fill: c.surface.sheet,
+    border: {color: c.border.strong, width: l.size.hairline},
+    corner-radius: l.radius.pill,
+    padding: [0px, 10px],
+    children: [lens, query],
+
+    lens = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.tertiary,
+      contents: magnifier
+    }
+
+    query = text : t.caption {
+      fill: c.ink.primary,
+      contents: "scroll"
     }
   }
 }

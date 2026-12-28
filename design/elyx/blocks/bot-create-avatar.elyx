@@ -53,6 +53,7 @@ import "controls/text.elyx" as t
 import "controls/menu.elyx" as menus
 
 // BotAvatarDialog.swift#mascots. OrcaBotMascot.choices in product order, with 40 pt hit areas.
+@variants(mascotCellOn)
 mascotCell = frame {
   left: 40px,
   top: 40px,
@@ -62,20 +63,17 @@ mascotCell = frame {
   corner-radius: l.radius.sm,
   children: tile,
 
-  tile = frame {
+  tile = frame : add.mascotPicture {
     width: 32px,
-    height: 32px,
-    border: {color: c.border.strong, width: l.size.hairline},
-    corner-radius: l.radius.avatar,
-    overflow: .clip,
-    children: picture,
-
-    picture = asset {
-      width: 100%,
-      height: 100%,
-      contents: mA1
-    }
+    height: 32px
   }
+}
+
+// The mascot in the preview.
+mascotCellOn = frame : mascotCell {
+  left: 40px,
+  top: 108px,
+  border: {color: c.accent.primary, width: 2px}
 }
 
 avatarAction = frame {
@@ -155,7 +153,38 @@ hangerBadge = frame {
   }
 }
 
+// One background color. The current one sits inside a ring.
+colorSwatch = shape {
+  left: 312px,
+  top: 124px,
+  width: 16px,
+  height: 16px,
+  fill: .white,
+  border: {color: c.border.subtle, width: l.size.hairline},
+  type: .ellipse
+}
+
+colorSwatchOn = frame {
+  left: 376px,
+  top: 122px,
+  width: 20px,
+  height: 20px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  border: {color: c.ink.primary, width: 1.5px},
+  corner-radius: l.radius.pill,
+  children: dot,
+
+  dot = shape {
+    width: 14px,
+    height: 14px,
+    fill: rgb(35.6863%, 43.1373%, 88.2353%),
+    border: {color: c.border.strong, width: l.size.hairline},
+    type: .ellipse
+  }
+}
+
 // Background colors in product order. A custom color replaces sCustomAdd with sCustomDot.
+@variants(colorSwatchesCustom)
 colorSwatches = frame {
   meta: {help: "Background color"},
   left: 760px,
@@ -177,123 +206,56 @@ colorSwatches = frame {
     sSlate,
     sGraphite,
     sInk,
-    sCustomDot,
     sCustomAdd
   ],
 
-  sSky = frame {
-    width: 20px,
-    height: 20px,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    border: {color: c.ink.primary, width: 0px},
-    corner-radius: l.radius.pill,
-    children: dot,
+  sSky = frame : colorSwatchOn {
+    border[0].width: 0px,
 
-    dot = shape {
-      width: 14px,
-      height: 14px,
-      fill: rgb(70.1961%, 85.8824%, 95.6863%),
-      border: {color: c.border.strong, width: l.size.hairline},
-      type: .ellipse
+    dot {
+      fill[0].color: rgb(70.1961%, 85.8824%, 95.6863%)
     }
   }
 
-  sWhite = shape {
-    width: 16px,
-    height: 16px,
-    fill: .white,
-    border: {color: c.border.strong, width: l.size.hairline},
-    type: .ellipse
+  sWhite = shape : colorSwatch {
+    border[0].color: c.border.strong
   }
 
-  sLavender = shape {
-    width: 16px,
-    height: 16px,
-    fill: rgb(78.8235%, 72.1569%, 90.9804%),
-    border: {color: c.border.subtle, width: l.size.hairline},
-    type: .ellipse
+  sLavender = shape : colorSwatch {
+    fill[0].color: rgb(78.8235%, 72.1569%, 90.9804%)
   }
 
-  sPink = shape {
-    width: 16px,
-    height: 16px,
-    fill: rgb(95.6863%, 76.8627%, 81.1765%),
-    border: {color: c.border.subtle, width: l.size.hairline},
-    type: .ellipse
+  sPink = shape : colorSwatch {
+    fill[0].color: rgb(95.6863%, 76.8627%, 81.1765%)
   }
 
-  sPeach = shape {
-    width: 16px,
-    height: 16px,
-    fill: rgb(97.2549%, 81.1765%, 65.8824%),
-    border: {color: c.border.subtle, width: l.size.hairline},
-    type: .ellipse
+  sPeach = shape : colorSwatch {
+    fill[0].color: rgb(97.2549%, 81.1765%, 65.8824%)
   }
 
-  sButter = shape {
-    width: 16px,
-    height: 16px,
-    fill: rgb(96.4706%, 89.0196%, 63.1373%),
-    border: {color: c.border.subtle, width: l.size.hairline},
-    type: .ellipse
+  sButter = shape : colorSwatch {
+    fill[0].color: rgb(96.4706%, 89.0196%, 63.1373%)
   }
 
-  sSage = shape {
-    width: 16px,
-    height: 16px,
-    fill: rgb(77.2549%, 87.451%, 70.9804%),
-    border: {color: c.border.subtle, width: l.size.hairline},
-    type: .ellipse
+  sSage = shape : colorSwatch {
+    fill[0].color: rgb(77.2549%, 87.451%, 70.9804%)
   }
 
-  sMint = shape {
-    width: 16px,
-    height: 16px,
-    fill: rgb(70.9804%, 89.0196%, 84.7059%),
-    border: {color: c.border.subtle, width: l.size.hairline},
-    type: .ellipse
+  sMint = shape : colorSwatch {
+    fill[0].color: rgb(70.9804%, 89.0196%, 84.7059%)
   }
 
-  sSlate = shape {
-    width: 16px,
-    height: 16px,
-    fill: rgb(56.0784%, 63.9216%, 72.1569%),
-    border: {color: c.border.subtle, width: l.size.hairline},
-    type: .ellipse
+  sSlate = shape : colorSwatch {
+    fill[0].color: rgb(56.0784%, 63.9216%, 72.1569%)
   }
 
-  sGraphite = shape {
-    width: 16px,
-    height: 16px,
-    fill: rgb(22.7451%, 24.7059%, 29.4118%),
-    border: {color: c.border.subtle, width: l.size.hairline},
-    type: .ellipse
+  sGraphite = shape : colorSwatch {
+    fill[0].color: rgb(22.7451%, 24.7059%, 29.4118%)
   }
 
-  sInk = shape {
-    width: 16px,
-    height: 16px,
-    fill: rgb(12.1569%, 12.9412%, 14.902%),
-    border: {color: c.border.strong, width: l.size.hairline},
-    type: .ellipse
-  }
-
-  sCustomDot = frame {
-    width: 20px,
-    height: 20px,
-    display: .none,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    border: {color: c.ink.primary, width: 1.5px},
-    corner-radius: l.radius.pill,
-    children: dot,
-
-    dot = shape {
-      width: 14px,
-      height: 14px,
-      fill: rgb(35.6863%, 43.1373%, 88.2353%),
-      border: {color: c.border.strong, width: l.size.hairline},
-      type: .ellipse
-    }
+  sInk = shape : colorSwatch {
+    border[0].color: c.border.strong,
+    fill[0].color: rgb(12.1569%, 12.9412%, 14.902%)
   }
 
   sCustomAdd = frame {
@@ -313,6 +275,17 @@ colorSwatches = frame {
       contents: plusIcon
     }
   }
+}
+
+colorSwatchesCustom = frame : colorSwatches {
+  left: 1064px,
+  top: 44px,
+  overrides: [
+    remove(colorSwatches.sCustomAdd),
+    insert(sCustomDot, after = colorSwatches.sInk)
+  ],
+
+  sCustomDot = frame : colorSwatchOn {}
 }
 
 // Opens under the + swatch. Only Use Avatar saves the color.
@@ -454,6 +427,7 @@ export avatarColorPopover = frame : menus.floatingPanel {
 // Orca BOT_AVATAR_OUTFITS order, with a single nullable selection per mascot.
 // F1 uses the local outfit sheets at their F1 coordinates, including Reviewer's alternate face.
 // The existing A1 tiles are the same outfits on the penguin. The tile color is independent.
+@variants(outfitOptionOn)
 outfitOption = frame {
   left: 40px,
   top: 1900px,
@@ -484,6 +458,58 @@ outfitOption = frame {
     fill: c.ink.secondary,
     contents: "No outfit",
     align: .center
+  }
+}
+
+outfitOptionOn = frame : outfitOption {
+  left: 40px,
+  top: 2028px,
+
+  tile {
+    border[0].color: c.accent.primary,
+    border[0].width: 2px
+  }
+
+  label {
+    fill[0].color: c.ink.primary,
+    font-style: "Semibold"
+  }
+}
+
+// What a picture to generate shows. Type, then the request waits for Codex.
+@variants(promptFieldRest)
+promptField = frame : add.inputField {
+  left: 440px,
+  top: 2140px,
+
+  val {
+    contents: "Penguin in a red beret",
+    font-size: n.typeSize.label,
+    font-family: f.family.ui,
+    font-style: "Medium",
+    line-height: n.lineHeight.label
+  }
+}
+
+@variants(promptFieldEmpty)
+promptFieldRest = frame : promptField {
+  left: 712px,
+  top: 2140px,
+  overrides: [remove(add.inputField.caret)],
+
+  surface {
+    border[0].color: c.border.strong,
+    border[0].width: l.size.hairline
+  }
+}
+
+promptFieldEmpty = frame : promptFieldRest {
+  left: 984px,
+  top: 2140px,
+
+  val {
+    fill[0].color: c.ink.secondary,
+    contents: "Describe an avatar"
   }
 }
 
@@ -738,7 +764,6 @@ penguinOutfits = frame : outfitChoices {
   chooseAvatarSelected,
   chooseAvatarCodex,
   chooseAvatarUnavailable,
-  chooseAvatarSignedOut,
   changeAvatar
 )
 export chooseAvatar = frame : add.createBotModal {
@@ -775,24 +800,13 @@ export chooseAvatar = frame : add.createBotModal {
   avatarBody = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .center, item-gap: 12px}},
-    children: [identity, toolbar, generation, progress, grid, signIn, outfits],
-
-    outfits = frame : outfitChoices {
-      display: .none
-    }
+    children: [identity, toolbar, grid],
 
     identity = frame {
       width: 100%,
       height: 64px,
       layout: {stack: {align-items: .center, item-gap: 12px}},
-      children: [fallback, preview, info, outfitBadge],
-
-      outfitBadge = frame : hangerBadge {
-        left: 48px,
-        top: 48px,
-        display: .none,
-        ignore-stack: .true
-      }
+      children: [fallback, info],
 
       fallback = frame {
         width: 64px,
@@ -811,34 +825,9 @@ export chooseAvatar = frame : add.createBotModal {
         }
       }
 
-      preview = frame {
-        width: 64px,
-        height: 64px,
-        display: .none,
-        border: {color: c.border.strong, width: l.size.hairline},
-        corner-radius: l.radius.avatar,
-        overflow: .clip,
-        children: picture,
-
-        picture = asset {
-          width: 100%,
-          height: 100%,
-          contents: mF1
-        }
-      }
-
       info = frame {
         layout: {stack: {direction: .column, item-gap: 8px}},
-        children: [nameRow, options, colors, worn],
-
-        colors = frame : colorSwatches {
-          display: .none
-        }
-
-        worn = text : t.caption {
-          display: .none,
-          contents: "No outfit"
-        }
+        children: nameRow,
 
         nameRow = frame {
           layout: {stack: {align-items: .center, item-gap: 8px}},
@@ -861,10 +850,6 @@ export chooseAvatar = frame : add.createBotModal {
               font-style: "Medium"
             }
           }
-        }
-
-        options = frame : avatarFiles {
-          display: .none
         }
       }
     }
@@ -891,24 +876,6 @@ export chooseAvatar = frame : add.createBotModal {
           fill[0].color: c.ink.primary,
           contents: "Generate Avatar"
         }
-      }
-    }
-
-    progress = frame {
-      meta: {accessibilityLabel: "Preparing avatar"},
-      width: 100%,
-      height: 4px,
-      display: .none,
-      layout: {stack: {justify-content: .center}},
-      fill: c.accent.quota-track,
-      corner-radius: l.radius.pill,
-      children: moving,
-
-      moving = frame {
-        width: 35%,
-        height: 4px,
-        fill: c.ink.tertiary,
-        corner-radius: l.radius.pill
       }
     }
 
@@ -1135,64 +1102,6 @@ export chooseAvatar = frame : add.createBotModal {
         }
       }
     }
-
-    generation = frame {
-      width: 100%,
-      display: .none,
-      layout: {
-        grid: {
-          columns: [1fr, 148px],
-          rows: 32px,
-          column-gap: 8px,
-          align-items: .center
-        }
-      },
-      children: [prompt, generate, stop],
-
-      prompt = frame : add.inputFieldRest {
-        width: 100%,
-
-        val {
-          fill[0].color: c.ink.secondary,
-          contents: "Describe an avatar",
-          font-size: n.typeSize.label,
-          font-family: f.family.ui,
-          font-style: "Medium",
-          line-height: n.lineHeight.label
-        }
-      }
-
-      generate = frame : buttons.secondaryButton {
-        meta: {busy: "Stop", requires: "Nonempty description within the limit"},
-        width: 148px,
-        opacity: 0.45,
-        padding-top: 0px,
-        padding-left: 12px,
-        padding-bottom: 0px,
-        padding-right: 12px,
-
-        label {
-          contents: "Generate with Codex",
-          font-style: "Semibold"
-        }
-      }
-
-      stop = frame : buttons.secondaryButton {
-        width: 76px,
-        display: .none,
-
-        label {
-          contents: "Stop",
-          font-style: "Semibold"
-        }
-      }
-    }
-
-    signIn = text : t.caption {
-      width: 100%,
-      display: .none,
-      contents: "Sign in to Codex to generate avatars."
-    }
   }
 }
 
@@ -1213,31 +1122,38 @@ export chooseAvatarSelected = frame : chooseAvatar {
   }
 
   avatarBody {
-    grid {
-      pickF1 {
-        border[0].color: c.accent.primary,
-        border[0].width: 2px
-      }
-    }
-
     identity {
-      overrides: [remove(chooseAvatar.avatarBody.identity.fallback)],
-
-      outfitBadge {
-        display: .visible
-      }
+      overrides: [
+        remove(chooseAvatar.avatarBody.identity.fallback),
+        insert(preview, after = .nil),
+        insert(outfitBadge, after = chooseAvatar.avatarBody.identity.info)
+      ],
 
       info {
-        colors {
-          display: .visible
-        }
-      }
-
-      preview {
-        display: .visible
+        overrides: [
+          insert(colors, after = chooseAvatar.avatarBody.identity.info.nameRow)
+        ]
       }
     }
+
+    grid {
+      @with-variant(mascotCellOn)
+      pickF1 {}
+    }
   }
+
+  preview = frame : add.mascotPicture {
+    width: 64px,
+    height: 64px
+  }
+
+  outfitBadge = frame : hangerBadge {
+    left: 48px,
+    top: 48px,
+    ignore-stack: .true
+  }
+
+  colors = frame : colorSwatches {}
 }
 
 @variants(chooseAvatarPrompt)
@@ -1247,14 +1163,44 @@ export chooseAvatarCodex = frame : chooseAvatar {
   top: 160px,
 
   avatarBody {
+    overrides: [insert(generation, after = chooseAvatar.avatarBody.toolbar)],
+
     toolbar {
       generateAvatar {
         fill[0].color: c.surface.lens-active
       }
     }
+  }
 
-    generation {
-      display: .visible
+  generation = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [1fr, 148px],
+        rows: 32px,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    children: [prompt, generate],
+
+    prompt = frame : promptFieldEmpty {
+      width: 100%
+    }
+
+    generate = frame : buttons.secondaryButton {
+      meta: {busy: "Stop", requires: "Nonempty description within the limit"},
+      width: 148px,
+      opacity: 0.45,
+      padding-top: 0px,
+      padding-left: 12px,
+      padding-bottom: 0px,
+      padding-right: 12px,
+
+      label {
+        contents: "Generate with Codex",
+        font-style: "Semibold"
+      }
     }
   }
 }
@@ -1266,13 +1212,8 @@ export chooseAvatarPrompt = frame : chooseAvatarCodex {
 
   avatarBody {
     generation {
-      @with-variant(add.inputField)
-      prompt {
-        val {
-          fill[0].color: c.ink.primary,
-          contents: "Penguin in a red beret"
-        }
-      }
+      @with-variant(promptField)
+      prompt {}
 
       generate {
         opacity: 1
@@ -1287,31 +1228,53 @@ export chooseAvatarGenerating = frame : chooseAvatarPrompt {
   top: 760px,
 
   avatarBody {
-    generation {
-      overrides: [remove(chooseAvatar.avatarBody.generation.generate)],
-
-      @with-variant(add.inputFieldRest)
-      prompt {
-        opacity: 0.45
-      }
-
-      layout.grid.columns: [1fr, 76px],
-
-      stop {
-        display: .visible
-      }
-    }
+    overrides: [insert(progress, after = chooseAvatarCodex.generation)],
 
     toolbar {
       opacity: 0.45
     }
 
+    generation {
+      layout.grid.columns: [1fr, 76px],
+      overrides: [
+        remove(chooseAvatarCodex.generation.generate),
+        insert(stop, after = chooseAvatarCodex.generation.prompt)
+      ],
+
+      @with-variant(promptFieldRest)
+      prompt {
+        opacity: 0.45
+      }
+    }
+
     grid {
       opacity: 0.45
     }
+  }
 
-    progress {
-      display: .visible
+  stop = frame : buttons.secondaryButton {
+    width: 76px,
+
+    label {
+      contents: "Stop",
+      font-style: "Semibold"
+    }
+  }
+
+  progress = frame {
+    meta: {accessibilityLabel: "Preparing avatar"},
+    width: 100%,
+    height: 4px,
+    layout: {stack: {justify-content: .center}},
+    fill: c.accent.quota-track,
+    corner-radius: l.radius.pill,
+    children: moving,
+
+    moving = frame {
+      width: 35%,
+      height: 4px,
+      fill: c.ink.tertiary,
+      corner-radius: l.radius.pill
     }
   }
 }
@@ -1328,21 +1291,25 @@ export chooseAvatarResult = frame : chooseAvatarPrompt {
   }
 
   avatarBody {
-    generation {
-      @with-variant(add.inputFieldRest)
-      prompt {}
+    identity {
+      overrides: [
+        remove(chooseAvatar.avatarBody.identity.fallback),
+        insert(preview, after = .nil)
+      ]
     }
 
-    identity {
-      overrides: [remove(chooseAvatar.avatarBody.identity.fallback)],
+    generation {
+      @with-variant(promptFieldRest)
+      prompt {}
+    }
+  }
 
-      preview {
-        picture {
-          contents: examplePicture
-        }
+  preview = frame : add.mascotPicture {
+    width: 64px,
+    height: 64px,
 
-        display: .visible
-      }
+    picture {
+      contents: examplePicture
     }
   }
 }
@@ -1359,6 +1326,7 @@ export chooseAvatarFailed = frame : chooseAvatarPrompt {
   }
 }
 
+@variants(chooseAvatarSignedOut)
 export chooseAvatarUnavailable = frame : chooseAvatar {
   doc: "No local Codex image tool. Keep Choose File, Shuffle and all presets.",
   left: 2152px,
@@ -1369,33 +1337,28 @@ export chooseAvatarUnavailable = frame : chooseAvatar {
 
     identity {
       info {
-        options {
-          display: .visible
-        }
+        overrides: [
+          insert(options, after = chooseAvatar.avatarBody.identity.info.nameRow)
+        ]
       }
     }
   }
+
+  options = frame : avatarFiles {}
 }
 
-export chooseAvatarSignedOut = frame : chooseAvatar {
+export chooseAvatarSignedOut = frame : chooseAvatarUnavailable {
   doc: "Local Codex is present but signed out.",
   left: 2856px,
   top: 160px,
 
   avatarBody {
-    overrides: [remove(chooseAvatar.avatarBody.toolbar)],
+    overrides: [insert(signIn, after = chooseAvatar.avatarBody.grid)]
+  }
 
-    identity {
-      info {
-        options {
-          display: .visible
-        }
-      }
-    }
-
-    signIn {
-      display: .visible
-    }
+  signIn = text : t.caption {
+    width: 100%,
+    contents: "Sign in to Codex to generate avatars."
   }
 }
 
@@ -1433,14 +1396,11 @@ export changeAvatarSelected = frame : chooseAvatarSelected {
 
   avatarBody {
     grid {
-      pickA1 {
-        border[0].color: c.accent.primary,
-        border[0].width: 2px
-      }
+      @with-variant(mascotCellOn)
+      pickA1 {}
 
-      pickF1 {
-        border[0].width: 0px
-      }
+      @with-variant(mascotCell)
+      pickF1 {}
     }
 
     identity {
@@ -1471,36 +1431,29 @@ export chooseOutfit = frame : chooseAvatarSelected {
   avatarBody {
     overrides: [
       remove(chooseAvatar.avatarBody.toolbar),
-      remove(chooseAvatar.avatarBody.grid)
+      remove(chooseAvatar.avatarBody.grid),
+      insert(outfits, after = chooseAvatar.avatarBody.identity)
     ],
 
     identity {
-      overrides: [remove(chooseAvatar.avatarBody.identity.outfitBadge)],
+      overrides: [remove(chooseAvatarSelected.outfitBadge)],
 
       info {
-        overrides: [remove(chooseAvatar.avatarBody.identity.info.colors)],
-
-        worn {
-          display: .visible
-        }
+        overrides: [
+          remove(chooseAvatarSelected.colors),
+          insert(worn, after = chooseAvatar.avatarBody.identity.info.nameRow)
+        ]
       }
     }
+  }
 
-    outfits {
-      oNone {
-        tile {
-          border[0].color: c.accent.primary,
-          border[0].width: 2px
-        }
+  worn = text : t.caption {
+    contents: "No outfit"
+  }
 
-        label {
-          fill[0].color: c.ink.primary,
-          font-style: "Semibold"
-        }
-      }
-
-      display: .visible
-    }
+  outfits = frame : outfitChoices {
+    @with-variant(outfitOptionOn)
+    oNone {}
   }
 
   heading {
@@ -1528,29 +1481,11 @@ export tryScientist = frame : chooseOutfit {
 
   avatarBody {
     outfits {
-      oNone {
-        tile {
-          border[0].color: c.border.subtle,
-          border[0].width: l.size.hairline
-        }
+      @with-variant(outfitOption)
+      oNone {}
 
-        label {
-          fill[0].color: c.ink.secondary,
-          font-style: "Medium"
-        }
-      }
-
-      oScientist {
-        tile {
-          border[0].color: c.accent.primary,
-          border[0].width: 2px
-        }
-
-        label {
-          fill[0].color: c.ink.primary,
-          font-style: "Semibold"
-        }
-      }
+      @with-variant(outfitOptionOn)
+      oScientist {}
     }
 
     identity {
@@ -1673,10 +1608,8 @@ export changeDressed = frame : chooseDressed {
     }
 
     grid {
+      @with-variant(mascotCellOn)
       pickA1 {
-        border[0].color: c.accent.primary,
-        border[0].width: 2px,
-
         tile {
           picture {
             contents: outfitScientist
@@ -1684,9 +1617,8 @@ export changeDressed = frame : chooseDressed {
         }
       }
 
+      @with-variant(mascotCell)
       pickF1 {
-        border[0].width: 0px,
-
         tile {
           picture {
             contents: mF1
@@ -1704,7 +1636,7 @@ export chooseAvatarLegacyHost = frame : chooseAvatarSelected {
 
   avatarBody {
     identity {
-      overrides: [remove(chooseAvatar.avatarBody.identity.outfitBadge)],
+      overrides: [remove(chooseAvatarSelected.outfitBadge)],
 
       info {
         nameRow {
@@ -1725,29 +1657,11 @@ export tryPenguinDetective = frame : tryPenguinScientist {
 
   avatarBody {
     outfits {
-      oScientist {
-        tile {
-          border[0].color: c.border.subtle,
-          border[0].width: l.size.hairline
-        }
+      @with-variant(outfitOption)
+      oScientist {}
 
-        label {
-          fill[0].color: c.ink.secondary,
-          font-style: "Medium"
-        }
-      }
-
-      oDetective {
-        tile {
-          border[0].color: c.accent.primary,
-          border[0].width: 2px
-        }
-
-        label {
-          fill[0].color: c.ink.primary,
-          font-style: "Semibold"
-        }
-      }
+      @with-variant(outfitOptionOn)
+      oDetective {}
     }
 
     identity {

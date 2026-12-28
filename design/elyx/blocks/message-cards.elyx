@@ -2552,7 +2552,7 @@ export dispatchCard = frame {
   fill: c.surface.sheet-subtle,
   corner-radius: l.radius.card,
   padding: [8px, 12px, 12px],
-  children: [header, task, progress, history, details],
+  children: [header, task, progress],
 
   header = frame {
     width: 100%,
@@ -2644,43 +2644,6 @@ export dispatchCard = frame {
   progress = text : t.caption {
     width: 100%,
     contents: "Sampling run 4 of 5."
-  }
-
-  history = frame {
-    width: 100%,
-    display: .none,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-    border: {color: c.border.strong, width: l.size.hairline, sides: .top},
-    padding: [4px, 0px],
-    children: [start, follow],
-
-    start = text : t.caption {
-      subrange: {range: [0, 5], font-features: .tabular-figures},
-      contents: "14:30   Started · Compare history loading with main."
-    }
-
-    follow = text : t.caption {
-      subrange: {range: [0, 5], font-features: .tabular-figures},
-      contents: "14:32   Follow-up · Include the slowest run in the report."
-    }
-  }
-
-  details = frame {
-    width: 100%,
-    display: .none,
-    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
-    padding: [4px, 0px, 0px],
-    children: [body, image],
-
-    body = text : t.body {
-      width: 100%,
-      contents: "Run the transcript suite five times on the same Mac. Record the median and the slowest load, then check the restored line against this screenshot."
-    }
-
-    image = frame : imageReference {
-      overrides: [remove(imageReference.others)],
-      width: 100%
-    }
   }
 }
 
@@ -2984,7 +2947,11 @@ export dispatchGroup = frame : dispatchCard {
 }
 
 export dispatchExpanded = frame : dispatchCard {
-  overrides: [remove(dispatchCard.task)],
+  overrides: [
+    remove(dispatchCard.task),
+    insert(history, after = dispatchCard.progress),
+    insert(details, after = history)
+  ],
   meta: {
     card: "agent-start",
     dispatchId: "profile",
@@ -3010,12 +2977,39 @@ export dispatchExpanded = frame : dispatchCard {
     }
   }
 
-  history {
-    display: .visible
+  history = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
+    border: {color: c.border.strong, width: l.size.hairline, sides: .top},
+    padding: [4px, 0px],
+    children: [start, follow],
+
+    start = text : t.caption {
+      subrange: {range: [0, 5], font-features: .tabular-figures},
+      contents: "14:30   Started · Compare history loading with main."
+    }
+
+    follow = text : t.caption {
+      subrange: {range: [0, 5], font-features: .tabular-figures},
+      contents: "14:32   Follow-up · Include the slowest run in the report."
+    }
   }
 
-  details {
-    display: .visible
+  details = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    padding: [4px, 0px, 0px],
+    children: [body, image],
+
+    body = text : t.body {
+      width: 100%,
+      contents: "Run the transcript suite five times on the same Mac. Record the median and the slowest load, then check the restored line against this screenshot."
+    }
+
+    image = frame : imageReference {
+      overrides: [remove(imageReference.others)],
+      width: 100%
+    }
   }
 }
 
@@ -4120,7 +4114,7 @@ export turnChanges = frame {
   top: 1616px,
   width: 564px,
   layout: {stack: {direction: .column, item-gap: 4px}},
-  children: [summary, changes],
+  children: summary,
 
   summary = frame {
     height: 28px,
@@ -4159,10 +4153,27 @@ export turnChanges = frame {
       contents: chevronRightIcon
     }
   }
+}
+
+export turnChangesExpanded = frame : turnChanges {
+  overrides: [insert(changes, after = turnChanges.summary)],
+  doc: .nil,
+  meta: {expanded: .true},
+  left: 1440px,
+  top: 1704px,
+
+  summary {
+    files {
+      fill[0].color: c.ink.primary
+    }
+
+    chevron {
+      contents: chevronDownIcon
+    }
+  }
 
   changes = frame {
     width: 100%,
-    display: .none,
     layout: {stack: {direction: .column, align-items: .stretch}},
     children: [transcript, stream, tests],
 
@@ -4229,26 +4240,5 @@ export turnChanges = frame {
         }
       }
     }
-  }
-}
-
-export turnChangesExpanded = frame : turnChanges {
-  doc: .nil,
-  meta: {expanded: .true},
-  left: 1440px,
-  top: 1704px,
-
-  summary {
-    files {
-      fill[0].color: c.ink.primary
-    }
-
-    chevron {
-      contents: chevronDownIcon
-    }
-  }
-
-  changes {
-    display: .visible
   }
 }

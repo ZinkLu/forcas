@@ -38,33 +38,13 @@ export harnessControl = frame {
   layout: {stack: {align-items: .center, item-gap: 4px}},
   corner-radius: l.radius.sm,
   padding: [0px, 8px],
-  children: [agent, target, words, chev],
+  children: [agent, words, chev],
 
   agent = asset {
     width: l.size.icon,
     height: l.size.icon,
     fill: c.ink.agent-icon,
     contents: codexIcon
-  }
-
-  target = frame {
-    display: .none,
-    layout: {stack: {align-items: .center, item-gap: 4px}},
-    children: [arrow, glyph],
-
-    arrow = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.secondary,
-      contents: rightIcon
-    }
-
-    glyph = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      fill: c.ink.agent-icon,
-      contents: claudeIcon
-    }
   }
 
   words = text : t.captionMedium {
@@ -100,6 +80,7 @@ export harnessControlOpen = frame : harnessControl {
 }
 
 export harnessControlStaged = frame : harnessControl {
+  overrides: [insert(target, after = harnessControl.agent)],
   doc: "Codex runs this chat and Claude takes the next message. The mark clears once that message starts.",
   meta: {read: "stagedTargetSelection"},
   left: 1664px,
@@ -109,8 +90,23 @@ export harnessControlStaged = frame : harnessControl {
     contents: "Sonnet · High"
   }
 
-  target {
-    display: .visible
+  target = frame {
+    layout: {stack: {align-items: .center, item-gap: 4px}},
+    children: [arrow, glyph],
+
+    arrow = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: rightIcon
+    }
+
+    glyph = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.agent-icon,
+      contents: claudeIcon
+    }
   }
 }
 

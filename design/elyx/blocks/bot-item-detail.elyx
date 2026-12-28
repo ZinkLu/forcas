@@ -178,19 +178,11 @@ export itemEvent = frame {
     width: 100%,
     layout: {stack: {direction: .column, align-items: .stretch}},
     padding: [0px, 0px, 8px],
-    children: [fact, comment],
+    children: fact,
 
     fact = text : t.captionTabular {
       width: 100%,
       contents: "PR #45 linked · 40m"
-    }
-
-    comment = text : t.caption {
-      meta: {lineLimit: 4, truncation: "tail"},
-      width: 100%,
-      display: .none,
-      fill: c.ink.primary,
-      contents: "The anchor holds on Local. Checking a paired host next."
     }
   }
 }
@@ -200,13 +192,18 @@ export itemEventComment = frame : itemEvent {
   top: 104px,
 
   words {
+    overrides: [insert(comment, after = itemEvent.words.fact)],
+
     fact {
       contents: "forcass · 12m"
     }
+  }
 
-    comment {
-      display: .visible
-    }
+  comment = text : t.caption {
+    meta: {lineLimit: 4, truncation: "tail"},
+    width: 100%,
+    fill: c.ink.primary,
+    contents: "The anchor holds on Local. Checking a paired host next."
   }
 }
 
@@ -240,18 +237,10 @@ export itemChoice = frame {
     width: 12px,
     height: 16px,
     layout: {stack: {justify-content: .center, align-items: .center}},
-    children: [digit, mark],
+    children: digit,
 
     digit = text : t.microMediumTabular {
       contents: "1"
-    }
-
-    mark = asset {
-      width: l.size.icon,
-      height: l.size.icon,
-      display: .none,
-      fill: c.ink.primary,
-      contents: check
     }
   }
 
@@ -284,11 +273,14 @@ export itemChoiceSelected = frame : itemChoice {
   fill[0].color: c.accent.primary-soft,
 
   key {
-    overrides: [remove(itemChoice.key.digit)],
+    overrides: [remove(itemChoice.key.digit), insert(mark, after = .nil)]
+  }
 
-    mark {
-      display: .visible
-    }
+  mark = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.primary,
+    contents: check
   }
 }
 

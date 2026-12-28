@@ -1298,14 +1298,8 @@ export slotPaging = frame {
       overrides: [remove(notch.hardwareIsland.fillets)]
     }
 
-    usage = frame : notch.hardwareIslandUsage {
-      overrides: [remove(notch.hardwareIsland.fillets)],
-
-      rightWing {
-        pages {
-          display: .visible
-        }
-      }
+    usage = frame : notch.hardwareIslandUsageHover {
+      overrides: [remove(notch.hardwareIsland.fillets)]
     }
   }
 
@@ -1383,11 +1377,7 @@ export slotPaging = frame {
 
     scroll = frame : notch.rightEdgeNotchPaging {}
 
-    usage = frame : notch.rightEdgeNotchUsage {
-      pages {
-        display: .visible
-      }
-    }
+    usage = frame : notch.rightEdgeNotchUsageHover {}
   }
 }
 

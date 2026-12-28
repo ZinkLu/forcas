@@ -175,7 +175,7 @@ export rightDrawerFiles = frame {
     },
     border: {color: c.border.subtle, width: l.size.hairline, sides: .bottom},
     padding: [0px, 8px, 0px, 16px],
-    children: [pathCluster, searchField, rootAction, searchBtn, loading],
+    children: [pathCluster, rootAction, searchBtn],
 
     pathCluster = frame {
       layout: {stack: {align-items: .center, item-gap: 6px}},
@@ -198,30 +198,6 @@ export rightDrawerFiles = frame {
       }
     }
 
-    searchField = frame {
-      width: 100%,
-      height: 28px,
-      display: .none,
-      layout: {stack: {align-items: .center, item-gap: 6px}},
-      fill: c.surface.sheet,
-      border: {color: c.border.strong, width: l.size.hairline},
-      corner-radius: l.radius.sm,
-      padding: [0px, 8px],
-      children: [lens, query],
-
-      lens = asset {
-        width: l.size.icon,
-        height: l.size.icon,
-        fill: c.ink.secondary,
-        contents: magnifier
-      }
-
-      query = text : t.caption {
-        fill: c.ink.primary,
-        contents: "file"
-      }
-    }
-
     rootAction = frame : buttons.iconButton {
       meta: {
         label: "Open in Finder",
@@ -238,23 +214,6 @@ export rightDrawerFiles = frame {
 
       glyph {
         contents: magnifier
-      }
-    }
-
-    loading = frame {
-      left: 0px,
-      bottom: 0px,
-      width: 100%,
-      height: 2px,
-      display: .none,
-      ignore-stack: .true,
-      layout: {stack: {justify-content: .center, align-items: .stretch}},
-      children: segment,
-
-      segment = frame {
-        width: 35%,
-        fill: opacity(c.ink.tertiary, 75%),
-        corner-radius: l.radius.pill
       }
     }
   }
@@ -627,8 +586,22 @@ export rightDrawerFilesLoading = frame : rightDrawerFilesRemote {
   }
 
   treeHeader {
-    loading {
-      display: .visible
+    overrides: [insert(loading, after = rightDrawerFiles.treeHeader.searchBtn)]
+  }
+
+  loading = frame {
+    left: 0px,
+    bottom: 0px,
+    width: 100%,
+    height: 2px,
+    ignore-stack: .true,
+    layout: {stack: {justify-content: .center, align-items: .stretch}},
+    children: segment,
+
+    segment = frame {
+      width: 35%,
+      fill: opacity(c.ink.tertiary, 75%),
+      corner-radius: l.radius.pill
     }
   }
 }
@@ -647,7 +620,8 @@ export rightDrawerFilesSearch = frame : rightDrawerFiles {
   treeHeader {
     overrides: [
       remove(rightDrawerFiles.treeHeader.rootAction),
-      remove(rightDrawerFiles.treeHeader.pathCluster)
+      remove(rightDrawerFiles.treeHeader.pathCluster),
+      insert(searchField, after = .nil)
     ],
 
     searchBtn {
@@ -660,11 +634,7 @@ export rightDrawerFilesSearch = frame : rightDrawerFiles {
 
     layout.grid.columns: [1fr, 28px],
     layout.grid.column-gap: 8px,
-    padding-left: 8px,
-
-    searchField {
-      display: .visible
-    }
+    padding-left: 8px
   }
 
   matches = frame {
@@ -704,6 +674,29 @@ export rightDrawerFilesSearch = frame : rightDrawerFiles {
       folder {
         contents: "Tests"
       }
+    }
+  }
+
+  searchField = frame {
+    width: 100%,
+    height: 28px,
+    layout: {stack: {align-items: .center, item-gap: 6px}},
+    fill: c.surface.sheet,
+    border: {color: c.border.strong, width: l.size.hairline},
+    corner-radius: l.radius.sm,
+    padding: [0px, 8px],
+    children: [lens, query],
+
+    lens = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: magnifier
+    }
+
+    query = text : t.caption {
+      fill: c.ink.primary,
+      contents: "file"
     }
   }
 }
@@ -1225,16 +1218,7 @@ export transferRow = frame {
 
   actions = frame {
     layout: {stack: {align-items: .center}},
-    children: [retry, cancel],
-
-    retry = frame : buttons.iconButton {
-      meta: {label: "Retry"},
-      display: .none,
-
-      glyph {
-        contents: refresh
-      }
-    }
+    children: cancel,
 
     cancel = frame : buttons.iconButton {
       meta: {label: "Cancel"},
@@ -1340,12 +1324,18 @@ export transferFailed = frame : transferRow {
   }
 
   actions {
+    overrides: [insert(retry, after = .nil)],
+
     cancel {
       meta: {label: "Dismiss"}
     }
+  }
 
-    retry {
-      display: .visible
+  retry = frame : buttons.iconButton {
+    meta: {label: "Retry"},
+
+    glyph {
+      contents: refresh
     }
   }
 }

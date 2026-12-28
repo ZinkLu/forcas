@@ -748,33 +748,35 @@ export terminalConnecting = frame {
   },
   fill: c.terminal.bg,
   padding: 16px,
-  children: [message, retry],
+  children: message,
 
   message = text : t.caption {
     fill: opacity(c.terminal.ink, 76%),
     contents: "Connecting…"
   }
+}
 
-  retry = frame {
-    width: 84px,
-    height: 28px,
-    display: .none,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    fill: c.terminal.control,
-    border: {color: c.terminal.overlay-edge, width: 0.5px},
-    corner-radius: l.radius.sm,
-    padding: [0px, 12px],
-    children: label,
+reconnectButton = frame {
+  left: 1960px,
+  top: 776px,
+  width: 84px,
+  height: 28px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: c.terminal.control,
+  border: {color: c.terminal.overlay-edge, width: 0.5px},
+  corner-radius: l.radius.sm,
+  padding: [0px, 12px],
+  children: label,
 
-    label = text : t.captionMedium {
-      fill: c.terminal.ink,
-      contents: "Reconnect",
-      align: .center
-    }
+  label = text : t.captionMedium {
+    fill: c.terminal.ink,
+    contents: "Reconnect",
+    align: .center
   }
 }
 
 export terminalDisconnected = frame : terminalConnecting {
+  overrides: [insert(retry, after = terminalConnecting.message)],
   doc: "Reconnect after remote disconnection.",
   left: 1264px,
   top: 776px,
@@ -783,9 +785,7 @@ export terminalDisconnected = frame : terminalConnecting {
     contents: "Connection lost"
   }
 
-  retry {
-    display: .visible
-  }
+  retry = frame : reconnectButton {}
 }
 
 // Disable Copy without a selection and Paste without control.
@@ -1087,7 +1087,11 @@ export terminalRetryRequired = frame : terminalReconnecting {
   top: 2184px,
 
   notice {
-    overrides: [remove(terminalReconnecting.notice.reason)],
+    padding-right: 4px,
+    overrides: [
+      remove(terminalReconnecting.notice.reason),
+      insert(retry, after = terminalConnecting.message)
+    ],
 
     symbolGlyph {
       contents: info
@@ -1096,13 +1100,9 @@ export terminalRetryRequired = frame : terminalReconnecting {
     message {
       contents: "Connection lost"
     }
-
-    padding-right: 4px,
-
-    retry {
-      display: .visible
-    }
   }
+
+  retry = frame : reconnectButton {}
 }
 
 export terminalReadOnly = frame : terminalReconnecting {

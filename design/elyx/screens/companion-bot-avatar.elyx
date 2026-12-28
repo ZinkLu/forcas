@@ -46,22 +46,11 @@ export botRowContextEditDelete = frame : main.companionMain {
     top: 116px,
     ignore-stack: .true,
 
-    menuEditAvatar {
-      overrides: [insert(highlight, after = .nil)]
-    }
+    @with-variant(deletion.menus.menuRow)
+    menuNewChat {}
 
-    menuNewChat {
-      overrides: [remove(deletion.menus.menuRowActive.lens)]
-    }
-
-    highlight = frame : glass.rowSelection {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true,
-      filter[0].visible: .false
-    }
+    @with-variant(deletion.menus.menuRowActive)
+    menuEditAvatar {}
   }
 }
 

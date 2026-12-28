@@ -27,6 +27,8 @@ export glassTierMatrix = frame {
 // 1:1 material details for both navigation widths.
 @variants(railDetail)
 sidebarDetail = frame {
+  left: 320px,
+  top: 3200px,
   width: 384px,
   height: 248px,
   layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
@@ -46,7 +48,7 @@ sidebarDetail = frame {
   corner-radius: l.radius.window,
   corner-smoothing: 0.6,
   overflow: .clip,
-  children: [backing, sidebar, icons, paper],
+  children: [backing, sidebar, paper],
 
   backing = frame : glass.sidebarLens {
     left: 0px,
@@ -80,27 +82,6 @@ sidebarDetail = frame {
               }
             }
           }
-        }
-      }
-    }
-  }
-
-  icons = frame : rail.iconRailBots {
-    overrides: [remove(rail.iconRailBots.bottomActions)],
-    height: 100%,
-    display: .none,
-    layout.grid.rows: [44px, .auto, 1fr],
-
-    level1Stack {
-      overrides: [
-        remove(rail.iconRailBots.level1Stack.item3Idle),
-        remove(rail.iconRailBots.level1Stack.item4Idle),
-        remove(rail.iconRailBots.level1Stack.addBtn)
-      ],
-
-      item1Active {
-        activeLens {
-          filter[0].visible: .false
         }
       }
     }
@@ -166,7 +147,12 @@ sidebarDetail = frame {
 }
 
 railDetail = frame : sidebarDetail {
-  overrides: [remove(sidebarDetail.sidebar)],
+  left: 752px,
+  top: 3200px,
+  overrides: [
+    remove(sidebarDetail.sidebar),
+    insert(icons, after = sidebarDetail.backing)
+  ],
   width: 180px,
   layout.grid.columns: [36px, 1fr],
 
@@ -174,8 +160,24 @@ railDetail = frame : sidebarDetail {
     width: l.size.rail-w
   }
 
-  icons {
-    display: .visible
+  icons = frame : rail.iconRailBots {
+    overrides: [remove(rail.iconRailBots.bottomActions)],
+    height: 100%,
+    layout.grid.rows: [44px, .auto, 1fr],
+
+    level1Stack {
+      overrides: [
+        remove(rail.iconRailBots.level1Stack.item3Idle),
+        remove(rail.iconRailBots.level1Stack.item4Idle),
+        remove(rail.iconRailBots.level1Stack.addBtn)
+      ],
+
+      item1Active {
+        activeLens {
+          filter[0].visible: .false
+        }
+      }
+    }
   }
 }
 
@@ -195,11 +197,15 @@ liquid = frame {
     layout.stack.item-gap: 20px,
     layout.stack.justify-content: .center,
     overrides: [
-      insert(sidebarDetail, after = .nil),
-      insert(railDetail, after = sidebarDetail),
+      insert(wide, after = .nil),
+      insert(narrow, after = wide),
       remove(desktop.menuPreview.bar),
       remove(desktop.menuPreview.notchAnchor)
-    ]
+    ],
+
+    wide = frame : sidebarDetail {}
+
+    narrow = frame : railDetail {}
   }
 
   attached = frame {
@@ -352,13 +358,13 @@ frost = frame : liquid {
   meta: {tier: "frost"},
 
   shells {
-    sidebarDetail {
+    wide {
       backing {
         fill[0].color: opacity(c.surface.sidebar, 86%)
       }
     }
 
-    railDetail {
+    narrow {
       backing {
         fill[0].color: opacity(c.surface.sidebar, 86%)
       }
@@ -486,7 +492,7 @@ solid = frame : liquid {
   meta: {tier: "solid"},
 
   shells {
-    sidebarDetail {
+    wide {
       backing {
         fill[0].color: opacity(c.surface.sidebar, 100%),
         border[0].color: c.border.strong,
@@ -499,7 +505,7 @@ solid = frame : liquid {
       }
     }
 
-    railDetail {
+    narrow {
       backing {
         fill[0].color: opacity(c.surface.sidebar, 100%),
         border[0].color: c.border.strong,

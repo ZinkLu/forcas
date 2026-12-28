@@ -1156,9 +1156,7 @@ export bezelFilletRight = boolean : bezelFillet {
 // ---------------------------------------------------------------------------------------------
 @variants(
   hardwareIslandHover,
-  hardwareIslandPaging,
   hardwareIslandUsage,
-  hardwareIslandCritical,
   hardwareIslandIdle,
   hardwareIslandNeedsYou,
   hardwareIslandMax
@@ -1231,52 +1229,40 @@ export hardwareIsland = frame {
     height: 100%,
     layout: {stack: {justify-content: .end, align-items: .center}},
     padding: [0px, 12px, 0px, 8px],
-    children: [workers, usage, pages],
+    children: workers,
 
     workers = frame : workerSlotBlack {}
-
-    usage = frame : usageRowBlack {
-      display: .none
-    }
-
-    pages = frame : pageDotsBlack {
-      left: .auto,
-      top: 11.5px,
-      right: 4.5px,
-      display: .none,
-      ignore-stack: .true
-    }
   }
 }
 
 // Hover adds the page dots inside the trailing padding. Nothing moves.
+@variants(hardwareIslandPaging)
 export hardwareIslandHover = frame : hardwareIsland {
   left: 672px,
   top: 784px,
 
   rightWing {
-    pages {
-      display: .visible
-    }
+    overrides: [insert(pages, after = hardwareIsland.rightWing.workers)]
+  }
+
+  pages = frame : pageDotsBlack {
+    left: .auto,
+    top: 11.5px,
+    right: 4.5px,
+    ignore-stack: .true
   }
 }
 
 // Halfway through a page turn. The width grows first, then the pages roll by one notch height
 // and fade at the clip edge, so no ring is ever cut at the side.
-export hardwareIslandPaging = frame : hardwareIsland {
+export hardwareIslandPaging = frame : hardwareIslandHover {
   left: 1024px,
   top: 784px,
   width: 376px,
 
   rightWing {
-    usage {
-      left: .auto,
-      top: 22px,
-      right: 12px,
-      opacity: 0.64,
-      ignore-stack: .true,
-      display: .visible
-    }
+    overflow: .clip,
+    overrides: [insert(usage, after = hardwareIsland.rightWing.workers)],
 
     workers {
       left: .auto,
@@ -1285,44 +1271,56 @@ export hardwareIslandPaging = frame : hardwareIsland {
       opacity: 0.48,
       ignore-stack: .true
     }
+  }
 
-    overflow: .clip,
-
-    pages {
-      display: .visible
-    }
+  usage = frame : usageRowBlack {
+    left: .auto,
+    top: 22px,
+    right: 12px,
+    opacity: 0.64,
+    ignore-stack: .true
   }
 }
 
+@variants(hardwareIslandUsageHover, hardwareIslandCritical)
 export hardwareIslandUsage = frame : hardwareIsland {
   left: 1440px,
   top: 784px,
   width: 376px,
 
   rightWing {
-    overrides: [remove(hardwareIsland.rightWing.workers)],
+    overrides: [
+      remove(hardwareIsland.rightWing.workers),
+      insert(usage, after = .nil)
+    ]
+  }
 
-    @with-variant(pageDotsBlackSecond)
-    pages {}
+  usage = frame : usageRowBlack {}
+}
 
-    usage {
-      display: .visible
-    }
+export hardwareIslandUsageHover = frame : hardwareIslandUsage {
+  left: 1440px,
+  top: 888px,
+
+  rightWing {
+    overrides: [insert(pages, after = hardwareIslandUsage.usage)]
+  }
+
+  pages = frame : pageDotsBlackSecond {
+    left: .auto,
+    top: 11.5px,
+    right: 4.5px,
+    ignore-stack: .true
   }
 }
 
-export hardwareIslandCritical = frame : hardwareIsland {
+export hardwareIslandCritical = frame : hardwareIslandUsage {
   left: 1856px,
   top: 784px,
-  width: 376px,
 
   rightWing {
-    overrides: [remove(hardwareIsland.rightWing.workers)],
-
     @with-variant(usageRowBlackCritical)
-    usage {
-      display: .visible
-    }
+    usage {}
   }
 }
 
@@ -1526,7 +1524,7 @@ export menuBarNotch = frame {
     height: dock.edge,
     layout: {stack: {align-items: .center, item-gap: 8px}},
     padding: [0px, 12px],
-    children: [bots, rule, workers, usage, pages],
+    children: [bots, rule, workers],
 
     bots = frame : botStack {}
 
@@ -1537,18 +1535,6 @@ export menuBarNotch = frame {
     }
 
     workers = frame : workerSlot {}
-
-    usage = frame : usageRow {
-      display: .none
-    }
-
-    pages = frame : pageDots {
-      left: .auto,
-      top: 9.5px,
-      right: 4.5px,
-      display: .none,
-      ignore-stack: .true
-    }
   }
 }
 
@@ -1558,9 +1544,14 @@ export menuBarNotchHover = frame : menuBarNotch {
   top: 992px,
 
   content {
-    pages {
-      display: .visible
-    }
+    overrides: [insert(pages, after = menuBarNotch.content.workers)]
+  }
+
+  pages = frame : pageDots {
+    left: .auto,
+    top: 9.5px,
+    right: 4.5px,
+    ignore-stack: .true
   }
 }
 
@@ -1571,12 +1562,13 @@ export menuBarNotchUsage = frame : menuBarNotch {
   width: 176px,
 
   content {
-    overrides: [remove(menuBarNotch.content.workers)],
-
-    usage {
-      display: .visible
-    }
+    overrides: [
+      remove(menuBarNotch.content.workers),
+      insert(usage, after = menuBarNotch.content.rule)
+    ]
   }
+
+  usage = frame : usageRow {}
 }
 
 export menuBarNotchIdle = frame : menuBarNotch {
@@ -1614,7 +1606,6 @@ export menuBarNotchNeedsYou = frame : menuBarNotch {
 @variants(
   topEdgeNotchHover,
   topEdgeNotchUsage,
-  topEdgeNotchCritical,
   topEdgeNotchIdle,
   topEdgeNotchNeedsYou,
   topEdgeNotchUnread,
@@ -1637,7 +1628,7 @@ export topEdgeNotch = frame {
   height: dock.edge,
   layout: {stack: {align-items: .center, item-gap: 8px}},
   padding: [0px, 12px],
-  children: [lens, bots, rule, workers, usage, pages],
+  children: [lens, bots, rule, workers],
 
   // The glass runs 8 pt past the bezel and is clipped there, so the flat side has no rim, no
   // highlight and no shadow. The other sides leave 16 pt for the shadow.
@@ -1676,53 +1667,40 @@ export topEdgeNotch = frame {
   }
 
   workers = frame : workerSlot {}
-
-  usage = frame : usageRow {
-    display: .none
-  }
-
-  pages = frame : pageDots {
-    left: .auto,
-    top: 9.5px,
-    right: 4.5px,
-    display: .none,
-    ignore-stack: .true
-  }
 }
 
 export topEdgeNotchHover = frame : topEdgeNotch {
   left: 496px,
   top: 1096px,
+  overrides: [insert(pages, after = topEdgeNotch.workers)],
 
-  pages {
-    display: .visible
+  pages = frame : pageDots {
+    left: .auto,
+    top: 9.5px,
+    right: 4.5px,
+    ignore-stack: .true
   }
 }
 
+@variants(topEdgeNotchCritical)
 export topEdgeNotchUsage = frame : topEdgeNotch {
-  overrides: [remove(topEdgeNotch.workers)],
   left: 712px,
   top: 1096px,
   width: 160px,
+  overrides: [
+    remove(topEdgeNotch.workers),
+    insert(usage, after = topEdgeNotch.rule)
+  ],
 
-  @with-variant(pageDotsSecond)
-  pages {}
-
-  usage {
-    display: .visible
-  }
+  usage = frame : usageRow {}
 }
 
-export topEdgeNotchCritical = frame : topEdgeNotch {
-  overrides: [remove(topEdgeNotch.workers)],
+export topEdgeNotchCritical = frame : topEdgeNotchUsage {
   left: 928px,
   top: 1096px,
-  width: 160px,
 
   @with-variant(usageRowCritical)
-  usage {
-    display: .visible
-  }
+  usage {}
 }
 
 export topEdgeNotchIdle = frame : topEdgeNotch {
@@ -1820,20 +1798,20 @@ export bottomEdgeNotch = frame : topEdgeNotch {
 }
 
 export bottomEdgeNotchUsage = frame : bottomEdgeNotch {
-  overrides: [remove(topEdgeNotch.workers)],
   left: 520px,
   top: 1208px,
   width: 160px,
+  overrides: [
+    remove(topEdgeNotch.workers),
+    insert(usage, after = topEdgeNotch.rule)
+  ],
 
-  usage {
-    display: .visible
-  }
+  usage = frame : usageRow {}
 }
 
 // Vertical on the left and right edges: Bots above, the slot below.
 @variants(
   rightEdgeNotchHover,
-  rightEdgeNotchPaging,
   rightEdgeNotchUsage,
   rightEdgeNotchIdle,
   rightEdgeNotchNeedsYou,
@@ -1854,7 +1832,7 @@ export rightEdgeNotch = frame {
   height: 104px,
   layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
   padding: [12px, 0px],
-  children: [lens, bots, rule, workers, usage, pages],
+  children: [lens, bots, rule, workers],
 
   lens = frame {
     left: -16px,
@@ -1894,31 +1872,25 @@ export rightEdgeNotch = frame {
   }
 
   workers = frame : workerColumn {}
+}
 
-  usage = frame : usageColumn {
-    display: .none
-  }
+// The dots sit in the 6 pt gutter on the bezel side, level with the middle of the slot.
+// On the left edge that is 1.5 pt from the left.
+@variants(rightEdgeNotchPaging)
+export rightEdgeNotchHover = frame : rightEdgeNotch {
+  left: 512px,
+  top: 1312px,
+  overrides: [insert(pages, after = rightEdgeNotch.workers)],
 
-  // The dots sit in the 6 pt gutter on the bezel side, level with the middle of the slot.
   pages = frame : pageDots {
     left: .auto,
     top: 76px,
     right: 1.5px,
-    display: .none,
     ignore-stack: .true
   }
 }
 
-export rightEdgeNotchHover = frame : rightEdgeNotch {
-  left: 512px,
-  top: 1312px,
-
-  pages {
-    display: .visible
-  }
-}
-
-export rightEdgeNotchPaging = frame : rightEdgeNotch {
+export rightEdgeNotchPaging = frame : rightEdgeNotchHover {
   left: 744px,
   top: 1312px,
   height: 160px,
@@ -1928,8 +1900,7 @@ export rightEdgeNotchPaging = frame : rightEdgeNotch {
   ],
 
   pages {
-    top: 102.5px,
-    display: .visible
+    top: 102.5px
   }
 
   turning = frame {
@@ -1955,19 +1926,29 @@ export rightEdgeNotchPaging = frame : rightEdgeNotch {
   }
 }
 
+@variants(rightEdgeNotchUsageHover)
 export rightEdgeNotchUsage = frame : rightEdgeNotch {
-  overrides: [remove(rightEdgeNotch.workers)],
   left: 976px,
   top: 1312px,
   height: 160px,
+  overrides: [
+    remove(rightEdgeNotch.workers),
+    insert(usage, after = rightEdgeNotch.rule)
+  ],
 
-  @with-variant(pageDotsSecond)
-  pages {
-    top: 102.5px
-  }
+  usage = frame : usageColumn {}
+}
 
-  usage {
-    display: .visible
+export rightEdgeNotchUsageHover = frame : rightEdgeNotchUsage {
+  left: 2320px,
+  top: 1312px,
+  overrides: [insert(pages, after = rightEdgeNotchUsage.usage)],
+
+  pages = frame : pageDotsSecond {
+    left: .auto,
+    top: 102.5px,
+    right: 1.5px,
+    ignore-stack: .true
   }
 }
 
@@ -2033,22 +2014,18 @@ export leftEdgeNotch = frame : rightEdgeNotch {
     left: 0px,
     right: -16px
   }
-
-  pages {
-    left: 1.5px,
-    right: .auto
-  }
 }
 
 export leftEdgeNotchUsage = frame : leftEdgeNotch {
-  overrides: [remove(rightEdgeNotch.workers)],
   left: 2088px,
   top: 1312px,
   height: 160px,
+  overrides: [
+    remove(rightEdgeNotch.workers),
+    insert(usage, after = rightEdgeNotch.rule)
+  ],
 
-  usage {
-    display: .visible
-  }
+  usage = frame : usageColumn {}
 }
 
 // Free of every edge, but still a notch: release docks it on the nearest edge. Shown while the

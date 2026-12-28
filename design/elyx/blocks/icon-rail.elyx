@@ -907,17 +907,7 @@ export railPopupBotForcass = frame : menus.floatingPanel {
     },
     corner-radius: lengthTokens.radius.row,
     padding: [0px, 4px, 0px, 8px],
-    children: [selection, bIco, bTitle, addBtn],
-
-    selection = frame : glass.rowSelection {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      display: .none,
-      ignore-stack: .true,
-      filter[0].visible: .false
-    }
+    children: [bIco, bTitle, addBtn],
 
     bIco = asset {
       width: lengthTokens.size.icon,
@@ -991,6 +981,15 @@ export railPopupBotForcass = frame : menus.floatingPanel {
   panel {}
 }
 
+// The Main Chat is the open chat.
+export popHeaderSelection = frame : glass.rowSelection {
+  left: 2264px,
+  top: 792px,
+  width: 100%,
+  height: 100%,
+  filter[0].visible: .false
+}
+
 export railPopupBotMainChat = frame : railPopupBotForcass {
   doc: "The Main Chat is open, so the header carries the selection. It never repeats as a row below.",
   meta: {chatList: "side chats", mainChat: "header", selectedChat: "main"},
@@ -1003,13 +1002,17 @@ export railPopupBotMainChat = frame : railPopupBotForcass {
   }
 
   popHeader {
+    overrides: [insert(selection, after = .nil)],
+
     bIco {
       fill[0].color: colorTokens.accent.primary
     }
+  }
 
-    selection {
-      display: .visible
-    }
+  selection = frame : popHeaderSelection {
+    left: 0px,
+    top: 0px,
+    ignore-stack: .true
   }
 }
 

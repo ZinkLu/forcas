@@ -2735,7 +2735,7 @@ export rowLaunchStates = frame {
 }
 
 // The picture a Bot got in Bot Avatar, in place of the mark.
-avatarMascot = frame {
+export mascotPicture = frame {
   left: 2192px,
   top: 4972px,
   width: l.size.avatar,
@@ -2743,9 +2743,9 @@ avatarMascot = frame {
   border: {color: c.border.strong, width: l.size.hairline},
   corner-radius: l.radius.avatar,
   overflow: .clip,
-  children: image,
+  children: picture,
 
-  image = asset {
+  picture = asset {
     width: 100%,
     height: 100%,
     contents: mascotF1
@@ -3207,8 +3207,8 @@ export createBotDressed = frame : createBotAgent {
     }
   }
 
-  mascot = frame : avatarMascot {
-    image {
+  mascot = frame : mascotPicture {
+    picture {
       contents: dressedF1
     }
   }
@@ -3297,7 +3297,7 @@ export createBotWithAvatar = frame : createBotNamed {
     }
   }
 
-  mascot = frame : avatarMascot {}
+  mascot = frame : mascotPicture {}
 }
 
 export createBotBusy = frame : createBotNamed {

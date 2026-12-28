@@ -137,24 +137,11 @@ export activityStack = frame {
   border: {color: c.border.hairline, width: l.size.hairline},
   corner-radius: l.radius.pill,
   padding: [0px, 4px],
-  children: [steps, failure],
+  children: steps,
 
   steps = frame {
     layout: {stack: {align-items: .center, item-gap: -5px}},
-    children: [earlier, s1, s2, s3, s4, s5, s6, s7, s8],
-
-    earlier = frame {
-      height: 20px,
-      display: .none,
-      layout: {stack: {align-items: .center}},
-      padding: [0px, 9px, 0px, 4px],
-      children: count,
-
-      count = text : t.microMediumTabular {
-        fill: c.ink.tertiary,
-        contents: "+14"
-      }
-    }
+    children: [s1, s2, s3, s4, s5, s6, s7, s8],
 
     s1 = frame : activityStep {}
 
@@ -199,12 +186,6 @@ export activityStack = frame {
         contents: run
       }
     }
-  }
-
-  failure = text : t.microTabular {
-    display: .none,
-    fill: opacity(c.accent.error, 48%),
-    contents: "1 failed"
   }
 }
 
@@ -282,18 +263,20 @@ export activityStackWriting = frame : activityStack {
 }
 
 export activityStackFailed = frame : activityStack {
+  overrides: [insert(failure, after = activityStack.steps)],
   doc: "Unrecovered failure stays visible on the strip as micro, low-opacity text that never competes with chat copy.",
   left: 1200px,
   top: 400px,
   padding-right: 8px,
 
-  failure {
-    display: .visible
-  }
-
   steps {
     @with-variant(activityStepFailed)
     s8 {}
+  }
+
+  failure = text : t.microTabular {
+    fill: opacity(c.accent.error, 48%),
+    contents: "1 failed"
   }
 }
 
@@ -352,7 +335,8 @@ export activityStackLong = frame : activityStack {
   steps {
     overrides: [
       insert(s9, after = activityStack.steps.s8),
-      insert(s10, after = s9)
+      insert(s10, after = s9),
+      insert(earlier, after = .nil)
     ],
 
     s1 {
@@ -396,10 +380,6 @@ export activityStackLong = frame : activityStack {
         contents: subagent
       }
     }
-
-    earlier {
-      display: .visible
-    }
   }
 
   s9 = frame : activityStep {
@@ -411,6 +391,18 @@ export activityStackLong = frame : activityStack {
   s10 = frame : activityStep {
     glyph {
       contents: run
+    }
+  }
+
+  earlier = frame {
+    height: 20px,
+    layout: {stack: {align-items: .center}},
+    padding: [0px, 9px, 0px, 4px],
+    children: count,
+
+    count = text : t.microMediumTabular {
+      fill: c.ink.tertiary,
+      contents: "+14"
     }
   }
 }
@@ -644,19 +636,7 @@ export activityEvent = frame {
 
       result = frame {
         layout: {stack: {align-items: .center, item-gap: 8px}},
-        children: [added, removed, detail, disclosure],
-
-        added = text : t.captionTabular {
-          display: .none,
-          fill: c.accent.diff-add-ink,
-          contents: "+18"
-        }
-
-        removed = text : t.captionTabular {
-          display: .none,
-          fill: c.accent.diff-del-ink,
-          contents: "−6"
-        }
+        children: [detail, disclosure],
 
         detail = text : t.captionTabular {
           contents: "312 lines"
@@ -985,15 +965,11 @@ export activityEdit = frame : activityEvent {
   content {
     line {
       result {
-        overrides: [remove(activityEvent.content.line.result.detail)],
-
-        added {
-          display: .visible
-        }
-
-        removed {
-          display: .visible
-        }
+        overrides: [
+          remove(activityEvent.content.line.result.detail),
+          insert(added, after = .nil),
+          insert(removed, after = added)
+        ],
 
         disclosure {
           display: .visible
@@ -1014,6 +990,16 @@ export activityEdit = frame : activityEvent {
         contents: edit
       }
     }
+  }
+
+  added = text : t.captionTabular {
+    fill: c.accent.diff-add-ink,
+    contents: "+18"
+  }
+
+  removed = text : t.captionTabular {
+    fill: c.accent.diff-del-ink,
+    contents: "−6"
   }
 }
 
@@ -1822,18 +1808,8 @@ export activityStackFailedOpen = frame : activityStackOpen {
     }
   }
 
-  strip {
-    padding-right: 8px,
-
-    failure {
-      display: .visible
-    }
-
-    steps {
-      @with-variant(activityStepFailed)
-      s8 {}
-    }
-  }
+  @with-variant(activityStackFailed)
+  strip {}
 
   output = frame : activityOutputFailed {
     doc: .nil,
