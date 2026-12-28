@@ -12,12 +12,12 @@ import "blocks/new-task-panel.elyx" as add
 import "blocks/terminal-follow.elyx" as terminalBlock
 import "blocks/icon-rail.elyx" as railBlock
 import "blocks/window-shell.elyx" as shell
+import "screens/companion-main.elyx" as main
 
-@variants(minimalCompanionHoverBot)
-export minimalCompanionZen = frame : shell.windowShellMinimal {
-  doc: "Toggle the sidebar with Control–Command–S. The rail is 36 pt and the chat grows to 684 pt. The toggle keeps its place in the bottom-left corner.",
-  left: 320px,
-  top: 80px,
+// The rail beside an empty chat. Each state adds its own rows.
+export minimalCompanion = frame : shell.windowShellMinimal {
+  left: 2440px,
+  top: 1712px,
   overrides: [
     insert(leftRail, after = shell.windowShell.windowMaterial),
     insert(paper, after = leftRail)
@@ -27,10 +27,22 @@ export minimalCompanionZen = frame : shell.windowShellMinimal {
 
   paper = frame : shell.chatSheet {
     width: 100%,
-    height: 100%,
+    height: 100%
+  }
+}
 
+// The same chat as companionMain, so collapsing the sidebar changes nothing but the width.
+@variants(minimalCompanionHoverBot)
+export minimalCompanionZen = frame : minimalCompanion {
+  doc: "Toggle the sidebar with Control–Command–S. The rail is 36 pt and the chat grows to 684 pt. The toggle keeps its place in the bottom-left corner.",
+  left: 320px,
+  top: 80px,
+
+  paper {
     composerDock {
-      @with-variant(composerBlock.composerStreamingEmpty)
+      overrides: [insert(queue, after = .nil)],
+
+      @with-variant(composerBlock.composerStreaming)
       activeComposer {}
     }
 
@@ -38,39 +50,43 @@ export minimalCompanionZen = frame : shell.windowShellMinimal {
       overrides: [
         insert(msgUser, after = .nil),
         insert(trail, after = msgUser),
-        insert(liquidStream, after = trail)
+        insert(workerResult, after = trail),
+        insert(trailAfter, after = workerResult),
+        insert(inlineVisualSlot, after = trailAfter),
+        insert(liquidStream, after = inlineVisualSlot),
+        insert(workingBar, after = liquidStream)
       ]
     }
   }
 
   msgUser = frame : messages.userMessage {
-    width: 100%,
-
-    bubble {
-      msgText {
-        contents: "Collapse the sidebar to icons. Fold thoughts and commands into one strip and fade in new text."
-      }
-    }
+    width: 100%
   }
 
-  trail = frame : activity.activityStackWriting {
+  trail = frame : activity.activityStack {
     doc: .nil
   }
 
-  liquidStream = frame : messages.streamingTextLiquidInk {
-    width: 624px,
+  workerResult = frame : main.companionMain.workerResult {}
 
-    settledLine {
-      contents: "The rail is now 36 pt wide. A gray dot marks unread chats on each avatar."
-    }
+  trailAfter = frame : main.companionMain.trailAfter {}
+
+  inlineVisualSlot = frame : main.companionMain.inlineVisualSlot {}
+
+  liquidStream = frame : messages.streamingTextLiquidInk {
+    width: 624px
   }
+
+  workingBar = frame : main.companionMain.workingBar {}
+
+  queue = frame : main.companionMain.personal {}
 }
 
 export minimalCompanionHoverBot = frame : minimalCompanionZen {
   doc: "Click a Bot to open its Main Chat. Hover or focus it to list its side chats. The Main Chat and Workers are not listed.",
   left: 1380px,
   top: 80px,
-  overrides: [insert(hoverPopupBot, after = minimalCompanionZen.paper)],
+  overrides: [insert(hoverPopupBot, after = minimalCompanion.paper)],
 
   hoverPopupBot = frame : railBlock.railPopupBotForcass {
     left: 40px,
@@ -81,17 +97,18 @@ export minimalCompanionHoverBot = frame : minimalCompanionZen {
 
 // The project conversation behind the rail panels.
 @variants(minimalCompanionCreateProject, minimalCompanionCreateLocked)
-export minimalCompanionHoverProjects = frame : minimalCompanionZen {
+export minimalCompanionHoverProjects = frame : minimalCompanion {
   doc: "Hover the project, then the plus beside feat/notch. The list and the launch panel float over the conversation without moving it.",
   left: 320px,
   top: 896px,
   overrides: [
-    insert(hoverPopupLevel1, after = minimalCompanionZen.paper),
+    insert(hoverPopupLevel1, after = minimalCompanion.paper),
     insert(hoverPopupLevel2, after = hoverPopupLevel1)
   ],
 
   paper {
     composerDock {
+      @with-variant(composerBlock.composerStreamingEmpty)
       activeComposer {
         toolbarRow {
           leftTools {
@@ -103,12 +120,7 @@ export minimalCompanionHoverProjects = frame : minimalCompanionZen {
     }
 
     conversationStream {
-      overrides: [
-        insert(live, after = .nil),
-        remove(minimalCompanionZen.liquidStream),
-        remove(minimalCompanionZen.trail),
-        remove(minimalCompanionZen.msgUser)
-      ]
+      overrides: [insert(live, after = .nil)]
     }
 
     @with-variant(headerBlock.sheetHeaderWorktreeAgent)
@@ -158,17 +170,17 @@ export minimalCompanionHoverProjects = frame : minimalCompanionZen {
 }
 
 @variants(minimalCompanionCreateTerminal)
-export minimalCompanionHoverTerm = frame : minimalCompanionZen {
+export minimalCompanionHoverTerm = frame : minimalCompanion {
   doc: "Open lab-1 from the rail to switch terminals. Active terminals have no activity dot.",
   left: 320px,
   top: 1712px,
-  overrides: [insert(hoverPopupHost, after = minimalCompanionZen.paper)],
+  overrides: [insert(hoverPopupHost, after = minimalCompanion.paper)],
 
   paper {
     overrides: [
       insert(wildTerm, after = shell.chatSheet.sheetTopBar),
-      remove(shell.chatSheet.composerDock),
-      remove(shell.chatSheet.conversationStream)
+      remove(shell.chatSheet.conversationStream),
+      remove(shell.chatSheet.composerDock)
     ],
     fill[0].color: colorTokens.terminal.bg,
     layout.grid.rows: [44px, 1fr],
@@ -207,7 +219,7 @@ export minimalCompanionCreateBot = frame : minimalCompanionZen {
   },
   left: 4560px,
   top: 80px,
-  overrides: [insert(create, after = minimalCompanionZen.paper)],
+  overrides: [insert(create, after = minimalCompanion.paper)],
 
   leftRail {
     level1Stack {
@@ -237,9 +249,9 @@ export minimalCompanionCreateProject = frame : minimalCompanionHoverProjects {
   left: 1380px,
   top: 896px,
   overrides: [
-    insert(create, after = minimalCompanionZen.paper),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel1),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel2)
+    insert(create, after = minimalCompanion.paper),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel2),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel1)
   ],
 
   leftRail {
@@ -262,9 +274,9 @@ export minimalCompanionCreateLocked = frame : minimalCompanionHoverProjects {
   left: 2440px,
   top: 896px,
   overrides: [
-    insert(create, after = minimalCompanionZen.paper),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel1),
-    remove(minimalCompanionHoverProjects.hoverPopupLevel2)
+    insert(create, after = minimalCompanion.paper),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel2),
+    remove(minimalCompanionHoverProjects.hoverPopupLevel1)
   ],
 
   leftRail {
@@ -276,9 +288,16 @@ export minimalCompanionCreateLocked = frame : minimalCompanionHoverProjects {
 
   create = frame : add.launchNewWorktree {
     left: 40px,
-    top: 172px,
+    top: 132px,
     ignore-stack: .true,
-    overrides: [insert(projectField, after = add.menus.floatingPanel.panel)],
+    overrides: [
+      insert(projectsTabSeg, after = add.menus.floatingPanel.panel),
+      insert(projectField, after = projectsTabSeg)
+    ],
+
+    projectsTabSeg = frame : add.projectsTabs {
+      width: 100%
+    }
 
     projectField = frame : add.railProject {
       width: 100%
@@ -298,7 +317,7 @@ export minimalCompanionCreateTerminal = frame : minimalCompanionHoverTerm {
   left: 1380px,
   top: 1712px,
   overrides: [
-    insert(create, after = minimalCompanionZen.paper),
+    insert(create, after = minimalCompanion.paper),
     remove(minimalCompanionHoverTerm.hoverPopupHost)
   ],
 
@@ -318,38 +337,20 @@ export minimalCompanionCreateTerminal = frame : minimalCompanionHoverTerm {
 }
 
 // The rail follows the same rule as the sidebar: the avatar is the Main Chat, the popup lists side chats.
-export minimalCompanionMainChat = frame : minimalCompanionZen {
+export minimalCompanionMainChat = frame : minimalCompanion {
   doc: "Click the avatar, or the popup header, to open the Main Chat. The header carries the selection and only side chats follow it.",
   meta: {chat: "main", click: "Bot avatar or popup header", sideChats: 3},
   left: 2440px,
   top: 80px,
-  overrides: [insert(chats, after = minimalCompanionZen.paper)],
+  overrides: [insert(chats, after = minimalCompanion.paper)],
 
   paper {
-    composerDock {
-      @with-variant(composerBlock.composerIdle)
-      activeComposer {}
-    }
-
     conversationStream {
-      liquidStream {
-        overrides: [remove(messages.streamingTextLiquidInk.activeRevealLine)],
-
-        settledLine {
-          contents: "Two items. The scroll fix needs your review, and the app needs a signed build."
-        }
-      }
-
-      @with-variant(activity.activityStack)
-      trail {}
-
-      msgUser {
-        bubble {
-          msgText {
-            contents: "What is left before the release?"
-          }
-        }
-      }
+      overrides: [
+        insert(msgUser, after = .nil),
+        insert(trail, after = msgUser),
+        insert(answer, after = trail)
+      ]
     }
 
     @with-variant(headerBlock.sheetHeaderBotMain)
@@ -360,14 +361,26 @@ export minimalCompanionMainChat = frame : minimalCompanionZen {
     }
   }
 
-  leftRail {
-    level1Stack {
-      item1Active {
-        meta: {help: "forcass · Unread"},
+  msgUser = frame : messages.userMessage {
+    width: 100%,
 
-        @with-variant(badges.avatarRailUnread)
-        avatarBox {}
+    bubble {
+      msgText {
+        contents: "What is left before the release?"
       }
+    }
+  }
+
+  trail = frame : activity.activityStack {
+    doc: .nil
+  }
+
+  answer = frame : messages.streamingTextLiquidInk {
+    width: 624px,
+    overrides: [remove(messages.streamingTextLiquidInk.activeRevealLine)],
+
+    settledLine {
+      contents: "Two items. The scroll fix needs your review, and the app needs a signed build."
     }
   }
 
@@ -378,30 +391,23 @@ export minimalCompanionMainChat = frame : minimalCompanionZen {
   }
 }
 
-export minimalCompanionMainOnly = frame : minimalCompanionZen {
+export minimalCompanionMainOnly = frame : minimalCompanionMainChat {
   doc: "infra-watch has no side chats, so its popup is only the Bot’s name and +.",
   meta: {chat: "main", click: "Bot avatar or popup header", sideChats: 0},
   left: 3500px,
   top: 80px,
-  overrides: [insert(chats, after = minimalCompanionZen.paper)],
+  overrides: [
+    insert(chats, after = minimalCompanion.paper),
+    remove(minimalCompanionMainChat.chats)
+  ],
 
   paper {
-    composerDock {
-      @with-variant(composerBlock.composerIdle)
-      activeComposer {}
-    }
-
     conversationStream {
-      liquidStream {
-        overrides: [remove(messages.streamingTextLiquidInk.activeRevealLine)],
-
+      answer {
         settledLine {
           contents: "The build passed. No alerts since 21:14."
         }
       }
-
-      @with-variant(activity.activityStack)
-      trail {}
 
       msgUser {
         bubble {
@@ -412,13 +418,9 @@ export minimalCompanionMainOnly = frame : minimalCompanionZen {
       }
     }
 
-    @with-variant(headerBlock.sheetHeaderBotMain)
     sheetTopBar {
       actionCluster {
-        overrides: [
-          remove(headerBlock.hdr.headerActions.portsTrigger),
-          remove(headerBlock.hdr.headerActions.workersTrigger)
-        ]
+        overrides: [remove(headerBlock.hdr.headerActions.portsTrigger)]
       }
 
       titleCluster {

@@ -77,7 +77,7 @@ mascotCellOn = frame : mascotCell {
   border[0].width: 2px
 }
 
-avatarAction = frame {
+export avatarAction = frame {
   left: 136px,
   top: 40px,
   height: l.size.icon-button,

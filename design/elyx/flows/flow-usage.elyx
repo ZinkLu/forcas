@@ -28,9 +28,18 @@ usageHover = frame : usageScreens.companionUsageHover {
 accounts = frame : usageScreens.companionSubscriptionsFull {
   left: 1560px,
   top: 80px,
-  connections[0].label: "Shown",
-  connections[0].route: [{y: 40px}],
-  connections[0].target: shownOnly
+
+  panel {
+    topBar {
+      filterSeg {
+        fWatched {
+          connections[0].target: shownOnly,
+          connections[0].label: "Shown",
+          connections[0].route: [{y: -494px}, {x: 342px}, {y: 90px}]
+        }
+      }
+    }
+  }
 }
 
 manyAccounts = frame : usageScreens.companionUsageOverflow {
@@ -44,8 +53,18 @@ shownOnly = frame : usageBlocks.subscriptionsWatched {
   doc: "Shown lists what the sidebar and rail show.",
   left: 320px,
   top: 952px,
-  connections[0].label: "Hide all",
-  connections[0].target: noneShown
+
+  subList {
+    cardCodex {
+      headRow {
+        watchBtn {
+          connections[0].target: noneShown,
+          connections[0].label: "Each eye",
+          connections[0].route: [{x: -178px}]
+        }
+      }
+    }
+  }
 }
 
 noneShown = frame : usageBlocks.subscriptionsNoneWatched {
@@ -76,6 +95,12 @@ hostOffline = frame : usageBlocks.subscriptionsHostOffline {
   top: 952px
 }
 
+noReadings = frame : usageBlocks.subscriptionsNoReadings {
+  doc: "The first refresh failed.",
+  left: 4496px,
+  top: 952px
+}
+
 // From the minimal rail.
 railHover = frame : usageScreens.companionUsageHoverMinimal {
   left: 320px,
@@ -100,8 +125,16 @@ railAccounts = frame : usageScreens.companionSubscriptionsMinimal {
 railScroll = frame : usageScreens.minimalUsageOverflow {
   left: 2512px,
   top: 1660px,
-  connections[0].label: "Scroll",
-  connections[0].target: railMiddle
+
+  leftRail {
+    bottomActions {
+      usageViewport {
+        connections[0].target: railMiddle,
+        connections[0].label: "Scroll",
+        connections[0].route: [{x: -767px}, {y: 270px}, {x: 299px}]
+      }
+    }
+  }
 }
 
 railMiddle = frame : usageScreens.minimalUsageMidScroll {

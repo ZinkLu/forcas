@@ -113,8 +113,8 @@ export projectNoSelection = frame : projectWorktreeAgent {
     navScroll {
       overrides: [
         remove(sidebarBlock.sidebarProjects.navScroll.projPuzle),
-        remove(sidebarBlock.sidebarProjects.navScroll.projOrca),
         remove(sidebarBlock.sidebarProjects.navScroll.projFireside),
+        remove(sidebarBlock.sidebarProjects.navScroll.projOrca),
         remove(sidebarBlock.sidebarProjects.navScroll.projForcas)
       ]
     }
@@ -295,20 +295,12 @@ export projectChatUnavailable = frame : projectWorktreeAgent {
 }
 
 export projectWorktreeHierarchy = frame : projectWorktreeAgent {
-  doc: "Worktree hierarchy with nested child, PR chip, folded rollup, idle disclosure, host disambiguation, and grouped session switcher.",
+  doc: "Worktree hierarchy with nested child, PR chip, folded rollup, idle disclosure and host names where two worktrees share a name.",
   left: 1520px,
   top: 80px,
-  overrides: [insert(switcher, after = projectWorktreeAgent.paper)],
 
   @with-variant(sidebarBlock.sidebarProjectsHierarchy)
   leftSidebar {}
-
-  switcher = frame : headerBlock.sessionListProjects {
-    doc: .nil,
-    left: 364px,
-    top: 40px,
-    ignore-stack: .true
-  }
 }
 
 // The row menu has no order commands, because order comes from dragging.

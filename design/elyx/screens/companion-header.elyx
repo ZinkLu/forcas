@@ -1,5 +1,4 @@
 import "controls/sidebar-row.elyx" as rows
-import "controls/sidebar-subrow.elyx" as leaves
 import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/sheet-header.elyx" as headers
 import "screens/companion-main.elyx" as main
@@ -17,46 +16,8 @@ export companionChatSwitcher = frame : main.companionMain {
     sheetTopBar {}
   }
 
-  leftSidebar {
-    navScroll {
-      botForcass {
-        chatsRailWrap {
-          chatsRail {
-            overrides: [
-              insert(
-                access,
-                after = sidebarBlock.sidebarBots.navScroll.botForcass.chatsRailWrap.chatsRail.chat1
-              ),
-              insert(
-                notes,
-                after = sidebarBlock.sidebarBots.navScroll.botForcass.chatsRailWrap.chatsRail.chat2
-              )
-            ]
-          }
-        }
-
-        @with-variant(rows.sidebarRowNeedsYou)
-        botRow {}
-      }
-    }
-  }
-
-  access = frame : leaves.botChatRowNeedsYou {
-    width: 100%,
-
-    chatTitle {
-      contents: "Review access"
-    }
-  }
-
-  notes = frame : leaves.botChatRow {
-    doc: .nil,
-    width: 100%,
-
-    chatTitle {
-      contents: "Release notes"
-    }
-  }
+  @with-variant(sidebarBlock.sidebarBotsFourChats)
+  leftSidebar {}
 
   switcher = frame : headers.sessionListPopover {
     doc: .nil,
@@ -86,6 +47,9 @@ export companionMoreMenu = frame : main.companionMain {
     sheetTopBar {}
   }
 
+  @with-variant(sidebarBlock.sidebarBotsFourChats)
+  leftSidebar {}
+
   menu = frame : headers.chatMenuBot {
     doc: .nil,
     top: 40px,
@@ -105,6 +69,7 @@ export companionChatClosed = frame : main.companionMainChat {
   top: 80px,
   overrides: [insert(closed, after = main.companionChat.paper)],
 
+  @with-variant(sidebarBlock.sidebarBotsFourChats)
   leftSidebar {
     navScroll {
       botForcass {
@@ -117,6 +82,9 @@ export companionChatClosed = frame : main.companionMainChat {
             ]
           }
         }
+
+        @with-variant(rows.sidebarRowSelectedNeedsYou)
+        botRow {}
       }
     }
   }
@@ -134,6 +102,9 @@ export companionChatMenu = frame : main.companionMain {
   left: 320px,
   top: 896px,
   overrides: [insert(rowMenu, after = main.companionChat.paper)],
+
+  @with-variant(sidebarBlock.sidebarBotsFourChats)
+  leftSidebar {}
 
   rowMenu = frame : sidebarBlock.botChatContext {
     left: 180px,

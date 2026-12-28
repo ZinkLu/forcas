@@ -828,7 +828,7 @@ export sidebarResize = frame {
 
     window = frame : minimal.minimalCompanionZen {
       doc: .nil,
-      overrides: [insert(seamCue, after = minimal.minimalCompanionZen.paper)],
+      overrides: [insert(seamCue, after = minimal.minimalCompanion.paper)],
 
       seamCue = frame {
         left: 35px,

@@ -3,7 +3,10 @@ import "resources/mascots/outfit-scientist.png" as scientist
 import "blocks/sidebar.elyx" as sidebarBlock
 import "controls/badge.elyx" as badges
 import "controls/sidebar-row.elyx" as rows
+import "controls/menu.elyx" as menus
 import "resources/mascots/mascot-a1.png" as mascotA1
+import "resources/mascots/outfit-detective.png" as detective
+import "resources/mascots/outfit-artist.png" as generated
 import "blocks/sheet-header.elyx" as headers
 import "blocks/bot-create-avatar.elyx" as portraits
 import "screens/companion-main.elyx" as main
@@ -44,10 +47,7 @@ export botRowContextEditDelete = frame : main.companionMain {
     top: 116px,
     ignore-stack: .true,
 
-    @with-variant(deletion.menus.menuRowActive)
-    menuEditAvatar {}
-
-    @with-variant(deletion.menus.menuRow)
+    @with-variant(menus.menuRow)
     menuNewChat {}
   }
 }
@@ -122,9 +122,10 @@ export botWearingChat = frame : main.companionMain {
   }
 }
 
-@variants(botOutfitRemoved)
+// Every saved picture has its own board. Undo always goes back to the picture before it.
+@variants(botDetectiveSaved, botMascotSaved, botGeneratedSaved)
 export botAvatarSaved = frame : botWearingChat {
-  doc: "Use Avatar saves and returns to the same chat. Undo restores the previous picture. Presets, outfits, colors and generated pictures all end here.",
+  doc: "Use Avatar saves and returns to the same chat with the new outfit.",
   left: 2720px,
   top: 896px,
   overrides: [insert(updated, after = main.companionChat.paper)],
@@ -141,9 +142,47 @@ export botAvatarSaved = frame : botWearingChat {
   }
 }
 
-export botOutfitRemoved = frame : botAvatarSaved {
-  doc: "No outfit removes the item and keeps the mascot. Undo puts the outfit back.",
+export botDetectiveSaved = frame : botAvatarSaved {
+  doc: "Another outfit replaces the worn one. Undo puts Scientist back.",
   left: 3920px,
+  top: 896px,
+
+  leftSidebar {
+    navScroll {
+      botForcass {
+        botRow {
+          avatarBox {
+            avatarBg {
+              leadingIcon {
+                contents: detective
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  paper {
+    sheetTopBar {
+      titleCluster {
+        botBadge {
+          bIco {
+            avatarBg {
+              leadingIcon {
+                contents: detective
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+export botMascotSaved = frame : botAvatarSaved {
+  doc: "A mascot without an outfit, picked as it is or left after No outfit.",
+  left: 5120px,
   top: 896px,
 
   leftSidebar {
@@ -170,6 +209,44 @@ export botOutfitRemoved = frame : botAvatarSaved {
             avatarBg {
               leadingIcon {
                 contents: mascotA1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+export botGeneratedSaved = frame : botAvatarSaved {
+  doc: "A generated picture. Uploads end the same way.",
+  left: 6320px,
+  top: 896px,
+
+  leftSidebar {
+    navScroll {
+      botForcass {
+        botRow {
+          avatarBox {
+            avatarBg {
+              leadingIcon {
+                contents: generated
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  paper {
+    sheetTopBar {
+      titleCluster {
+        botBadge {
+          bIco {
+            avatarBg {
+              leadingIcon {
+                contents: generated
               }
             }
           }

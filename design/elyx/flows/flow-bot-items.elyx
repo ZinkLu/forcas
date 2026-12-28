@@ -40,6 +40,7 @@ question = frame : needsYouScreens.companionTaskItem {
 }
 
 chosen = frame : needsYouScreens.companionTaskItemChosen {
+  doc: "The notes are done by now. A choice turns Submit on.",
   left: 1560px,
   top: 80px,
 
@@ -73,10 +74,10 @@ itemList = frame : needsYouScreens.companionDrawerBotItems {
   itemList {
     list {
       progressGroup {
-        i3 {
+        i2 {
           connections[0].target: itemProgress,
           connections[0].label: "Open item",
-          connections[0].route: [{x: -364px}, {y: 371px}, {x: 168px}]
+          connections[0].route: [{x: -364px}, {y: 403px}, {x: 344px}]
         }
       }
 
@@ -84,6 +85,7 @@ itemList = frame : needsYouScreens.companionDrawerBotItems {
         i1 {
           connections[0].target: itemNeedsYou,
           connections[0].label: "Open item",
+          connections[0].label-position: 0.555,
           connections[0].route: [{x: -86px}]
         }
       }

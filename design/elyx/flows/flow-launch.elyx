@@ -12,7 +12,7 @@ fromBot = frame : launchScreens.companionBotAdd {
   doc: "Bot row +. Starts in the Bot’s own directory.",
   left: 320px,
   top: 80px,
-  connections[0].label: "Bot row +",
+  connections[0].label: "Bot states",
   connections[0].route: [{y: -58px}],
   connections[0].target: rowStates
 }
@@ -21,7 +21,8 @@ fromProject = frame : launchScreens.projectNewFromProject {
   doc: "Project row +. Adds a worktree choice on top.",
   left: 1560px,
   top: 80px,
-  connections[0].label: "Project row +",
+  connections[0].label: "Project states",
+  connections[0].label-position: 0.2,
   connections[0].target: rowStates
 }
 
@@ -29,7 +30,7 @@ fromWorktree = frame : launchScreens.projectNewFromWorktree {
   doc: "Worktree row +. The worktree is fixed.",
   left: 2800px,
   top: 80px,
-  connections[0].label: "Worktree row +",
+  connections[0].label: "Worktree states",
   connections[0].route: [{y: -58px}],
   connections[0].target: rowStates
 }
@@ -39,9 +40,24 @@ rowStates = frame : panelBlocks.rowLaunchStates {
   doc: "Bot has Bot Chat, Agent and Terminal. Project and worktree have Agent and Terminal. Switching keeps the draft.",
   left: 1488px,
   top: 952px,
-  connections[0].label: "Worktree field",
-  connections[0].route: [{y: 78px}],
-  connections[0].target: worktrees
+
+  project {
+    agent {
+      worktreeField {
+        connections[0].target: worktrees,
+        connections[0].label: "Worktree",
+        connections[0].route: [{x: 604px}, {y: 189px}]
+      }
+    }
+
+    terminal {
+      worktreeField {
+        connections[0].target: terminalWorktrees,
+        connections[0].label: "Worktree, with Terminal",
+        connections[0].route: [{x: 924px}, {y: -259px}, {x: -968px}]
+      }
+    }
+  }
 }
 
 // Choose or create the worktree.
@@ -65,13 +81,13 @@ newWorktree = frame : panelBlocks.launchNewWorktree {
   worktreeForm {
     baseRow {
       connections[0].target: worktreeBases,
-      connections[0].label: "From",
+      connections[0].label: "Base",
       connections[0].route: [{x: -434px}, {y: -209px}, {x: 228px}]
     }
 
     branchRow {
       connections[0].target: nameTaken,
-      connections[0].label: "Name exists",
+      connections[0].label: "Branch exists",
       connections[0].route: [{x: -1064px}, {y: 298px}, {x: 532px}]
     }
 
@@ -144,6 +160,7 @@ botAgents = frame : panelBlocks.botAddAgentPicker {
 }
 
 models = frame : panelBlocks.launchModels {
+  doc: "The model last used here is preselected.",
   left: 1536px,
   top: 3100px
 }

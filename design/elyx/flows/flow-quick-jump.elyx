@@ -11,15 +11,26 @@ quickJump = frame : quickJumpScreens.companionCommandK {
   doc: "Start here with ⌘K or the search button.",
   left: 320px,
   top: 80px,
-  connections[0].label: "Search a host",
-  connections[0].target: hosts
+
+  palette {
+    searchHeader {
+      connections[0].target: hosts,
+      connections[0].label: "Search a host",
+      connections[0].label-position: 0.525,
+      connections[0].route: [{x: -16px}]
+    }
+  }
 }
 
 hosts = frame : paletteBlocks.commandPaletteHosts {
   left: 1504px,
   top: 80px,
-  connections[0].label: "No match",
-  connections[0].target: noMatch
+
+  searchHeader {
+    connections[0].target: noMatch,
+    connections[0].label: "No match",
+    connections[0].route: [{x: -100px}]
+  }
 }
 
 noMatch = frame : paletteBlocks.commandPaletteEmpty {

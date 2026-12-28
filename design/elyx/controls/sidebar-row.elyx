@@ -367,7 +367,6 @@ export reorderDropSlot = frame {
   projectRowRunning,
   projectRowNeedsYou,
   projectRowUnread,
-  projectRowTermActive,
   projectRowHover,
   projectRowCollapsed,
   projectRowDragging
@@ -453,11 +452,6 @@ export projectRowUnread = frame : projectRow {
   }
 
   unread = frame : badges.railBadgeUnread {}
-}
-
-export projectRowTermActive = frame : projectRow {
-  left: 600px,
-  top: 280px
 }
 
 export projectRowHover = frame : projectRow {

@@ -18,19 +18,23 @@ sideChat = frame : mainScreens.companionMain {
   leftSidebar {
     navScroll {
       botForcass {
-        chatsRailWrap {
-          railCol {
-            connections[0].target: folded,
-            connections[0].label: "Click name",
-            connections[0].route: [{x: -239px}, {y: 61px}]
-          }
-        }
-
         botRow {
           avatarBox {
             connections[0].target: avatarHover,
             connections[0].label: "Hover avatar",
             connections[0].route: [{x: -859px}, {y: -250px}, {x: 153px}]
+          }
+
+          titleText {
+            connections[0].target: folded,
+            connections[0].label: "Click name",
+            connections[0].label-position: 0.51,
+            connections[0].route: [
+              {x: -138.5px},
+              {y: -524px},
+              {x: -274.5px},
+              {y: 166px}
+            ]
           }
         }
       }
@@ -64,11 +68,17 @@ mainChat = frame : mainScreens.companionMainChat {
   leftSidebar {
     navScroll {
       botForcass {
-        chatsRailWrap {
-          railCol {
+        botRow {
+          titleText {
             connections[0].target: mainChatFolded,
             connections[0].label: "Click name",
-            connections[0].route: [{x: -239px}, {y: 61px}]
+            connections[0].label-position: 0.505,
+            connections[0].route: [
+              {x: -138.8px},
+              {y: -524px},
+              {x: -274.8px},
+              {y: 166px}
+            ]
           }
         }
       }
@@ -217,10 +227,11 @@ rowMenu = frame : botAvatarScreens.botRowContextEditDelete {
       connections[0].target: deleteBot,
       connections[0].label: "Delete Bot…",
       connections[0].route: [
-        {y: -19px, near: -710px},
-        {x: -970px},
+        {x: -608px},
+        {y: -3px},
+        {x: -714px},
         {y: 393px},
-        {x: 42px}
+        {x: 218px}
       ]
     }
   }
@@ -248,7 +259,19 @@ deleting = frame : botDeleteBlocks.deleteBotModalDeleting {
 }
 
 deleteRemoteBot = frame : botDeleteBlocks.deleteBotModalRemote {
-  doc: "A Bot on another host.",
+  doc: "A Bot on another host. If that host is offline, the dialog stays open with the reason.",
   left: 4040px,
+  top: 3024px,
+
+  actions {
+    deleteBtn {
+      connections[0].target: deleteOffline,
+      connections[0].label: "Delete Bot"
+    }
+  }
+}
+
+deleteOffline = frame : botDeleteBlocks.deleteBotModalOffline {
+  left: 4564px,
   top: 3024px
 }

@@ -1207,7 +1207,7 @@ export transferUpload = frame : transferRow {
 
     line {
       name {
-        contents: "release-notes.md"
+        contents: "notes.md"
       }
 
       percent {

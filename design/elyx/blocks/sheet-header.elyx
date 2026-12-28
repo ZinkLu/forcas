@@ -788,7 +788,7 @@ export sessionListEmpty = frame : sessionListPopover {
 }
 
 export sessionListProjects = frame : menus.floatingPanel {
-  doc: "Project session switcher groups chats and terminals by worktree so identically named tabs stay unambiguous.",
+  doc: "The rows of the open project in the order of the sidebar. The worktree names keep equal titles apart.",
   meta: {code: "Sources/Forcas/Workspace/ContextActions.swift#SessionList"},
   left: 1840px,
   top: 48px,
@@ -850,13 +850,25 @@ export sessionListProjects = frame : menus.floatingPanel {
     max-height: 348px,
     layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
     overflow: .clip,
-    children: [capMain, rowArch, rowSwift, capNotch, rowMotion],
+    children: [
+      capMain,
+      rowArch,
+      rowCodex,
+      rowSwift,
+      capNotch,
+      rowMotion,
+      rowXcode
+    ],
 
     capMain = frame : leaves.worktreeRailCapPlain {
       width: 100%
     }
 
-    rowArch = frame : leaves.projectSessionRowSelectedRunning {
+    rowArch = frame : leaves.projectSessionRowSelectedNeedsYou {
+      width: 100%
+    }
+
+    rowCodex = frame : leaves.projectSessionRowNeedsYou {
       width: 100%
     }
 
@@ -881,6 +893,18 @@ export sessionListProjects = frame : menus.floatingPanel {
 
       sessionTitle {
         contents: "Island motion"
+      }
+    }
+
+    rowXcode = frame : leaves.projectSessionRowTermActive {
+      width: 100%,
+
+      sessionGlyph {
+        contents: swift
+      }
+
+      sessionTitle {
+        contents: "xcodebuild"
       }
     }
   }
@@ -979,9 +1003,9 @@ export chatMenuClosed = frame : chatMenu {
     insert(message, after = menus.floatingPanel.panel),
     insert(undo, after = message),
     remove(chatMenu.close),
-    remove(chatMenu.reveal),
     remove(chatMenu.rule),
-    remove(chatMenu.openInOrca)
+    remove(chatMenu.openInOrca),
+    remove(chatMenu.reveal)
   ],
 
   @with-variant(glass.compactPanel)

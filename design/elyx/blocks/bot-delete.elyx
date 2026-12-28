@@ -146,6 +146,7 @@ export deleteBotModal = frame : menus.floatingPanel {
   }
 }
 
+@variants(deleteBotModalOffline)
 export deleteBotModalRemote = frame : deleteBotModal {
   doc: "Paired-host deletion names the host explicitly so you never remove the wrong machine's Bot.",
   left: 900px,
@@ -202,10 +203,9 @@ export deleteBotModalRemote = frame : deleteBotModal {
 }
 
 export deleteBotModalDeleting = frame : deleteBotModal {
-  doc: "In-flight deletion disables the CTA and surfaces host errors inline without dismissing.",
+  doc: "Delete Bot stays off until the host answers.",
   left: 1520px,
   top: 40px,
-  overrides: [insert(errorRow, after = deleteBotModal.copyBlock)],
 
   actions {
     deleteBtn {
@@ -220,6 +220,13 @@ export deleteBotModalDeleting = frame : deleteBotModal {
       }
     }
   }
+}
+
+export deleteBotModalOffline = frame : deleteBotModalRemote {
+  doc: "A failed deletion keeps the dialog open with the reason, so Delete Bot can be tried again.",
+  left: 2140px,
+  top: 40px,
+  overrides: [insert(errorRow, after = deleteBotModal.copyBlock)],
 
   errorRow = frame {
     width: 100%,

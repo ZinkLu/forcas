@@ -334,11 +334,11 @@ export iconRailProjects = frame : iconRailBots {
       insert(projFireside, after = projForcasHover),
       insert(projOrca, after = projFireside),
       insert(projPuzle, after = projOrca),
+      remove(iconRailBots.level1Stack.item1Active),
       remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item3Idle),
       remove(iconRailBots.level1Stack.itemUnread),
-      remove(iconRailBots.level1Stack.item2NeedsYou),
-      remove(iconRailBots.level1Stack.item1Active)
+      remove(iconRailBots.level1Stack.item2NeedsYou)
     ],
 
     addBtn {
@@ -418,11 +418,11 @@ export iconRailTerm = frame : iconRailBots {
       insert(hostRemoteHover, after = .nil),
       insert(hostLocal, after = hostRemoteHover),
       insert(hostJump, after = hostLocal),
+      remove(iconRailBots.level1Stack.item1Active),
       remove(iconRailBots.level1Stack.item4Idle),
       remove(iconRailBots.level1Stack.item3Idle),
       remove(iconRailBots.level1Stack.itemUnread),
-      remove(iconRailBots.level1Stack.item2NeedsYou),
-      remove(iconRailBots.level1Stack.item1Active)
+      remove(iconRailBots.level1Stack.item2NeedsYou)
     ],
 
     addBtn {
@@ -969,8 +969,9 @@ export railPopupBotMainChat = frame : railPopupBotForcass {
   top: 576px,
 
   chatList {
-    @with-variant(subrows.botChatRow)
-    c1 {}
+    c1 {
+      overrides: [remove(subrows.botChatRowSelected.selection)]
+    }
   }
 
   popHeader {
@@ -994,8 +995,8 @@ export railPopupBotMainOnly = frame : railPopupBotForcass {
   left: 2016px,
   top: 792px,
   overrides: [
-    remove(railPopupBotForcass.chatList),
-    remove(railPopupBotForcass.sep)
+    remove(railPopupBotForcass.sep),
+    remove(railPopupBotForcass.chatList)
   ],
 
   popHeader {
@@ -1261,14 +1262,6 @@ export railPopupProjectIdle = frame : railPopupProjectForcas {
   left: 320px,
   top: 1664px,
 
-  wtNotchBlock {
-    col {
-      rowMotion {
-        overrides: [remove(subrows.projectSessionRow.statusWrap)]
-      }
-    }
-  }
-
   wtMainBlock {
     col {
       overrides: [
@@ -1279,16 +1272,8 @@ export railPopupProjectIdle = frame : railPopupProjectForcas {
         remove(railPopupProjectForcas.wtMainBlock.col.rowTerm)
       ],
 
-      rowCodex {
-        overrides: [remove(subrows.projectSessionRow.statusWrap)]
-      }
-
-      rowAgent {
-        overrides: [
-          remove(subrows.projectSessionRow.statusWrap),
-          remove(subrows.projectSessionRowSelected.selection)
-        ]
-      }
+      @with-variant(subrows.projectSessionRowRunning)
+      rowAgent {}
     }
   }
 

@@ -17,7 +17,7 @@ terminal = frame : terminalScreens.companionTerminal {
     topChrome {
       addTopPill {
         connections[0].target: connectHost,
-        connections[0].label: "+ Host ⌘T",
+        connections[0].label: "+ New ⌘T",
         connections[0].route: [{y: -209px}]
       }
     }
@@ -31,18 +31,23 @@ connectHost = frame : terminalScreens.companionTerminalConnectHost {
   hostPicker {
     openBtn {
       connections[0].target: hostIdle,
-      connections[0].label: "Connect",
+      connections[0].label: "Open Terminal",
       connections[0].route: [{x: -1032px}, {y: 360px}, {x: -20px}]
     }
   }
 }
 
 hostIdle = frame : terminalScreens.terminalHostIdle {
-  doc: "Row and title show the remote directory.",
+  doc: "The new terminal after a first run. Row and title show the remote directory.",
   left: 2800px,
   top: 80px,
-  connections[0].label: "Run a command",
-  connections[0].target: hostRunning
+
+  terminalCanvas {
+    pty {
+      connections[0].target: hostRunning,
+      connections[0].label: "Run a command"
+    }
+  }
 }
 
 hostRunning = frame : terminalScreens.terminalHostRunning {
@@ -88,7 +93,16 @@ snapshotSync = frame : terminalScreens.terminalHostSnapshotSync {
 // The shell cannot continue. Each panel fills the content column.
 retryRequired = frame : terminalBlocks.terminalRetryRequired {
   left: 320px,
-  top: 1824px
+  top: 1824px,
+
+  notice {
+    retry {
+      connections[0].target: reconnecting,
+      connections[0].label: "Reconnect",
+      connections[0].label-position: 0.4,
+      connections[0].route: [{y: 223px}, {x: -527px}]
+    }
+  }
 }
 
 readOnly = frame : terminalBlocks.terminalReadOnly {
@@ -116,8 +130,20 @@ findMatches = frame : terminalScreens.terminalSearchMatches {
 linkPlain = frame : terminalScreens.terminalLinkPlain {
   left: 1560px,
   top: 2652px,
-  connections[0].label: "Hold ⌘",
-  connections[0].target: linkOpen
+
+  terminalCanvas {
+    pty {
+      ptyCanvas {
+        terminalBlocks.terminalLinkText.linkLine {
+          value {
+            connections[0].target: linkOpen,
+            connections[0].label: "Hold ⌘",
+            connections[0].route: [{x: -557.5px}, {y: 264px}, {x: 140.5px}]
+          }
+        }
+      }
+    }
+  }
 }
 
 linkOpen = frame : terminalScreens.terminalLinkOSC8 {

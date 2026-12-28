@@ -2011,7 +2011,7 @@ export launchProjectWorktreesTerminal = frame : launchProjectWorktrees {
   launchNewWorktreeTerminal
 )
 export launchNewWorktree = frame : launchProject {
-  doc: "New Worktree opens in place. Start creates the branch on the chosen host, then launches there.",
+  doc: "New Worktree opens in place on the host of the selected worktree. Start creates the branch on the chosen host, then launches there.",
   left: 1248px,
   top: 1144px,
   overrides: [
@@ -2033,20 +2033,7 @@ export launchNewWorktree = frame : launchProject {
     children: [hostRow, branchRow, baseRow],
 
     hostRow = frame : ::hostRow {
-      width: 100%,
-
-      field {
-        value {
-          ico {
-            contents: serverIcon
-          }
-
-          val {
-            contents: "lab-1",
-            font-family: f.family.mono
-          }
-        }
-      }
+      width: 100%
     }
 
     branchRow = frame : inputRow {
@@ -2117,11 +2104,7 @@ export launchNewWorktreeHosts = frame : launchNewWorktree {
     ignore-stack: .true,
 
     @with-variant(choiceRowSelectedNote)
-    lab {
-      lbl {
-        font-style: "Bold"
-      }
-    }
+    local {}
   }
 }
 
@@ -2243,7 +2226,7 @@ export launchBases = frame : launchNewWorktree {
 
 // The tabs of the Projects +.
 @variants(projectsTabsAdd)
-projectsTabs = frame : segments.segmentPair {
+export projectsTabs = frame : segments.segmentPair {
   left: 2192px,
   top: 4804px,
 
@@ -2949,7 +2932,7 @@ export dialogPanel = frame : menus.floatingPanel {
 }
 
 // Center the inherited draft at y=184. Conditional rows grow down from that anchor.
-@variants(createBotHosts, createBotNamed)
+@variants(createBotNamed, createBotWithAvatar)
 export createBotModal = frame : dialogPanel {
   doc: "Bots toolbar + Bot opens a centered dialog. A usable host and nonblank name enable Create Bot when idle.",
   meta: {
@@ -2995,7 +2978,7 @@ export createBotModal = frame : dialogPanel {
   }
 }
 
-export createBotHosts = frame : createBotModal {
+export createBotHosts = frame : createBotNamed {
   doc: "SSH-only targets such as jump never appear here. Switching host reloads its agents.",
   left: 740px,
   top: 2320px,
@@ -3047,9 +3030,9 @@ export createBotHosts = frame : createBotModal {
 }
 
 @variants(
+  createBotHosts,
   createBotRemote,
   createBotAgent,
-  createBotWithAvatar,
   createBotBusy,
   createBotFailed
 )
@@ -3275,8 +3258,8 @@ export createBotModels = frame : createBotSonnet {
   }
 }
 
-export createBotWithAvatar = frame : createBotNamed {
-  doc: "Use Avatar returns the selected mascot to the Name row. The rest of the draft is retained.",
+export createBotWithAvatar = frame : createBotModal {
+  doc: "Use Avatar puts the picture beside Name. Create Bot still waits for a name.",
   left: 1908px,
   top: 3120px,
 

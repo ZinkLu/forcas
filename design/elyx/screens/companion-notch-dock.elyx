@@ -207,8 +207,8 @@ menuStripTall = frame : menuStrip {
 
   menus {
     overrides: [
-      remove(menuStripFull.help),
       remove(menuStripFull.window),
+      remove(menuStripFull.help),
       remove(menuStrip.go)
     ]
   }
@@ -612,7 +612,7 @@ export stickyFromMenuBar = frame {
 
   panel = frame : notch.stickyPanel {
     doc: .nil,
-    left: 414px,
+    left: 222px,
     top: 24px
   }
 }
@@ -879,7 +879,7 @@ export stickyFromBottomEdge = frame {
   }
 
   panel = frame : notch.stickyPanelBottom {
-    left: 408px,
+    left: 436px,
     top: .auto,
     bottom: 0px
   }

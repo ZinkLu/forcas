@@ -1,5 +1,6 @@
-import "screens/companion-bot-add.elyx" as newBotScreens
-import "blocks/new-task-panel.elyx" as panelBlocks
+import "screens/companion-main.elyx" as mainScreens
+import "tokens/colors.elyx" as c
+import "blocks/sidebar.elyx" as sidebarBlocks
 import "screens/companion-bot-avatar.elyx" as botAvatarScreens
 import "blocks/bot-create-avatar.elyx" as avatarBlocks
 
@@ -7,174 +8,43 @@ file {
   draw-connections: .true
 }
 
-// Bot avatars. The same dialog for a new Bot and for Change Avatar.
-// Cancel, Close and Esc keep the earlier picture at every step.
-// New Bot. The draft waits behind the picture.
-draft = frame : panelBlocks.createBotAgent {
-  doc: "Start here from New Bot. Name, host and agent stay while a picture is chosen.",
+// Change Avatar on a Bot that exists. Use Avatar saves at once and offers Undo.
+// Each saved picture has its own result, and Cancel or Undo returns to the picture before it.
+// A New Bot chooses its picture in flow-new-bot-avatar.
+// The first picture. Pick a mascot, dress it, or save it as it is.
+chat = frame : mainScreens.companionMain {
+  doc: "Start here. forcass still has the plain robot. Every Cancel and Undo of the first two rows comes back to it.",
   left: 320px,
   top: 80px,
 
-  form {
-    nameField {
-      avatarBtn {
-        connections[0].target: choose,
-        connections[0].label: "Click picture",
-        connections[0].route: [
-          {y: -22px, near: -387px},
-          {x: -497px},
-          {y: -186px},
-          {x: -41px}
-        ]
-      }
-    }
-  }
-}
-
-choose = frame : avatarBlocks.chooseAvatar {
-  left: 1004px,
-  top: 80px,
-
-  avatarBody {
-    grid {
-      pickF1 {
-        connections[0].target: picked,
-        connections[0].label: "Pick a mascot",
-        connections[0].route: [{x: -134px}]
-      }
-    }
-  }
-}
-
-picked = frame : avatarBlocks.chooseAvatarSelected {
-  left: 1688px,
-  top: 80px,
-
-  avatarBody {
-    identity {
-      outfitBadge {
-        connections[0].target: outfits,
-        connections[0].label: "Outfit",
-        connections[0].route: [{x: -484px}, {y: -191px}, {x: -28px}]
-      }
-
-      info {
-        colors {
-          sCustomAdd {
-            connections[0].target: colors,
-            connections[0].label: "Custom",
-            connections[0].label-position: 0.575,
-            connections[0].route: [{x: 156px}]
-          }
+  leftSidebar {
+    navScroll {
+      botForcass {
+        botRow {
+          connections[0].target: menu,
+          connections[0].label: "Right-click",
+          connections[0].route: [{x: -694px}, {y: -129px}, {x: 242px}]
         }
       }
     }
   }
 }
 
-colors = frame : avatarBlocks.avatarColorPopover {
-  doc: "Any background color.",
-  left: 1768px,
-  top: 572px
-}
-
-outfits = frame : avatarBlocks.chooseOutfit {
-  doc: "Nine outfits and No outfit, drawn on the chosen mascot.",
-  left: 2372px,
+menu = frame : sidebarBlocks.botContextAvatar {
+  doc: "More in the header has the same item.",
+  left: 1484px,
   top: 80px,
 
-  avatarBody {
-    outfits {
-      oScientist {
-        connections[0].target: trying,
-        connections[0].label: "Scientist",
-        connections[0].route: [{y: 186px}, {x: -86px}]
-      }
-    }
-  }
-}
-
-trying = frame : avatarBlocks.tryScientist {
-  doc: "A preview only. Done keeps it, Cancel goes back to the bare mascot.",
-  left: 3056px,
-  top: 80px,
-
-  actions {
-    createBtn {
-      connections[0].target: dressed,
-      connections[0].label: "Done",
-      connections[0].route: [{x: -155px}]
-    }
-
-    cancelBtn {
-      connections[0].target: picked,
-      connections[0].label: "Cancel",
-      connections[0].route: [{y: 189px}]
-    }
-  }
-}
-
-dressed = frame : avatarBlocks.chooseDressed {
-  left: 3740px,
-  top: 80px,
-
-  actions {
-    createBtn {
-      connections[0].target: draftDressed,
-      connections[0].label: "Use Avatar",
-      connections[0].route: [{x: -149px}]
-    }
-  }
-}
-
-draftDressed = frame : panelBlocks.createBotDressed {
-  doc: "Use Avatar returns to the same draft.",
-  left: 4424px,
-  top: 80px,
-
-  actions {
-    createBtn {
-      connections[0].target: created,
-      connections[0].label: "Create Bot",
-      connections[0].route: [{x: -269px}]
-    }
-  }
-}
-
-draftPicked = frame : panelBlocks.createBotWithAvatar {
-  doc: "An outfit is optional.",
-  left: 4424px,
-  top: 572px
-}
-
-created = frame : newBotScreens.companionBotCreatedWithAvatar {
-  left: 5108px,
-  top: 80px
-}
-
-// An existing Bot. Use Avatar saves at once and offers Undo.
-menu = frame : botAvatarScreens.botRowContextEditDelete {
-  doc: "Start here from the row menu or More.",
-  left: 320px,
-  top: 1076px,
-
-  rowMenu {
-    menuEditAvatar {
-      connections[0].target: change,
-      connections[0].label: "Change Avatar…",
-      connections[0].route: [
-        {y: -37px, near: -672px},
-        {x: -932px},
-        {y: -299px},
-        {x: 4px}
-      ]
-    }
+  menuEditAvatar {
+    connections[0].target: change,
+    connections[0].label: "Change Avatar…",
+    connections[0].route: [{x: -258px}]
   }
 }
 
 change = frame : botAvatarScreens.botChangeAvatar {
-  left: 1484px,
-  top: 1076px,
+  left: 1960px,
+  top: 80px,
 
   dialog {
     avatarBody {
@@ -182,16 +52,32 @@ change = frame : botAvatarScreens.botChangeAvatar {
         pickA1 {
           connections[0].target: changePicked,
           connections[0].label: "Pick a mascot",
-          connections[0].route: [{x: -830px}, {y: 411px}, {x: 106px}]
+          connections[0].route: [{x: -574px}, {y: 391px}, {x: 106px}]
         }
+      }
+
+      toolbar {
+        generateAvatar {
+          connections[0].target: changeDescribe,
+          connections[0].label: "Generate Avatar",
+          connections[0].route: [{x: 408px}, {y: 375px}, {x: -482px}]
+        }
+      }
+    }
+
+    actions {
+      cancelBtn {
+        connections[0].target: chat,
+        connections[0].label: "Cancel",
+        connections[0].route: [{x: 0px}]
       }
     }
   }
 }
 
 changePicked = frame : avatarBlocks.changeAvatarSelected {
-  left: 2648px,
-  top: 1076px,
+  left: 3124px,
+  top: 80px,
 
   avatarBody {
     identity {
@@ -202,11 +88,25 @@ changePicked = frame : avatarBlocks.changeAvatarSelected {
       }
     }
   }
+
+  actions {
+    createBtn {
+      connections[0].target: savedPicked,
+      connections[0].label: "Use Avatar",
+      connections[0].route: [{y: -84px}]
+    }
+
+    cancelBtn {
+      connections[0].target: chat,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 164px}, {x: 879px}, {y: 364px}, {x: -825px}]
+    }
+  }
 }
 
 penguinOutfits = frame : avatarBlocks.choosePenguinOutfit {
-  left: 3332px,
-  top: 1076px,
+  left: 3808px,
+  top: 80px,
 
   avatarBody {
     outfits {
@@ -217,11 +117,19 @@ penguinOutfits = frame : avatarBlocks.choosePenguinOutfit {
       }
     }
   }
+
+  actions {
+    cancelBtn {
+      connections[0].target: changePicked,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 189px}, {x: -147px}]
+    }
+  }
 }
 
 penguinTrying = frame : avatarBlocks.tryPenguinScientist {
-  left: 4016px,
-  top: 1076px,
+  left: 4492px,
+  top: 80px,
 
   actions {
     createBtn {
@@ -229,12 +137,18 @@ penguinTrying = frame : avatarBlocks.tryPenguinScientist {
       connections[0].label: "Done",
       connections[0].route: [{x: -155px}]
     }
+
+    cancelBtn {
+      connections[0].target: changePicked,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 189px}, {x: -489px}]
+    }
   }
 }
 
 penguinDressed = frame : avatarBlocks.changeDressed {
-  left: 4700px,
-  top: 1076px,
+  left: 5176px,
+  top: 80px,
 
   actions {
     createBtn {
@@ -242,42 +156,273 @@ penguinDressed = frame : avatarBlocks.changeDressed {
       connections[0].label: "Use Avatar",
       connections[0].route: [{x: -269px}]
     }
+
+    cancelBtn {
+      connections[0].target: chat,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 164px}, {x: -147px}, {y: 364px}, {x: -1851px}]
+    }
   }
 }
 
 saved = frame : botAvatarScreens.botAvatarSaved {
-  left: 5384px,
-  top: 1076px
+  left: 5860px,
+  top: 80px,
+
+  updated {
+    undo {
+      connections[0].target: chat,
+      connections[0].label: "Undo",
+      connections[0].route: [{x: 3050px}, {y: -471px}]
+    }
+  }
+}
+
+savedPicked = frame : botAvatarScreens.botMascotSaved {
+  doc: "An outfit is optional.",
+  left: 3124px,
+  top: 688px,
+
+  updated {
+    undo {
+      connections[0].target: chat,
+      connections[0].label: "Undo",
+      connections[0].route: [{x: 1682px}, {y: 585px}]
+    }
+  }
+}
+
+// Generate a picture for this Bot. forcass keeps its robot until Use Avatar.
+changeDescribe = frame : avatarBlocks.chooseAvatarCodex {
+  left: 2200px,
+  top: 1472px,
+
+  avatarBody {
+    identity {
+      fallback {
+        fill[0].color: opacity(c.avatar.indigo, 20%),
+
+        bot {
+          fill[0].color: c.avatar.indigo
+        }
+      }
+
+      info {
+        nameRow {
+          name {
+            contents: "forcass"
+          }
+        }
+      }
+    }
+
+    generation {
+      prompt {
+        connections[0].target: changePrompt,
+        connections[0].label: "Describe it",
+        connections[0].route: [{x: -623px}, {y: -238px}, {x: 73px}]
+      }
+    }
+  }
+}
+
+changePrompt = frame : avatarBlocks.chooseAvatarPrompt {
+  left: 3124px,
+  top: 1472px,
+
+  avatarBody {
+    identity {
+      fallback {
+        fill[0].color: opacity(c.avatar.indigo, 20%),
+
+        bot {
+          fill[0].color: c.avatar.indigo
+        }
+      }
+
+      info {
+        nameRow {
+          name {
+            contents: "forcass"
+          }
+        }
+      }
+    }
+
+    generation {
+      generate {
+        connections[0].target: changeGenerating,
+        connections[0].label: "Generate",
+        connections[0].route: [{x: -137px}]
+      }
+    }
+  }
+}
+
+changeGenerating = frame : avatarBlocks.chooseAvatarGenerating {
+  left: 3808px,
+  top: 1472px,
+  connections[0].label: "Picture arrives",
+  connections[0].target: changeGenerated,
+  connections[1].label: "Codex fails",
+  connections[1].target: changeFailed,
+
+  avatarBody {
+    identity {
+      fallback {
+        fill[0].color: opacity(c.avatar.indigo, 20%),
+
+        bot {
+          fill[0].color: c.avatar.indigo
+        }
+      }
+
+      info {
+        nameRow {
+          name {
+            contents: "forcass"
+          }
+        }
+      }
+    }
+
+    generation {
+      stop {
+        connections[0].target: changePrompt,
+        connections[0].label: "Stop",
+        connections[0].route: [{x: 495px}, {y: -238px}]
+      }
+    }
+  }
+}
+
+changeGenerated = frame : avatarBlocks.chooseAvatarResult {
+  left: 4492px,
+  top: 1472px,
+
+  actions {
+    createBtn {
+      connections[0].target: savedGenerated,
+      connections[0].label: "Use Avatar",
+      connections[0].route: [{x: -269px}]
+    }
+
+    cancelBtn {
+      connections[0].target: chat,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 802px}]
+    }
+  }
+
+  avatarBody {
+    identity {
+      info {
+        nameRow {
+          name {
+            contents: "forcass"
+          }
+        }
+      }
+    }
+  }
+}
+
+savedGenerated = frame : botAvatarScreens.botGeneratedSaved {
+  left: 5176px,
+  top: 1472px,
+
+  updated {
+    undo {
+      connections[0].target: chat,
+      connections[0].label: "Undo",
+      connections[0].route: [{x: 2708px}, {y: 193px}]
+    }
+  }
+}
+
+changeFailed = frame : avatarBlocks.chooseAvatarFailed {
+  left: 3808px,
+  top: 2032px,
+
+  avatarBody {
+    identity {
+      fallback {
+        fill[0].color: opacity(c.avatar.indigo, 20%),
+
+        bot {
+          fill[0].color: c.avatar.indigo
+        }
+      }
+
+      info {
+        nameRow {
+          name {
+            contents: "forcass"
+          }
+        }
+      }
+    }
+  }
 }
 
 // A Bot that already wears something. Swap it or take it off.
 wearing = frame : botAvatarScreens.botWearingChat {
+  doc: "Start here when forcass already wears Scientist. Every Cancel and Undo of these two rows comes back to it.",
   left: 320px,
-  top: 1948px,
-  connections[0].label: "Change Avatar…",
-  connections[0].target: wearingDialog
+  top: 2720px,
+
+  leftSidebar {
+    navScroll {
+      botForcass {
+        botRow {
+          connections[0].target: wearingMenu,
+          connections[0].label: "Right-click",
+          connections[0].route: [{x: -694px}, {y: -129px}, {x: 242px}]
+        }
+      }
+    }
+  }
+}
+
+wearingMenu = frame : sidebarBlocks.botContextAvatar {
+  left: 1484px,
+  top: 2720px,
+
+  menuEditAvatar {
+    connections[0].target: wearingDialog,
+    connections[0].label: "Change Avatar…",
+    connections[0].route: [{x: -18px}]
+  }
 }
 
 wearingDialog = frame : avatarBlocks.changeWearing {
   doc: "Use Avatar stays off until something changes.",
-  left: 1484px,
-  top: 1948px,
+  left: 2200px,
+  top: 2720px,
 
   avatarBody {
     identity {
       outfitBadge {
         connections[0].target: wornOutfit,
         connections[0].label: "Outfit",
-        connections[0].route: [{x: -484px}, {y: -191px}, {x: -28px}]
+        connections[0].route: [{x: -604px}, {y: -191px}, {x: 92px}]
       }
+    }
+  }
+
+  actions {
+    cancelBtn {
+      connections[0].target: wearing,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 124px}, {x: -363px}]
     }
   }
 }
 
 wornOutfit = frame : avatarBlocks.wornOutfit {
   doc: "The current outfit is marked. No outfit takes it off.",
-  left: 2168px,
-  top: 1948px,
+  left: 3124px,
+  top: 2720px,
 
   avatarBody {
     outfits {
@@ -290,15 +435,29 @@ wornOutfit = frame : avatarBlocks.wornOutfit {
       oNone {
         connections[0].target: bareOutfit,
         connections[0].label: "No outfit",
-        connections[0].route: [{x: -470px}, {y: -14px}, {x: -14px}]
+        connections[0].route: [
+          {y: -336px, near: -414px},
+          {x: -470px},
+          {y: -64px},
+          {x: -14px}
+        ]
       }
+    }
+  }
+
+  actions {
+    cancelBtn {
+      connections[0].target: wearingDialog,
+      connections[0].label: "Cancel",
+      connections[0].label-position: 0.04,
+      connections[0].route: [{y: 149px}, {x: -267px}]
     }
   }
 }
 
 swapTrying = frame : avatarBlocks.tryPenguinDetective {
-  left: 2852px,
-  top: 1948px,
+  left: 3808px,
+  top: 2720px,
 
   actions {
     createBtn {
@@ -306,13 +465,52 @@ swapTrying = frame : avatarBlocks.tryPenguinDetective {
       connections[0].label: "Done",
       connections[0].route: [{x: -155px}]
     }
+
+    cancelBtn {
+      connections[0].target: wearingDialog,
+      connections[0].label: "Cancel",
+      connections[0].label-position: 0.16,
+      connections[0].route: [{y: 149px}, {x: -609px}]
+    }
+  }
+}
+
+swapDressed = frame : avatarBlocks.changeDetective {
+  left: 4492px,
+  top: 2720px,
+
+  actions {
+    createBtn {
+      connections[0].target: savedDetective,
+      connections[0].label: "Use Avatar",
+      connections[0].route: [{x: -269px}]
+    }
+
+    cancelBtn {
+      connections[0].target: wearing,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 124px}, {x: -1509px}]
+    }
+  }
+}
+
+savedDetective = frame : botAvatarScreens.botDetectiveSaved {
+  left: 5176px,
+  top: 2720px,
+
+  updated {
+    undo {
+      connections[0].target: wearing,
+      connections[0].label: "Undo",
+      connections[0].route: [{x: 2708px}, {y: -471px}]
+    }
   }
 }
 
 bareOutfit = frame : avatarBlocks.choosePenguinOutfit {
-  doc: "No outfit is chosen. Cancel keeps the old one.",
-  left: 2852px,
-  top: 2440px,
+  doc: "No outfit is chosen. Cancel keeps Scientist.",
+  left: 3808px,
+  top: 3472px,
 
   actions {
     createBtn {
@@ -320,25 +518,19 @@ bareOutfit = frame : avatarBlocks.choosePenguinOutfit {
       connections[0].label: "Done",
       connections[0].route: [{x: -155px}]
     }
-  }
-}
 
-swapDressed = frame : avatarBlocks.changeDetective {
-  left: 3536px,
-  top: 1948px,
-
-  actions {
-    createBtn {
-      connections[0].target: saved,
-      connections[0].label: "Use Avatar",
-      connections[0].route: [{x: -879px}, {y: 48px}]
+    cancelBtn {
+      connections[0].target: wearingDialog,
+      connections[0].label: "Cancel",
+      connections[0].label-position: 0.375,
+      connections[0].route: [{x: 571px}, {y: -227px}, {x: -609px}]
     }
   }
 }
 
 bare = frame : avatarBlocks.changeAvatarSelected {
-  left: 3536px,
-  top: 2440px,
+  left: 4492px,
+  top: 3472px,
 
   actions {
     createBtn {
@@ -346,86 +538,25 @@ bare = frame : avatarBlocks.changeAvatarSelected {
       connections[0].label: "Use Avatar",
       connections[0].route: [{x: -269px}]
     }
-  }
-}
 
-removed = frame : botAvatarScreens.botOutfitRemoved {
-  left: 4220px,
-  top: 1948px
-}
-
-// Generate a picture with the host’s Codex.
-generate = frame : avatarBlocks.chooseAvatarCodex {
-  left: 320px,
-  top: 3052px,
-
-  avatarBody {
-    generation {
-      prompt {
-        connections[0].target: prompt,
-        connections[0].label: "Describe it",
-        connections[0].route: [{x: -503px}, {y: -238px}, {x: -47px}]
-      }
+    cancelBtn {
+      connections[0].target: wearing,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 460px}]
     }
   }
 }
 
-prompt = frame : avatarBlocks.chooseAvatarPrompt {
-  left: 1004px,
-  top: 3052px,
+removed = frame : botAvatarScreens.botMascotSaved {
+  doc: "No outfit keeps the mascot. Undo puts Scientist back.",
+  left: 5176px,
+  top: 3472px,
 
-  avatarBody {
-    generation {
-      generate {
-        connections[0].target: generating,
-        connections[0].label: "Generate",
-        connections[0].route: [{x: -137px}]
-      }
+  updated {
+    undo {
+      connections[0].target: wearing,
+      connections[0].label: "Undo",
+      connections[0].route: [{x: 2708px}, {y: 657px}]
     }
   }
-}
-
-generating = frame : avatarBlocks.chooseAvatarGenerating {
-  left: 1688px,
-  top: 3052px,
-  connections[0].label: "Picture arrives",
-  connections[0].target: generated,
-  connections[1].label: "Codex fails",
-  connections[1].route: [{y: -16px}, {x: -86px}],
-  connections[1].target: generateFailed,
-
-  avatarBody {
-    generation {
-      stop {
-        connections[0].target: prompt,
-        connections[0].label: "Stop",
-        connections[0].route: [{y: -238px}]
-      }
-    }
-  }
-}
-
-generated = frame : avatarBlocks.chooseAvatarResult {
-  left: 2372px,
-  top: 3052px
-}
-
-generateFailed = frame : avatarBlocks.chooseAvatarFailed {
-  left: 2372px,
-  top: 3588px
-}
-
-codexSignedOut = frame : avatarBlocks.chooseAvatarSignedOut {
-  left: 3056px,
-  top: 3052px
-}
-
-codexMissing = frame : avatarBlocks.chooseAvatarUnavailable {
-  left: 3740px,
-  top: 3052px
-}
-
-olderHost = frame : avatarBlocks.chooseAvatarLegacyHost {
-  left: 4424px,
-  top: 3052px
 }

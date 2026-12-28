@@ -977,7 +977,7 @@ export terminalTestIdle = frame : terminalTest {
   top: 48px,
 
   ptyCanvas {
-    overrides: [remove(terminalTest.outputCaret), remove(terminalTest.build)],
+    overrides: [remove(terminalTest.build), remove(terminalTest.outputCaret)],
 
     promptLine {
       promptCmd {
@@ -997,7 +997,7 @@ export terminalTestTyped = frame : terminalTest {
   top: 48px,
 
   ptyCanvas {
-    overrides: [remove(terminalTest.outputCaret), remove(terminalTest.build)],
+    overrides: [remove(terminalTest.build), remove(terminalTest.outputCaret)],
 
     promptLine {
       blockCursor {

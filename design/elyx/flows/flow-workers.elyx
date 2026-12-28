@@ -63,9 +63,6 @@ approval = frame : needsYouScreens.companionWorkerApprovals {
   doc: "One request at a time, for the worker named on it.",
   left: 320px,
   top: 952px,
-  connections[0].label: "Allow for session",
-  connections[0].route: [{y: 356px}, {x: 572px}],
-  connections[0].target: approvalSending,
 
   paper {
     composerDock {
@@ -75,6 +72,21 @@ approval = frame : needsYouScreens.companionWorkerApprovals {
             connections[0].target: approvalNext,
             connections[0].label: "Select Atlas",
             connections[0].route: [{x: -108px}]
+          }
+        }
+
+        current {
+          actions {
+            session {
+              connections[0].target: approvalSending,
+              connections[0].label: "Allow for Session",
+              connections[0].route: [
+                {y: 81px},
+                {x: -1405px},
+                {y: 303px},
+                {x: 767px}
+              ]
+            }
           }
         }
       }

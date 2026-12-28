@@ -31,7 +31,8 @@ rail = frame : minimalScreens.minimalCompanionZen {
     modeCapsule {
       mProjects {
         connections[0].target: hoverProject,
-        connections[0].label: "Projects",
+        connections[0].label: "Projects, then + on feat/notch",
+        connections[0].label-position: 0.52,
         connections[0].route: [{x: -261px}, {y: 109px}]
       }
     }
@@ -95,11 +96,20 @@ hoverProject = frame : minimalScreens.minimalCompanionHoverProjects {
 createProject = frame : minimalScreens.minimalCompanionCreateProject {
   left: 1416px,
   top: 952px,
-  connections[0].label: "Focus a field",
-  connections[0].target: createLocked
+
+  create {
+    sourceSeg {
+      second {
+        connections[0].target: createLocked,
+        connections[0].label: "New Worktree",
+        connections[0].route: [{x: -504.5px}, {y: -348px}, {x: 7.5px}]
+      }
+    }
+  }
 }
 
 createLocked = frame : minimalScreens.minimalCompanionCreateLocked {
+  doc: "Branch has focus, so the panel stays until Esc or an outside click.",
   left: 2512px,
   top: 952px
 }
@@ -108,8 +118,15 @@ projectIdle = frame : railBlocks.railPopupProjectIdle {
   doc: "The list follows the terminal: a directory while idle, the command while it runs.",
   left: 3608px,
   top: 952px,
-  connections[0].label: "Run a command",
-  connections[0].target: projectRunning
+
+  wtMainBlock {
+    col {
+      focusedTerminal {
+        connections[0].target: projectRunning,
+        connections[0].label: "Run a command"
+      }
+    }
+  }
 }
 
 projectRunning = frame : railBlocks.railPopupProjectRunning {
@@ -146,8 +163,13 @@ createTerminal = frame : minimalScreens.minimalCompanionCreateTerminal {
 hostIdle = frame : railBlocks.railPopupHostIdle {
   left: 2512px,
   top: 1824px,
-  connections[0].label: "Run a command",
-  connections[0].target: hostRunning
+
+  termList {
+    focusedTerminal {
+      connections[0].target: hostRunning,
+      connections[0].label: "Run a command"
+    }
+  }
 }
 
 hostRunning = frame : railBlocks.railPopupHostRunning {

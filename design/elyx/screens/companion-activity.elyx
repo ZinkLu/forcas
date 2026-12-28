@@ -1,4 +1,5 @@
 import "blocks/activity-stack.elyx" as activity
+import "tokens/colors.elyx" as c
 import "blocks/message-cards.elyx" as messages
 import "screens/companion-main.elyx" as main
 
@@ -74,24 +75,27 @@ export companionActivityOpen = frame : main.companionMain {
   top: 80px,
 
   paper {
-    composerDock {
-      overrides: [remove(main.companionMain.personal)]
-    }
-
     conversationStream {
       overrides: [
         insert(opened, after = main.companionChat.msgUser),
         insert(latest, after = main.companionMain.workingBar),
         remove(main.companionChat.trail)
       ],
+
+      msgUser {
+        bubble {
+          msgText {
+            contents: "Check scroll restoration."
+          }
+        }
+      }
+
       layout.stack.justify-content: .start,
       padding-top: 56px
     }
   }
 
   opened = frame : activity.activityStackOpen {
-    doc: .nil,
-
     events {
       check {
         content {
@@ -99,6 +103,22 @@ export companionActivityOpen = frame : main.companionMain {
             main {
               target {
                 contents: "swift test"
+              }
+            }
+          }
+        }
+      }
+
+      workerSlot {
+        card {
+          header {
+            live {
+              overrides: [
+                remove(activity.activityLinkedWorker.header.live.mark)
+              ],
+
+              label {
+                contents: "Completed"
               }
             }
           }
@@ -147,15 +167,33 @@ export companionActivityLinked = frame : main.companionMain {
     conversationStream {
       overrides: [
         insert(linked, after = main.companionChat.msgUser),
-        remove(main.companionMain.inlineVisualSlot),
-        remove(main.companionMain.trailAfter),
+        remove(main.companionChat.trail),
         remove(main.companionMain.workerResult),
-        remove(main.companionChat.trail)
+        remove(main.companionMain.inlineVisualSlot),
+        remove(main.companionMain.trailAfter)
       ]
     }
   }
 
   linked = frame : activity.activityStackLinked {
     doc: .nil
+  }
+}
+
+// Only the strip and the words below it. A window adds nothing to this state.
+export companionActivityWriting = frame {
+  doc: "Text arrives under the strip. Nobody knows yet whether it is the answer, so the strip counts it as a running step.",
+  left: 6320px,
+  top: 80px,
+  width: 624px,
+  layout: {stack: {direction: .column, item-gap: 12px}},
+  fill: c.surface.sheet,
+  padding: [12px, 16px],
+  children: [trail, answer],
+
+  trail = frame : activity.activityStackWriting {}
+
+  answer = frame : messages.streamingTextLiquidInk {
+    width: 100%
   }
 }

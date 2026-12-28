@@ -2,6 +2,7 @@ import "tokens/colors.elyx" as c
 import "blocks/subscriptions-popover.elyx" as subs
 import "controls/badge.elyx" as badges
 import "resources/assets/antigravity.svg" as antigravityIcon
+import "controls/switch.elyx" as switches
 import "screens/companion-main.elyx" as main
 import "blocks/sidebar.elyx" as sidebars
 import "screens/companion-minimal.elyx" as minimal
@@ -74,22 +75,26 @@ export companionSubscriptionsMinimal = frame : minimal.minimalCompanionZen {
   doc: "Shown lists only accounts visible above rail search. The eye removes an account from both sidebar layouts.",
   left: 320px,
   top: 896px,
-  overrides: [insert(panel, after = minimal.minimalCompanionZen.paper)],
+  overrides: [insert(panel, after = minimal.minimalCompanion.paper)],
 
   leftRail {
     bottomActions {
       usageViewport {
-        fill[0].color: c.surface.lens-active,
-        border[0].color: c.accent.primary-border
+        border[0].color: c.accent.primary-border,
+        fill[0].color: c.surface.lens-active
       }
     }
   }
 
   panel = frame : subs.subscriptionsWatched {
-    doc: .nil,
     left: 40px,
     top: 228px,
-    ignore-stack: .true
+    ignore-stack: .true,
+
+    footerToggle {
+      @with-variant(switches.toggleSwitch)
+      switchPill {}
+    }
   }
 }
 
@@ -98,7 +103,7 @@ export companionUsageHoverMinimal = frame : companionSubscriptionsMinimal {
   left: 1520px,
   top: 896px,
   overrides: [
-    insert(tooltip, after = minimal.minimalCompanionZen.paper),
+    insert(tooltip, after = minimal.minimalCompanion.paper),
     remove(companionSubscriptionsMinimal.panel)
   ],
 

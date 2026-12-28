@@ -527,7 +527,20 @@ export companionTaskItemChosen = frame : companionTaskItem {
   paper {
     composerDock {
       @with-variant(composerBlock.composerWaiting)
-      activeComposer {}
+      activeComposer {
+        toolbarRow {
+          leftTools {
+            @with-variant(composerBlock.contextRingWarning)
+            contextRing {}
+
+            permPicker {
+              sTxt {
+                contents: "Auto"
+              }
+            }
+          }
+        }
+      }
     }
 
     conversationStream {

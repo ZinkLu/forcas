@@ -36,33 +36,32 @@ chooseHost = frame : portsBlocks.portsChooseHost {
 }
 
 missingHost = frame : portsBlocks.portsMissingHost {
-  left: 1504px,
-  top: 448px
+  left: 2832px,
+  top: 308px
 }
 
 starting = frame : portsBlocks.portsStarting {
   left: 2168px,
-  top: 80px,
-  connections[0].label: "Port is taken",
-  connections[0].target: conflict
+  top: 80px
 }
 
 conflict = frame : portsBlocks.portsConflict {
-  left: 2168px,
-  top: 348px
-}
-
-invalidPort = frame : portsBlocks.portsInvalid {
+  doc: "The form checks ports while you type.",
   left: 2832px,
   top: 80px
 }
 
+invalidPort = frame : portsBlocks.portsInvalid {
+  left: 2832px,
+  top: 440px
+}
+
 samePort = frame : portsBlocks.portsSamePort {
   left: 2832px,
-  top: 276px
+  top: 572px
 }
 
 noPorts = frame : portsBlocks.portsEmpty {
-  left: 2832px,
-  top: 472px
+  left: 2168px,
+  top: 348px
 }

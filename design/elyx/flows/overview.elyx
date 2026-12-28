@@ -23,16 +23,13 @@ notch = frame : notchScreens.housingWorkers {
   top: 592px,
 
   island {
-    camera {
-      connections[0].target: quickChat,
-      connections[0].label: "Click",
-      connections[0].route: [{y: -166px}]
-    }
+    connections[0].target: quickChat,
+    connections[0].label: "Click"
   }
 }
 
 newBot = frame : panelBlocks.createBotModal {
-  doc: "New Bot and its picture. flow-new-bot, flow-bot-avatar",
+  doc: "New Bot and its picture. flow-new-bot, flow-new-bot-avatar",
   left: 1562px,
   top: 448px
 }
@@ -75,11 +72,9 @@ quickChat = frame : notchScreens.stickyFromHousing {
 }
 
 bots = frame : mainScreens.companionMain {
-  doc: "Bots and their chats. flow-bots, flow-chat-protocol, flow-harness, flow-bot-items",
+  doc: "Bots and their chats. flow-bots, flow-bot-avatar, flow-chat-protocol, flow-harness, flow-bot-items",
   left: 1560px,
   top: 912px,
-  connections[0].label: "Projects tab",
-  connections[0].target: projects,
 
   paper {
     sheetTopBar {
@@ -104,17 +99,15 @@ bots = frame : mainScreens.companionMain {
     }
 
     navScroll {
-      botReviewer {
-        trailingSlot {
-          addBtn {
-            connections[0].target: launch,
-            connections[0].label: "Row +",
-            connections[0].label-position: 0.65,
-            connections[0].route: [
-              {y: -158px, near: 34px},
-              {x: -88px},
-              {y: 84px}
-            ]
+      botForcass {
+        botRow {
+          trailingSlot {
+            addBtn {
+              connections[0].target: launch,
+              connections[0].label: "Row +",
+              connections[0].label-position: 0.76,
+              connections[0].route: [{x: 70px}, {y: 268px}]
+            }
           }
         }
       }
@@ -126,6 +119,17 @@ bots = frame : mainScreens.companionMain {
         connections[0].label: "+ Bot"
       }
     }
+
+    tabsWrap {
+      seg {
+        tabProjects {
+          connections[0].target: projects,
+          connections[0].label: "Projects tab",
+          connections[0].label-position: 0.62,
+          connections[0].route: [{y: -220px}, {x: 48px}]
+        }
+      }
+    }
   }
 }
 
@@ -133,8 +137,6 @@ projects = frame : projectsScreens.projectWorktreeAgent {
   doc: "Projects and worktrees. flow-projects",
   left: 2800px,
   top: 912px,
-  connections[0].label: "Term tab",
-  connections[0].target: term,
 
   paper {
     sheetTopBar {
@@ -160,6 +162,17 @@ projects = frame : projectsScreens.projectWorktreeAgent {
           connections[0].target: quickJump,
           connections[0].label: "⌘K",
           connections[0].route: [{y: -95px}]
+        }
+      }
+    }
+
+    tabsWrap {
+      seg {
+        tabTerminals {
+          connections[0].target: term,
+          connections[0].label: "Term tab",
+          connections[0].label-position: 0.55,
+          connections[0].route: [{x: -690px}, {y: -220px}, {x: 12px}]
         }
       }
     }

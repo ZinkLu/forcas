@@ -11,8 +11,12 @@ entry = frame : motionScreens.companionVisualHover {
   doc: "Start here. Hover shows a small picture first.",
   left: 320px,
   top: 80px,
-  connections[0].label: "Click",
-  connections[0].target: besideChat
+
+  preview {
+    connections[0].target: besideChat,
+    connections[0].label: "Click",
+    connections[0].route: [{x: -400px}]
+  }
 }
 
 besideChat = frame : previewScreens.previewBesideChat {
@@ -27,9 +31,12 @@ pageWindow = frame : previewScreens.previewWindow {
 
   bar {
     controls {
-      connections[0].target: fullScreen,
-      connections[0].label: "Green light",
-      connections[0].route: [{x: -1017px}, {y: -251px}, {x: 91px}]
+      centerButton {
+        connections[0].target: fullScreen,
+        connections[0].label: "Green light",
+        connections[0].label-position: 0.57,
+        connections[0].route: [{x: -909px}, {y: -241px}, {x: 257px}]
+      }
     }
   }
 }

@@ -11,17 +11,32 @@ open = frame : harnessScreens.companionHarnessOpen {
   doc: "Start here. A model or an effort applies to the next message at once.",
   left: 320px,
   top: 80px,
-  connections[0].label: "Pick Claude",
-  connections[0].target: staged,
-  connections[1].label: "While a turn runs",
-  connections[1].target: queued
+  connections[0].label: "While a turn runs",
+  connections[0].target: queued,
+  connections[1].label: "In a Main Chat",
+  connections[1].route: [{y: -40px}],
+  connections[1].target: confirm,
+
+  panel {
+    agentGrid {
+      claude {
+        connections[0].target: staged,
+        connections[0].label: "Pick Claude",
+        connections[0].label-position: 0.545,
+        connections[0].route: [
+          {y: -53px},
+          {x: -440.5px},
+          {y: -339px},
+          {x: 119.5px}
+        ]
+      }
+    }
+  }
 }
 
 staged = frame : harnessScreens.companionHarnessStaged {
   left: 1560px,
   top: 80px,
-  connections[0].label: "In a Main Chat",
-  connections[0].target: confirm,
 
   paper {
     composerDock {
@@ -52,27 +67,32 @@ queued = frame : harnessScreens.companionHarnessQueued {
 }
 
 confirm = frame : harnessScreens.companionHarnessConfirm {
+  doc: "A Main Chat asks first, because the Bot’s default changes too.",
   left: 1560px,
   top: 952px
 }
 
 // What the host offers decides the rows.
 fastMode = frame : harnessMenuBlocks.harnessMenuFast {
+  doc: "Models with Fast Mode add one row.",
   left: 320px,
   top: 1824px
 }
 
 allAgents = frame : harnessMenuBlocks.harnessMenuAgents {
+  doc: "More Agents lists the rest of this host.",
   left: 928px,
   top: 1824px
 }
 
 olderHost = frame : harnessMenuBlocks.harnessMenuOlderHost {
+  doc: "An older host cannot switch Agents.",
   left: 1536px,
   top: 1824px
 }
 
 noEffort = frame : harnessMenuBlocks.harnessMenuPlain {
+  doc: "Haiku has no effort levels.",
   left: 2144px,
   top: 1824px
 }

@@ -24,7 +24,7 @@ export overTerminalLaunch = frame : overTerminalProjects {
   left: 320px,
   top: 80px,
   overrides: [
-    insert(create, after = minimal.minimalCompanionZen.paper),
+    insert(create, after = minimal.minimalCompanion.paper),
     remove(minimal.minimalCompanionHoverProjects.hoverPopupLevel2),
     remove(minimal.minimalCompanionHoverProjects.hoverPopupLevel1)
   ],
@@ -72,8 +72,8 @@ export overTerminalProjects = frame : minimal.minimalCompanionHoverProjects {
   paper {
     overrides: [
       insert(pty, after = shell.chatSheet.sheetTopBar),
-      remove(shell.chatSheet.conversationStream),
-      remove(shell.chatSheet.composerDock)
+      remove(shell.chatSheet.composerDock),
+      remove(shell.chatSheet.conversationStream)
     ],
     fill[0].color: c.terminal.bg,
     layout.grid.rows: [44px, 1fr],
@@ -115,7 +115,7 @@ export overTerminalUsage = frame : minimal.minimalCompanionHoverTerm {
   left: 3500px,
   top: 80px,
   overrides: [
-    insert(tooltip, after = minimal.minimalCompanionZen.paper),
+    insert(tooltip, after = minimal.minimalCompanion.paper),
     remove(minimal.minimalCompanionHoverTerm.hoverPopupHost)
   ],
 

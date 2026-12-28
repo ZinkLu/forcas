@@ -1653,7 +1653,7 @@ export topEdgeNotchIdle = frame : topEdgeNotch {
   left: 1160px,
   top: 1096px,
   width: 40px,
-  overrides: [remove(topEdgeNotch.workers), remove(topEdgeNotch.rule)],
+  overrides: [remove(topEdgeNotch.rule), remove(topEdgeNotch.workers)],
 
   @with-variant(botStackIdle)
   bots {}
@@ -1672,7 +1672,7 @@ export topEdgeNotchUnread = frame : topEdgeNotch {
   left: 1600px,
   top: 1096px,
   width: 40px,
-  overrides: [remove(topEdgeNotch.workers), remove(topEdgeNotch.rule)],
+  overrides: [remove(topEdgeNotch.rule), remove(topEdgeNotch.workers)],
 
   @with-variant(botStackUnread)
   bots {}
@@ -1897,7 +1897,7 @@ export rightEdgeNotchIdle = frame : rightEdgeNotch {
   left: 1208px,
   top: 1312px,
   height: 40px,
-  overrides: [remove(rightEdgeNotch.workers), remove(rightEdgeNotch.rule)],
+  overrides: [remove(rightEdgeNotch.rule), remove(rightEdgeNotch.workers)],
 
   @with-variant(botColumnIdle)
   bots {}
@@ -2122,11 +2122,11 @@ export windowPreview = frame {
         width: l.size.icon,
         height: l.size.icon,
         fill: c.ink.agent-icon,
-        contents: claudeIcon
+        contents: codexIcon
       }
 
       title = text : t.labelMedium {
-        contents: "Fix reconnect",
+        contents: "Transcript speed",
         fill[0].color: c.ink.secondary
       }
     }
@@ -2153,7 +2153,7 @@ export windowPreview = frame {
         }
 
         command = text : t.captionMono {
-          contents: "swift test --filter Reconnect",
+          contents: "swift test --filter Transcript",
           fill[0].color: c.ink.secondary
         }
       }
@@ -2361,14 +2361,6 @@ export stickyPanel = frame {
         remove(headerBlock.sheetHeader.actionCluster)
       ],
 
-      titleCluster {
-        sessionCluster {
-          sessionTitle {
-            contents: "Fix reconnect"
-          }
-        }
-      }
-
       expand = frame : expandButton {}
     }
 
@@ -2428,7 +2420,7 @@ export stickyPanel = frame {
 
           msgText {
             max-width: 260px,
-            contents: "Rerun just that test."
+            contents: "Check scroll restoration and compare timings with main."
           }
 
           padding-top: 7px,
@@ -2456,8 +2448,21 @@ export stickyPanel = frame {
         padding-bottom: 10px,
         padding-right: 10px,
 
+        toolbarRow {
+          leftTools {
+            @with-variant(composerBlock.contextRingWarning)
+            contextRing {}
+
+            permPicker {
+              sTxt {
+                contents: "Auto"
+              }
+            }
+          }
+        }
+
         draftInput {
-          contents: "Show me the log if it fails again."
+          contents: "Include the keyboard test results."
         }
       }
     }
@@ -2497,20 +2502,18 @@ export stickyPanelRight = frame : stickyPanel {
     corner-radius: 0px,
 
     composerDock {
-      @with-variant(composerBlock.composerIdle)
-      composer {
-        draftInput {
-          contents: "Message or reply…"
-        }
-      }
+      overrides: [
+        insert(reply, after = .nil),
+        remove(stickyPanel.sheet.composerDock.composer)
+      ]
     }
 
     conversation {
       overrides: [
         insert(decision, after = stickyPanel.sheet.conversation.answer),
         remove(stickyPanel.sheet.conversation.live),
-        remove(stickyPanel.sheet.conversation.steps),
-        remove(stickyPanel.sheet.conversation.followUp)
+        remove(stickyPanel.sheet.conversation.followUp),
+        remove(stickyPanel.sheet.conversation.steps)
       ],
 
       answer {
@@ -2532,7 +2535,7 @@ export stickyPanelRight = frame : stickyPanel {
       titleCluster {
         sessionCluster {
           sessionTitle {
-            contents: "Story Table"
+            contents: "Story Table merge"
           }
         }
 
@@ -2557,6 +2560,18 @@ export stickyPanelRight = frame : stickyPanel {
     corner-radius: [24px, 0px, 0px, 24px]
   }
 
+  reply = frame : composerBlock.composerIdle {
+    width: 100%,
+    padding-top: 10px,
+    padding-left: 10px,
+    padding-bottom: 10px,
+    padding-right: 10px,
+
+    draftInput {
+      contents: "Message or reply…"
+    }
+  }
+
   decision = frame : decisions.approvalCard {
     width: 332px,
     padding-top: 10px,
@@ -2567,8 +2582,8 @@ export stickyPanelRight = frame : stickyPanel {
     footer {
       actions {
         overrides: [
-          remove(decisions.approvalCard.always),
-          remove(decisions.approvalCard.never)
+          remove(decisions.approvalCard.never),
+          remove(decisions.approvalCard.always)
         ]
       }
     }

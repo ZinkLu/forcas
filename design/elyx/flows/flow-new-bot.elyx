@@ -8,7 +8,7 @@ file {
 }
 
 // New Bot. One dialog from the toolbar, the same fields in the minimal rail.
-// Pictures continue in flow-bot-avatar.
+// Pictures continue in flow-new-bot-avatar.
 // Name it and create it.
 bots = frame : mainScreens.companionMain {
   doc: "Start here with + Bot.",
@@ -27,14 +27,25 @@ bots = frame : mainScreens.companionMain {
 }
 
 newBot = frame : newBotScreens.companionCreateBot {
+  doc: "The picture beside Name continues in flow-new-bot-avatar.",
   left: 1560px,
   top: 80px,
-  connections[0].label: "Type a name",
-  connections[0].target: named
+
+  dialog {
+    form {
+      nameField {
+        field {
+          connections[0].target: named,
+          connections[0].label: "Type a name",
+          connections[0].label-position: 0.43,
+          connections[0].route: [{x: 91px}]
+        }
+      }
+    }
+  }
 }
 
 named = frame : panelBlocks.createBotNamed {
-  doc: "The picture beside Name continues in flow-bot-avatar.",
   left: 2800px,
   top: 80px,
 
@@ -42,7 +53,7 @@ named = frame : panelBlocks.createBotNamed {
     createBtn {
       connections[0].target: creating,
       connections[0].label: "Create Bot",
-      connections[0].route: [{x: -111px}]
+      connections[0].route: [{x: 25px}]
     }
   }
 
@@ -50,7 +61,31 @@ named = frame : panelBlocks.createBotNamed {
     hostField {
       connections[0].target: hosts,
       connections[0].label: "Host",
-      connections[0].route: [{x: 1040px}, {y: 203px}]
+      connections[0].route: [{x: -240px}]
+    }
+
+    settings {
+      choices {
+        agentGrid {
+          claude {
+            connections[0].target: claude,
+            connections[0].label: "Claude",
+            connections[0].route: [{x: 199.5px}, {y: 480px}]
+          }
+
+          more {
+            connections[0].target: allAgents,
+            connections[0].label: "All Agents",
+            connections[0].route: [{x: 289.5px}, {y: 978px}]
+          }
+
+          codex {
+            connections[0].target: codex,
+            connections[0].label: "Codex",
+            connections[0].route: [{x: -407.5px}]
+          }
+        }
+      }
     }
   }
 }
@@ -77,44 +112,60 @@ created = frame : newBotScreens.companionBotCreated {
 
 // Choose the host.
 hosts = frame : panelBlocks.createBotHosts {
-  left: 320px,
-  top: 1000px,
-  connections[0].label: "Pick lab-1",
-  connections[0].target: remote
+  left: 2800px,
+  top: 960px,
+
+  hostMenu {
+    lab {
+      connections[0].target: remote,
+      connections[0].label: "lab-1",
+      connections[0].label-position: 0.82,
+      connections[0].route: [{x: 84px}]
+    }
+  }
 }
 
 remote = frame : panelBlocks.createBotRemote {
-  left: 1024px,
-  top: 1000px,
+  left: 3504px,
+  top: 960px,
 
   form {
     settings {
-      connections[0].target: remoteAgents,
-      connections[0].label: "All Agents",
-      connections[0].route: [{x: -76px}]
+      choices {
+        agentGrid {
+          more {
+            connections[0].target: remoteAgents,
+            connections[0].label: "All Agents",
+            connections[0].route: [{x: -128.5px}]
+          }
+        }
+      }
     }
   }
 }
 
 remoteAgents = frame : panelBlocks.newBotPickerRemote {
   doc: "Agents come from the chosen host.",
-  left: 1728px,
-  top: 1000px
+  left: 4208px,
+  top: 960px
 }
 
 // Choose the agent. Model and effort follow in place.
 claude = frame : panelBlocks.createBotSonnet {
   doc: "Claude opens with its last model.",
-  left: 320px,
-  top: 1596px,
+  left: 2800px,
+  top: 1500px,
 
   form {
     settings {
       config {
         modelRow {
-          connections[0].target: models,
-          connections[0].label: "Model",
-          connections[0].route: [{x: -76px}]
+          field {
+            connections[0].target: models,
+            connections[0].label: "Model",
+            connections[0].label-position: 0.535,
+            connections[0].route: [{x: 44px}]
+          }
         }
       }
     }
@@ -122,41 +173,80 @@ claude = frame : panelBlocks.createBotSonnet {
 }
 
 models = frame : panelBlocks.createBotModels {
-  left: 1024px,
-  top: 1596px,
-  connections[0].label: "Pick Opus",
-  connections[0].target: opusMedium,
-  connections[1].label: "Pick Haiku",
-  connections[1].route: [{x: -76px}],
-  connections[1].target: haiku
+  left: 3504px,
+  top: 1500px,
+
+  modelMenu {
+    opus {
+      connections[0].target: opusMedium,
+      connections[0].label: "Opus",
+      connections[0].route: [{x: 24px}]
+    }
+
+    haiku {
+      connections[0].target: haiku,
+      connections[0].label: "Haiku",
+      connections[0].route: [{x: -56px}]
+    }
+  }
 }
 
 opusMedium = frame : panelBlocks.createBotMedium {
-  left: 1728px,
-  top: 1596px,
-  connections[0].label: "High",
-  connections[0].target: opusHigh
+  left: 4208px,
+  top: 1500px,
+
+  form {
+    settings {
+      config {
+        effortRow {
+          strip {
+            high {
+              txt {
+                connections[0].target: opusHigh,
+                connections[0].label: "High",
+                connections[0].route: [{y: 16px, near: -314.3px}, {x: -17.7px}]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
 haiku = frame : panelBlocks.createBotNoEffort {
-  left: 1728px,
-  top: 2088px
+  left: 4208px,
+  top: 1992px
 }
 
 opusHigh = frame : panelBlocks.createBotAgent {
-  left: 2432px,
-  top: 1596px
+  left: 4912px,
+  top: 1500px,
+
+  form {
+    settings {
+      choices {
+        agentGrid {
+          more {
+            connections[0].target: currentAgent,
+            connections[0].label: "All Agents",
+            connections[0].route: [{x: 179.5px}, {y: -6px}]
+          }
+        }
+      }
+    }
+  }
 }
 
 codex = frame : panelBlocks.createBotCodex {
-  left: 3136px,
-  top: 1596px
+  left: 2800px,
+  top: 1992px
 }
 
 // All agents.
 allAgents = frame : panelBlocks.newBotAgentPicker {
-  left: 320px,
-  top: 2664px,
+  left: 2800px,
+  top: 2540px,
 
   searchBar {
     connections[0].target: searchAgents,
@@ -166,38 +256,66 @@ allAgents = frame : panelBlocks.newBotAgentPicker {
 }
 
 searchAgents = frame : panelBlocks.newBotPickerSearch {
-  left: 1024px,
-  top: 2664px,
-  connections[0].label: "Pick OpenCode",
-  connections[0].target: otherAgent
+  left: 3504px,
+  top: 2540px,
+
+  agentsList {
+    opencode {
+      connections[0].target: otherAgent,
+      connections[0].label: "OpenCode"
+    }
+  }
 }
 
 otherAgent = frame : panelBlocks.createBotOther {
-  doc: "An agent outside the two shortcuts takes the All Agents place.",
-  left: 1728px,
-  top: 2664px
+  doc: "OpenCode takes the Codex place. All Agents stays.",
+  left: 4208px,
+  top: 2540px
 }
 
 currentAgent = frame : panelBlocks.newBotPickerClaude {
   doc: "Opened again, the list marks the current agent.",
-  left: 2432px,
-  top: 2664px
+  left: 4912px,
+  top: 1992px
 }
 
 // From the minimal rail.
 railNew = frame : minimalScreens.minimalCompanionCreateBot {
   left: 320px,
-  top: 3300px,
-  connections[0].label: "Pick an agent",
-  connections[0].target: railAgent
+  top: 960px,
+
+  create {
+    form {
+      settings {
+        choices {
+          agentGrid {
+            claude {
+              connections[0].target: railAgent,
+              connections[0].label: "Name it, pick Claude",
+              connections[0].label-position: 0.56,
+              connections[0].route: [{x: 87.5px}]
+            }
+          }
+        }
+      }
+    }
+
+    kindSeg {
+      second {
+        connections[0].target: railChats,
+        connections[0].label: "New Chat",
+        connections[0].route: [{x: 95.5px}]
+      }
+    }
+  }
 }
 
 railAgent = frame : panelBlocks.botCreateAgent {
-  left: 1360px,
-  top: 3300px
+  left: 1416px,
+  top: 1328px
 }
 
 railChats = frame : panelBlocks.botCreateChats {
-  left: 1968px,
-  top: 3300px
+  left: 1416px,
+  top: 1040px
 }

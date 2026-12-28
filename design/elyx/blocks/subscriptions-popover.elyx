@@ -743,15 +743,10 @@ export subscriptionsWatched = frame : subscriptionsPopover {
   left: 1012px,
   top: 56px,
 
-  footerToggle {
-    @with-variant(switches.toggleSwitch)
-    switchPill {}
-  }
-
   subList {
     overrides: [
-      remove(subscriptionsPopover.subList.ruleAntigravity),
-      remove(subscriptionsPopover.subList.cardClaudeRemote)
+      remove(subscriptionsPopover.subList.cardClaudeRemote),
+      remove(subscriptionsPopover.subList.ruleAntigravity)
     ]
   }
 
@@ -777,9 +772,9 @@ export subscriptionsNoneWatched = frame : subscriptionsWatched {
   left: 1012px,
   top: 480px,
   overrides: [
-    remove(subscriptionsPopover.div2),
     remove(subscriptionsPopover.subList),
-    remove(subscriptionsPopover.mergeLine)
+    remove(subscriptionsPopover.mergeLine),
+    remove(subscriptionsPopover.div2)
   ]
 }
 
@@ -830,16 +825,12 @@ export subscriptionsRefreshing = frame : subscriptionsPopover {
   }
 }
 
+@variants(subscriptionsNoReadings)
 export subscriptionsRefreshFailed = frame : subscriptionsPopover {
-  doc: "Failed refresh with no saved readings. Retry from the header.",
-  left: 1720px,
-  top: 56px,
-  overrides: [
-    insert(refreshIssue, after = subscriptionsPopover.div1),
-    remove(subscriptionsPopover.div2),
-    remove(subscriptionsPopover.subList),
-    remove(subscriptionsPopover.mergeLine)
-  ],
+  doc: "A failed refresh keeps the last readings. Retry from the header.",
+  left: 2428px,
+  top: 680px,
+  overrides: [insert(refreshIssue, after = subscriptionsPopover.div2)],
 
   refreshIssue = frame {
     width: 100%,
@@ -852,6 +843,17 @@ export subscriptionsRefreshFailed = frame : subscriptionsPopover {
       fill[0].color: c.accent.error
     }
   }
+}
+
+export subscriptionsNoReadings = frame : subscriptionsRefreshFailed {
+  doc: "The first refresh failed, so there are no readings yet.",
+  left: 1720px,
+  top: 56px,
+  overrides: [
+    remove(subscriptionsPopover.subList),
+    remove(subscriptionsPopover.mergeLine),
+    remove(subscriptionsPopover.div2)
+  ]
 }
 
 sourceRow = frame {

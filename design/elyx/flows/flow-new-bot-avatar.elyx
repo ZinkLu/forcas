@@ -1,0 +1,672 @@
+import "blocks/new-task-panel.elyx" as panelBlocks
+import "resources/mascots/f1-scientist.png" as scientistF1
+import "resources/mascots/mascot-f1.png" as mascotF1
+import "blocks/bot-create-avatar.elyx" as avatarBlocks
+import "resources/mascots/outfit-artist.png" as generatedPicture
+import "screens/companion-bot-add.elyx" as newBotScreens
+
+file {
+  draw-connections: .true
+}
+
+// The picture of a Bot that does not exist yet. Use Avatar only fills in the draft. Create Bot saves it.
+// Cancel, Close and Esc return to the same draft with its earlier picture.
+// A Bot that exists changes its picture in flow-bot-avatar.
+// A new draft without a name. The dialog calls it New Bot.
+newBot = frame : panelBlocks.createBotModal {
+  doc: "Start here from an empty New Bot. Every Cancel of these rows comes back to it.",
+  left: 320px,
+  top: 80px,
+
+  form {
+    nameField {
+      avatarBtn {
+        connections[0].target: choose,
+        connections[0].label: "Click picture",
+        connections[0].route: [
+          {y: -22px, near: -387px},
+          {x: -497px},
+          {y: -186px},
+          {x: -41px}
+        ]
+      }
+    }
+  }
+}
+
+choose = frame : avatarBlocks.chooseAvatar {
+  left: 1004px,
+  top: 80px,
+
+  avatarBody {
+    grid {
+      pickF1 {
+        connections[0].target: picked,
+        connections[0].label: "Pick a mascot",
+        connections[0].label-position: 0.55,
+        connections[0].route: [{y: 27px, near: -318px}, {x: -126px}]
+      }
+    }
+
+    toolbar {
+      generateAvatar {
+        connections[0].target: describe,
+        connections[0].label: "Generate Avatar",
+        connections[0].route: [{x: 162px}, {y: 247px}, {x: -482px}]
+      }
+    }
+  }
+
+  actions {
+    cancelBtn {
+      connections[0].target: newBot,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 256px}, {x: -125px}]
+    }
+  }
+}
+
+picked = frame : avatarBlocks.chooseAvatarSelected {
+  left: 1688px,
+  top: 80px,
+
+  avatarBody {
+    identity {
+      outfitBadge {
+        connections[0].target: outfits,
+        connections[0].label: "Outfit",
+        connections[0].route: [{x: -484px}, {y: -191px}, {x: -28px}]
+      }
+    }
+  }
+
+  actions {
+    createBtn {
+      connections[0].target: newPicked,
+      connections[0].label: "Use Avatar",
+      connections[0].route: [{y: 8px}]
+    }
+
+    cancelBtn {
+      connections[0].target: newBot,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 256px}, {x: -467px}]
+    }
+  }
+}
+
+outfits = frame : avatarBlocks.chooseOutfit {
+  doc: "Nine outfits and No outfit, drawn on the chosen mascot.",
+  left: 2372px,
+  top: 80px,
+
+  avatarBody {
+    outfits {
+      oScientist {
+        connections[0].target: trying,
+        connections[0].label: "Scientist",
+        connections[0].route: [{y: 186px}, {x: -86px}]
+      }
+    }
+  }
+
+  actions {
+    cancelBtn {
+      connections[0].target: picked,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 189px}, {x: -147px}]
+    }
+  }
+}
+
+trying = frame : avatarBlocks.tryScientist {
+  doc: "A preview only. Done keeps it, Cancel goes back to the bare mascot.",
+  left: 3056px,
+  top: 80px,
+
+  actions {
+    createBtn {
+      connections[0].target: dressed,
+      connections[0].label: "Done",
+      connections[0].route: [{x: -155px}]
+    }
+
+    cancelBtn {
+      connections[0].target: picked,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 189px}, {x: -489px}]
+    }
+  }
+}
+
+dressed = frame : avatarBlocks.chooseDressed {
+  left: 3740px,
+  top: 80px,
+
+  actions {
+    createBtn {
+      connections[0].target: newDressed,
+      connections[0].label: "Use Avatar",
+      connections[0].label-position: 0.57,
+      connections[0].route: [{x: -149px}]
+    }
+
+    cancelBtn {
+      connections[0].target: newBot,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 256px}, {x: -1493px}]
+    }
+  }
+
+  avatarBody {
+    identity {
+      info {
+        colors {
+          sCustomAdd {
+            connections[0].target: colors,
+            connections[0].label: "Custom color",
+            connections[0].route: [{x: 150px}, {y: 152.5px}]
+          }
+        }
+      }
+    }
+  }
+}
+
+newDressed = frame : panelBlocks.createBotWithAvatar {
+  left: 4424px,
+  top: 80px,
+
+  form {
+    nameField {
+      avatarBtn {
+        mascot {
+          picture {
+            contents: scientistF1
+          }
+        }
+      }
+    }
+  }
+}
+
+newPicked = frame : panelBlocks.createBotWithAvatar {
+  doc: "An outfit is optional.",
+  left: 1688px,
+  top: 688px
+}
+
+colors = frame : avatarBlocks.avatarColorPopover {
+  doc: "Any background color. The outfit stays.",
+  left: 3820px,
+  top: 688px
+}
+
+// Generate a picture for the unnamed draft.
+describe = frame : avatarBlocks.chooseAvatarCodex {
+  left: 1004px,
+  top: 1072px,
+
+  avatarBody {
+    generation {
+      prompt {
+        connections[0].target: prompt,
+        connections[0].label: "Describe it",
+        connections[0].route: [{x: -503px}, {y: -238px}, {x: -47px}]
+      }
+    }
+  }
+}
+
+prompt = frame : avatarBlocks.chooseAvatarPrompt {
+  left: 1688px,
+  top: 1072px,
+
+  avatarBody {
+    generation {
+      generate {
+        connections[0].target: generating,
+        connections[0].label: "Generate",
+        connections[0].route: [{x: -137px}]
+      }
+    }
+  }
+}
+
+generating = frame : avatarBlocks.chooseAvatarGenerating {
+  doc: "The earlier picture stays until the new one is ready.",
+  left: 2372px,
+  top: 1072px,
+  connections[0].label: "Picture arrives",
+  connections[0].target: generated,
+  connections[1].label: "Codex fails",
+  connections[1].target: generateFailed,
+
+  avatarBody {
+    generation {
+      stop {
+        connections[0].target: prompt,
+        connections[0].label: "Stop",
+        connections[0].route: [{x: 495px}, {y: -238px}]
+      }
+    }
+  }
+}
+
+generated = frame : avatarBlocks.chooseAvatarResult {
+  left: 3056px,
+  top: 1072px,
+
+  actions {
+    createBtn {
+      connections[0].target: newGenerated,
+      connections[0].label: "Use Avatar",
+      connections[0].route: [{x: -149px}]
+    }
+
+    cancelBtn {
+      connections[0].target: newBot,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 694px}]
+    }
+  }
+}
+
+newGenerated = frame : panelBlocks.createBotWithAvatar {
+  left: 3740px,
+  top: 1072px,
+
+  form {
+    nameField {
+      avatarBtn {
+        mascot {
+          picture {
+            contents: generatedPicture
+          }
+        }
+      }
+    }
+  }
+}
+
+generateFailed = frame : avatarBlocks.chooseAvatarFailed {
+  left: 2372px,
+  top: 1632px
+}
+
+// A named draft. The dialog says release-notes throughout, and host, agent, model, effort and access stay.
+draft = frame : panelBlocks.createBotAgent {
+  doc: "Start here when the draft is filled in. Every Cancel of these rows comes back to it.",
+  left: 320px,
+  top: 2280px,
+
+  form {
+    nameField {
+      avatarBtn {
+        connections[0].target: notesChoose,
+        connections[0].label: "Click picture",
+        connections[0].route: [
+          {y: -22px, near: -387px},
+          {x: -497px},
+          {y: -186px},
+          {x: -41px}
+        ]
+      }
+    }
+  }
+}
+
+notesChoose = frame : avatarBlocks.chooseAvatar {
+  left: 1004px,
+  top: 2280px,
+
+  avatarBody {
+    grid {
+      pickF1 {
+        connections[0].target: notesPicked,
+        connections[0].label: "Pick a mascot",
+        connections[0].label-position: 0.55,
+        connections[0].route: [{y: 27px, near: -318px}, {x: -126px}]
+      }
+    }
+
+    toolbar {
+      generateAvatar {
+        connections[0].target: notesDescribe,
+        connections[0].label: "Generate Avatar",
+        connections[0].route: [{x: 162px}, {y: 301px}, {x: -482px}]
+      }
+    }
+
+    identity {
+      info {
+        nameRow {
+          name {
+            contents: "release-notes"
+          }
+        }
+      }
+    }
+  }
+
+  actions {
+    cancelBtn {
+      connections[0].target: draft,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 229px}, {x: -125px}]
+    }
+  }
+}
+
+notesPicked = frame : avatarBlocks.chooseAvatarSelected {
+  left: 1688px,
+  top: 2280px,
+
+  avatarBody {
+    identity {
+      outfitBadge {
+        connections[0].target: notesOutfits,
+        connections[0].label: "Outfit",
+        connections[0].route: [{x: -484px}, {y: -191px}, {x: -28px}]
+      }
+
+      info {
+        nameRow {
+          name {
+            contents: "release-notes"
+          }
+        }
+      }
+    }
+  }
+
+  actions {
+    createBtn {
+      connections[0].target: draftPicked,
+      connections[0].label: "Use Avatar",
+      connections[0].route: [{y: -19px}]
+    }
+
+    cancelBtn {
+      connections[0].target: draft,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 229px}, {x: -467px}]
+    }
+  }
+}
+
+notesOutfits = frame : avatarBlocks.chooseOutfit {
+  left: 2372px,
+  top: 2280px,
+
+  avatarBody {
+    outfits {
+      oScientist {
+        connections[0].target: notesTrying,
+        connections[0].label: "Scientist",
+        connections[0].route: [{y: 186px}, {x: -86px}]
+      }
+    }
+
+    identity {
+      info {
+        nameRow {
+          name {
+            contents: "release-notes"
+          }
+        }
+      }
+    }
+  }
+
+  actions {
+    cancelBtn {
+      connections[0].target: notesPicked,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 189px}, {x: -147px}]
+    }
+  }
+}
+
+notesTrying = frame : avatarBlocks.tryScientist {
+  left: 3056px,
+  top: 2280px,
+
+  actions {
+    createBtn {
+      connections[0].target: notesDressed,
+      connections[0].label: "Done",
+      connections[0].route: [{x: -155px}]
+    }
+
+    cancelBtn {
+      connections[0].target: notesPicked,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 189px}, {x: -489px}]
+    }
+  }
+
+  avatarBody {
+    identity {
+      info {
+        nameRow {
+          name {
+            contents: "release-notes"
+          }
+        }
+      }
+    }
+  }
+}
+
+notesDressed = frame : avatarBlocks.chooseDressed {
+  left: 3740px,
+  top: 2280px,
+
+  actions {
+    createBtn {
+      connections[0].target: draftDressed,
+      connections[0].label: "Use Avatar",
+      connections[0].route: [{x: -149px}]
+    }
+
+    cancelBtn {
+      connections[0].target: draft,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 229px}, {x: -1493px}]
+    }
+  }
+
+  avatarBody {
+    identity {
+      info {
+        nameRow {
+          name {
+            contents: "release-notes"
+          }
+        }
+      }
+    }
+  }
+}
+
+draftDressed = frame : panelBlocks.createBotDressed {
+  doc: "Only the picture changed.",
+  left: 4424px,
+  top: 2280px,
+
+  actions {
+    createBtn {
+      connections[0].target: created,
+      connections[0].label: "Create Bot",
+      connections[0].route: [{x: -269px}]
+    }
+  }
+}
+
+created = frame : newBotScreens.companionBotCreatedWithAvatar {
+  left: 5108px,
+  top: 2280px
+}
+
+draftPicked = frame : panelBlocks.createBotDressed {
+  left: 1688px,
+  top: 2888px,
+
+  form {
+    nameField {
+      avatarBtn {
+        mascot {
+          picture {
+            contents: mascotF1
+          }
+        }
+      }
+    }
+  }
+}
+
+// Generate a picture for the named draft.
+notesDescribe = frame : avatarBlocks.chooseAvatarCodex {
+  left: 1004px,
+  top: 3380px,
+
+  avatarBody {
+    generation {
+      prompt {
+        connections[0].target: notesPrompt,
+        connections[0].label: "Describe it",
+        connections[0].route: [{x: -503px}, {y: -238px}, {x: -47px}]
+      }
+    }
+
+    identity {
+      info {
+        nameRow {
+          name {
+            contents: "release-notes"
+          }
+        }
+      }
+    }
+  }
+}
+
+notesPrompt = frame : avatarBlocks.chooseAvatarPrompt {
+  left: 1688px,
+  top: 3380px,
+
+  avatarBody {
+    generation {
+      generate {
+        connections[0].target: notesGenerating,
+        connections[0].label: "Generate",
+        connections[0].route: [{x: -137px}]
+      }
+    }
+
+    identity {
+      info {
+        nameRow {
+          name {
+            contents: "release-notes"
+          }
+        }
+      }
+    }
+  }
+}
+
+notesGenerating = frame : avatarBlocks.chooseAvatarGenerating {
+  left: 2372px,
+  top: 3380px,
+  connections[0].label: "Picture arrives",
+  connections[0].target: notesGenerated,
+
+  avatarBody {
+    generation {
+      stop {
+        connections[0].target: notesPrompt,
+        connections[0].label: "Stop",
+        connections[0].route: [{x: 495px}, {y: -238px}]
+      }
+    }
+
+    identity {
+      info {
+        nameRow {
+          name {
+            contents: "release-notes"
+          }
+        }
+      }
+    }
+  }
+}
+
+notesGenerated = frame : avatarBlocks.chooseAvatarResult {
+  left: 3056px,
+  top: 3380px,
+
+  actions {
+    createBtn {
+      connections[0].target: draftGenerated,
+      connections[0].label: "Use Avatar",
+      connections[0].route: [{x: -149px}]
+    }
+
+    cancelBtn {
+      connections[0].target: draft,
+      connections[0].label: "Cancel",
+      connections[0].route: [{y: 721px}]
+    }
+  }
+
+  avatarBody {
+    identity {
+      info {
+        nameRow {
+          name {
+            contents: "release-notes"
+          }
+        }
+      }
+    }
+  }
+}
+
+draftGenerated = frame : panelBlocks.createBotDressed {
+  left: 3740px,
+  top: 3380px,
+
+  form {
+    nameField {
+      avatarBtn {
+        mascot {
+          picture {
+            contents: generatedPicture
+          }
+        }
+      }
+    }
+  }
+}
+
+// What the dialog shows without Codex, and on an older host.
+codexSignedOut = frame : avatarBlocks.chooseAvatarSignedOut {
+  doc: "Codex is installed but signed out.",
+  left: 1004px,
+  top: 3980px
+}
+
+codexMissing = frame : avatarBlocks.chooseAvatarUnavailable {
+  doc: "Without Codex the button is gone. Files, Shuffle and mascots stay.",
+  left: 1688px,
+  top: 3980px
+}
+
+olderHost = frame : avatarBlocks.chooseAvatarLegacyHost {
+  doc: "An older host keeps the color but has no outfits.",
+  left: 2372px,
+  top: 3980px
+}

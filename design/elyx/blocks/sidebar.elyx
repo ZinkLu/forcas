@@ -421,6 +421,7 @@ export sidebarFooterEmpty = frame : sidebarFooter {
   sidebarBotsReorder,
   sidebarBotsIdle,
   sidebarBotsNeedsYou,
+  sidebarBotsFourChats,
   sidebarBotsMainChat,
   sidebarBotsMainOnly,
   sidebarBotsCollapsed,
@@ -1441,6 +1442,52 @@ export sidebarBotsNeedsYou = frame : sidebarBots {
   }
 }
 
+export sidebarBotsFourChats = frame : sidebarBots {
+  doc: "One chat works, one needs you, one is unread and one is read. Needs You wins on the Bot row.",
+  meta: {statusScope: "own conversations"},
+  left: 4800px,
+  top: 2016px,
+
+  navScroll {
+    botForcass {
+      chatsRailWrap {
+        chatsRail {
+          overrides: [
+            insert(
+              access,
+              after = sidebarBots.navScroll.botForcass.chatsRailWrap.chatsRail.chat1
+            ),
+            insert(
+              notes,
+              after = sidebarBots.navScroll.botForcass.chatsRailWrap.chatsRail.chat2
+            )
+          ]
+        }
+      }
+
+      @with-variant(rows.sidebarRowNeedsYou)
+      botRow {}
+    }
+  }
+
+  access = frame : subrows.botChatRowNeedsYou {
+    width: 100%,
+
+    chatTitle {
+      contents: "Review access"
+    }
+  }
+
+  notes = frame : subrows.botChatRow {
+    doc: .nil,
+    width: 100%,
+
+    chatTitle {
+      contents: "Release notes"
+    }
+  }
+}
+
 @variants(sidebarBotsMainCollapsed)
 export sidebarBotsMainChat = frame : sidebarBots {
   doc: "The avatar opens Main Chat. The Bot row is selected and the side chats stay expanded.",
@@ -1814,7 +1861,7 @@ railLine = frame {
 }
 
 // ContextActions resolves the selected leaf to its parent for creation. Order comes from dragging, so no menu changes it.
-@variants(botChatContext, projectContext, hostContext)
+@variants(botChatContext, botContextAvatar, projectContext, hostContext)
 export rowContextPopover = frame : menus.contextMenu {
   meta: {code: "Sources/Forcas/Workspace/ContextActions.swift#ContextActions"},
   left: 360px,
@@ -1904,6 +1951,18 @@ export botChatContext = frame : rowContextPopover {
   closeSession {
     display: .visible
   }
+}
+
+// The menu a Change Avatar flow starts from.
+export botContextAvatar = frame : rowContextPopover {
+  left: 1136px,
+  top: 40px,
+
+  @with-variant(menus.menuRowActive)
+  menuEditAvatar {}
+
+  @with-variant(menus.menuRow)
+  menuNewChat {}
 }
 
 @variants(worktreeContext)
@@ -2027,17 +2086,7 @@ export sidebarProjectIdle = frame : sidebarProjects {
   top: 2832px,
 
   navScroll {
-    overrides: [remove(sidebarProjects.navScroll.projFireside)],
-
     projForcas {
-      wtGroupNotch {
-        rowsCol {
-          sessNotch {
-            overrides: [remove(subrows.projectSessionRow.statusWrap)]
-          }
-        }
-      }
-
       wtGroupMain {
         rowsCol {
           overrides: [
@@ -2050,21 +2099,18 @@ export sidebarProjectIdle = frame : sidebarProjects {
             )
           ],
 
-          sessCodex {
-            overrides: [remove(subrows.projectSessionRow.statusWrap)]
-          }
-
+          @with-variant(subrows.projectSessionRowNeedsYou)
           sessClaude {
-            overrides: [
-              remove(subrows.projectSessionRow.statusWrap),
-              remove(subrows.projectSessionRowSelected.selection)
-            ]
+            sessionGlyph {
+              contents: claudeIcon
+            }
+
+            sessionTitle {
+              contents: "Phase 0 architecture"
+            }
           }
         }
       }
-
-      @with-variant(rows.projectRowTermActive)
-      projRow {}
     }
   }
 
@@ -2083,11 +2129,14 @@ export sidebarHostIdle = frame : sidebarTerminalsSingle {
       termsRailWrap {
         termsRail {
           overrides: [
-            insert(focusedTerminal, after = .nil),
-            remove(
-              sidebarTerminals.navScroll.hostRemote.termsRailWrap.termsRail.termHtop
+            insert(
+              focusedTerminal,
+              after = sidebarTerminals.navScroll.hostRemote.termsRailWrap.termsRail.termHtop
             )
-          ]
+          ],
+
+          @with-variant(subrows.projectSessionRowTermActive)
+          termHtop {}
         }
       }
     }

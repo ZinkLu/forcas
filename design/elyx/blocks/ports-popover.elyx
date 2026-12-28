@@ -173,7 +173,7 @@ hostRow = frame {
   portsSamePort
 )
 export portsPopover = frame : menus.floatingPanel {
-  doc: "Return or + starts forwarding. An empty local port uses the remote port. Scroll to a new mapping. Only managed forwards can be closed.",
+  doc: "Return or + starts forwarding. An empty local port uses the remote port. Scroll to a new mapping. Only managed forwards can be closed. Open is disabled when no URL is available.",
   meta: {code: "Sources/Forcas/Workspace/PortPopover.swift#PortPanel"},
   left: 304px,
   top: 56px,
@@ -208,6 +208,11 @@ export portsPopover = frame : menus.floatingPanel {
           ico {
             fill[0].color: c.ink.disabled
           }
+        }
+
+        openBtn {
+          meta: {enabled: .false, help: "Open"},
+          opacity: 0.45
         }
       }
 
@@ -455,20 +460,9 @@ export portsConflict = frame : portsPopover {
 }
 
 export portsStarting = frame : portsPopover {
-  doc: "Disable the form while starting. Open is disabled when no URL is available.",
+  doc: "Disable the form while starting.",
   left: 984px,
   top: 412px,
-
-  activeList {
-    row3000 {
-      actions {
-        openBtn {
-          meta: {enabled: .false, help: "Open"},
-          opacity: 0.45
-        }
-      }
-    }
-  }
 
   addRow {
     opacity: 0.45

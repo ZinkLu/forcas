@@ -131,11 +131,7 @@ export projectEmptyWorktree = frame : shell.windowShell {
         wtGroupMain {
           rowsCol {
             @with-variant(subrows.projectSessionRowRunning)
-            sessClaude {
-              sessionTitle {
-                contents: "Window behavior"
-              }
-            }
+            sessClaude {}
           }
         }
       }
@@ -154,8 +150,8 @@ export projectEmptyWorktree = frame : shell.windowShell {
 
       titleCluster {
         overrides: [
-          remove(headers.sheetHeader.titleCluster.sessionCluster),
-          remove(headers.sheetHeader.titleCluster.rule)
+          remove(headers.sheetHeader.titleCluster.rule),
+          remove(headers.sheetHeader.titleCluster.sessionCluster)
         ],
 
         worktreeBadge {

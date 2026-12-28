@@ -12,35 +12,70 @@ file {
 stackLinked = frame : activityScreens.companionActivityLinked {
   doc: "Steps fold into one strip. Only a worker, a preview and a Bot Item stay visible below it.",
   left: 320px,
-  top: 80px,
-  connections[0].label: "Hover strip",
-  connections[0].target: stackHover
+  top: 80px
 }
 
 stackHover = frame : activityScreens.companionActivityHover {
+  doc: "Hover the strip for its totals.",
   left: 1560px,
   top: 80px,
-  connections[0].label: "Point at a step",
-  connections[0].target: stackStep
+
+  paper {
+    conversationStream {
+      trail {
+        steps {
+          s5 {
+            connections[0].target: stackStep,
+            connections[0].label: "Point at a step",
+            connections[0].label-position: 0.61,
+            connections[0].route: [
+              {y: -49px},
+              {x: -753px},
+              {y: -267px},
+              {x: 179px}
+            ]
+          }
+        }
+      }
+    }
+  }
 }
 
 stackStep = frame : activityScreens.companionActivityStep {
   left: 2800px,
   top: 80px,
-  connections[0].label: "Click strip",
-  connections[0].target: stackOpen
+
+  paper {
+    conversationStream {
+      trail {
+        connections[0].target: stackOpen,
+        connections[0].label: "Click strip",
+        connections[0].label-position: 0.6,
+        connections[0].route: [
+          {y: -41px},
+          {x: -749.2px},
+          {y: -267px},
+          {x: 182.8px}
+        ]
+      }
+    }
+  }
 }
 
 stackOpen = frame : activityScreens.companionActivityOpen {
   left: 4040px,
-  top: 80px,
-  connections[0].label: "Next turn",
-  connections[0].target: stackLive
+  top: 80px
 }
 
 stackLive = frame : activityScreens.companionActivityLive {
   doc: "An open stack during a running turn.",
   left: 5280px,
+  top: 80px
+}
+
+stackWriting = frame : activityScreens.companionActivityWriting {
+  doc: "Text under the strip counts as a running step. A new step folds it in. When the turn ends, it stays as the answer.",
+  left: 6520px,
   top: 80px
 }
 
@@ -53,11 +88,31 @@ permission = frame : needsYouScreens.companionNeedsYou {
 
 // Mail from another agent.
 mailWaiting = frame : workersScreens.protocolMailWaiting {
-  doc: "A report waits for the running turn. Your own drafts stay in the queue.",
+  doc: "A report waits for the running turn. Steer hands it over now. Your own drafts stay in the queue.",
   left: 320px,
   top: 1824px,
-  connections[0].label: "Turn ends",
-  connections[0].target: mailDelivered
+
+  paper {
+    conversationStream {
+      mail {
+        bubble {
+          delivery {
+            send {
+              connections[0].target: mailDelivered,
+              connections[0].label: "Steer",
+              connections[0].label-position: 0.66,
+              connections[0].route: [
+                {y: 46px},
+                {x: -245.5px},
+                {y: 338px},
+                {x: 78.5px}
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
 mailDelivered = frame : workersScreens.protocolMailDelivered {

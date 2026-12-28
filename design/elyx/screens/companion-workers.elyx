@@ -302,7 +302,20 @@ export companionWorkerViewDone = frame : companionWorkerView {
   paper {
     composerDock {
       @with-variant(composer.composerWaiting)
-      activeComposer {}
+      activeComposer {
+        toolbarRow {
+          leftTools {
+            @with-variant(composer.contextRingWarning)
+            contextRing {}
+
+            permPicker {
+              sTxt {
+                contents: "Auto"
+              }
+            }
+          }
+        }
+      }
     }
 
     conversationStream {
@@ -558,9 +571,9 @@ export companionWorkerFailed = frame : companionWorkersCleared {
     conversationStream {
       overrides: [
         insert(failure, after = companionWorkersCleared.report),
-        remove(companionWorkersCleared.denial),
         remove(companionWorkersCleared.grant),
-        remove(companionWorkers.atlas)
+        remove(companionWorkers.atlas),
+        remove(companionWorkersCleared.denial)
       ],
 
       receipt {
@@ -688,16 +701,6 @@ export stickyWorkerSummary = frame : notch.stickyPanel {
         bubble {
           msgText {
             contents: "Check scroll restoration and load times."
-          }
-        }
-      }
-    }
-
-    header {
-      titleCluster {
-        sessionCluster {
-          sessionTitle {
-            contents: "Story Table"
           }
         }
       }
@@ -1057,10 +1060,10 @@ export protocolMailWaiting = frame : companionWorkersCleared {
       overrides: [
         insert(mail, after = companionWorkers.atlas),
         insert(turn, after = companionWorkers.reply),
-        remove(companionWorkers.receipt),
-        remove(companionWorkersCleared.denial),
         remove(companionWorkersCleared.report),
-        remove(companionWorkersCleared.grant)
+        remove(companionWorkersCleared.grant),
+        remove(companionWorkersCleared.denial),
+        remove(companionWorkers.receipt)
       ],
 
       reply {

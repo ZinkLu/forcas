@@ -136,8 +136,14 @@ remote = frame : fileTreeBlocks.rightDrawerFilesRemote {
   doc: "A right-click on remote files adds Download, on folders also Upload.",
   left: 320px,
   top: 3568px,
-  connections[0].label: "Right-click",
-  connections[0].target: remoteFileMenu
+
+  treeBody {
+    filePdf {
+      connections[0].target: remoteFileMenu,
+      connections[0].label: "Right-click",
+      connections[0].route: [{x: -86px}]
+    }
+  }
 }
 
 remoteFileMenu = frame : fileTreeBlocks.fileMenuRemote {
@@ -158,8 +164,12 @@ dropFolder = frame : fileTreeBlocks.rightDrawerFilesDrop {
 dropRoot = frame : fileTreeBlocks.rightDrawerFilesDropRoot {
   left: 1828px,
   top: 3568px,
-  connections[0].label: "Drop",
-  connections[0].target: transfers
+
+  dragged {
+    connections[0].target: transfers,
+    connections[0].label: "Drop",
+    connections[0].route: [{x: -103px}]
+  }
 }
 
 transfers = frame : fileTreeBlocks.rightDrawerFilesTransfers {
