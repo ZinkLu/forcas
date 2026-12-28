@@ -6,6 +6,50 @@ import XCTest
 @testable import Forcas
 @testable import ForcasCore
 
+extension OffscreenTests {
+  @MainActor
+  func testEmptyCenterHeaderSpansTheTopOfTheColumn() async throws {
+    let layouts: [(CompanionMode, Bool, Bool)] = [
+      (.bots, false, false), (.projects, false, true), (.term, true, false), (.bots, true, true)
+    ]
+    for (mode, minimal, files) in layouts {
+      let store = CompanionStore(preferences: WindowPreferences(), preview: .init(), mode: mode)
+      store.minimal = minimal
+      store.showingFiles = files
+      store.session.connectionStatus = .liveUnix(runtimeId: "fixture")
+      store.busy = true  // SessionSurface has neither a selection nor a creation button.
+      let ui = CompanionUI(store: store)
+      let layout = ui.companion
+      let header = CGRect(x: layout.leading, y: 0, width: layout.center, height: 44)
+      let actions = CGRect(x: header.maxX - 16 - 60, y: 8, width: 60, height: 28)
+      let name = "empty-\(mode.rawValue)-\(files ? "drawer" : "plain")"
+      for scheme in [ColorScheme.light, .dark] {
+        try await render(name, scheme: scheme, size: layout.size, CompanionScene(ui: ui))
+        XCTAssertEqual(ui.anchors["sheetHeader"], header, name)
+        XCTAssertEqual(ui.anchors["headerActions"], actions, name)
+      }
+    }
+  }
+
+  @MainActor
+  func testEmptyStickyHeaderSpansTheTopBesideTheRail() async throws {
+    // A selected worktree with no tabs has also disappeared from the sidebar.
+    let store = CompanionStore(
+      preferences: WindowPreferences(), preview: .init(), mode: .projects, selected: RenderExamples.branch)
+    store.session.connectionStatus = .liveUnix(runtimeId: "fixture")
+    let ui = CompanionUI(store: store)
+    let size = DockMetrics.panelSize
+    let rail = CompanionLayout.rail
+    for scheme in [ColorScheme.light, .dark] {
+      try await render(
+        "empty-sticky", scheme: scheme, size: size,
+        StickyChat(ui: ui, store: store, session: store.session)
+          .background(StickyPanelBackdrop(railWidth: rail)))
+      XCTAssertEqual(ui.anchors["sheetHeader"], CGRect(x: rail, y: 0, width: size.width - rail, height: 44))
+    }
+  }
+}
+
 /// The capsules of the header and what hangs from them. The numbers are those of `sheet-header.elyx`.
 @MainActor
 final class HeaderTests: XCTestCase {
@@ -39,6 +83,36 @@ final class HeaderTests: XCTestCase {
 
   private func wait(for condition: () -> Bool) async throws {
     for _ in 0..<200 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+  }
+
+  func testHeaderStaysPinnedWhenAChatDisappearsAndReturns() async throws {
+    let ui = try await RenderExamples.window(.bots)
+    ui.enlarged = CGSize(width: 1120, height: 760)
+    let store = ui.store
+    store.session.connectionStatus = .liveUnix(runtimeId: "fixture")
+    let surface = SessionSurface(ui: ui, store: store, session: store.session)
+    try await withWindow(ui, .light, surface) { host in
+      let header = try XCTUnwrap(ui.anchors["sheetHeader"])
+      XCTAssertEqual(header, CGRect(x: 240, y: 0, width: 880, height: 44))
+      let actions = try XCTUnwrap(ui.anchors["headerActions"])
+      XCTAssertGreaterThan(actions.width, 60)
+
+      // With no selection, the pane can be blank while busy or show the creation button when idle.
+      let states: [(CompanionTarget?, Bool, CGFloat)] = [
+        (nil, true, 60), (RenderExamples.chat, false, actions.width), (nil, false, 60)
+      ]
+      for (selection, busy, width) in states {
+        store.busy = busy
+        store.selection = selection
+        // Wait for the action capsule to change before reading the header's frame.
+        try await wait {
+          host.layoutSubtreeIfNeeded()
+          return ui.anchors["headerActions"]?.width == width
+        }
+        XCTAssertEqual(ui.anchors["headerActions"]?.width, width)
+        XCTAssertEqual(ui.anchors["sheetHeader"], header)
+      }
+    }
   }
 
   // MARK: - The right capsule

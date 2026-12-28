@@ -75,7 +75,7 @@ struct StickyChat: View {
               headerHeight = $0
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlay(alignment: .leading) {
           Rectangle().fill(glass.sheetEdge)
             .frame(width: glass.increased ? 1 : CompanionLayout.hairline)

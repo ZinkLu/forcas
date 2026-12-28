@@ -127,7 +127,9 @@ struct CompanionFrame<Content: View>: View {
           } action: {
             headerHeight = $0
           }
-      }.frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+      // With no surface the stack is only as tall as the header.
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       if drawerWidth > 0 {
         RightDrawer(ui: ui, store: store, explorer: files, width: expandedDrawer)
           .frame(width: drawerWidth, alignment: .leading).clipped()

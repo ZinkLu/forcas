@@ -69,6 +69,7 @@ extension OffscreenTests {
         try await render(
           mode == .projects ? "retained-worktree" : "retained-host", scheme: scheme,
           size: ui.companion.size, CompanionScene(ui: ui))
+        XCTAssertEqual(ui.anchors["sheetHeader"], CGRect(x: 240, y: 0, width: 624, height: 44))
       }
       store.sidebarAction()
       XCTAssertNil(store.retainedContext)
