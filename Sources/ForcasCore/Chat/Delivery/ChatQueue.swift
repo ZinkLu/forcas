@@ -7,6 +7,13 @@ public struct ChatQueue: Equatable, Sendable {
   public private(set) var cards: [OrcaQueueCard] = []
   public private(set) var pause: String?
   public private(set) var next: String?
+  private var selected: OrcaQueueCard?
+  private var useLegacyOrder = true
+  var nextCard: OrcaQueueCard? {
+    if useLegacyOrder { return cards.first(where: \.steerable) }
+    guard let selected, selected.steerable, cards.contains(selected) else { return nil }
+    return selected
+  }
   private(set) var version: UInt64 = 0
   private var handedOff = Set<String>()
   private var suppressed = Set<String>()
@@ -20,6 +27,8 @@ public struct ChatQueue: Equatable, Sendable {
       published = update.cards
       pause = update.pause
       next = update.next
+      useLegacyOrder = !update.hasNextField
+      selected = update.cards.first { $0.id == update.next }
       handedOff.formIntersection(update.cards.map(\.id))
     }
     for row in submissions["submissions"]?.arrayValue ?? [] {

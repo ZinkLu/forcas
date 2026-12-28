@@ -170,6 +170,7 @@ public struct OrcaModelCapabilities: Sendable, Equatable {
   public let appends: Bool
   public let toolAppends: Bool
   public let queuedMessages: Bool
+  public let queuedSendFingerprint: Bool
   public let fork: Bool
   public let reorder: Bool
   public let promptCancel: Bool
@@ -209,6 +210,7 @@ public struct OrcaModelCapabilities: Sendable, Equatable {
     rewind = flags.contains("agent-session.rewind.v1") && flags.contains("agent-session.rewind-recovery.v1")
     appends = flags.contains("agent-session.text-append.v1")
     toolAppends = appends && flags.contains("agent-session.tool-output-append.v1")
+    queuedSendFingerprint = flags.contains("agent-session.queued-message-send-fingerprint.v1")
     queuedMessages = flags.contains("agent-session.queued-messages.v2")
     fork = flags.contains("agentSession.create.fork.v1")
     reorder = flags.contains("agent-session.queued-message-reorder.v1")

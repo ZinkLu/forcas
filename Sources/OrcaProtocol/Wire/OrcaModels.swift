@@ -216,12 +216,20 @@ public struct OrcaSessionRuntime: Equatable, Sendable {
   public let phase: String?
   public let compacting: Bool
   public let fence: Int?
+  public let permission: String?
+  public let launchPermission: String?
+  public let runningPermission: String?
+  public let reportedPermission: String?
 
   init(_ value: JSONValue) {
     steering = value["steering"]?.stringValue.flatMap(OrcaSteering.init)
     phase = value.nonemptyString("hostExecutionPhase")
     compacting = value["compacting"] == true
     fence = value["runtimePermission"]?["fence"]?.intValue
+    permission = value.nonemptyString("permissionMode")
+    launchPermission = value.nonemptyString("launchPermissionMode")
+    runningPermission = value.nonemptyString("runningPermissionMode")
+    reportedPermission = fence == nil ? nil : value["runtimePermission"]?.nonemptyString("mode")
   }
 }
 

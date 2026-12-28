@@ -220,6 +220,13 @@ public struct ChatComposerState: Equatable, Sendable {
   public var customSelection = false
   public var editable = true
   public var changeOptions = false
+  public var permissionState: OrcaPermissionState?
+  var permissions: OrcaPermissionState {
+    permissionState ?? OrcaPermissionState(options: currentOptions, runtime: nil)
+  }
+  var writablePermissions: [String] {
+    currentOptions.permission == nil || !changeOptions ? [] : OrcaComposerOptions.permissions(agent)
+  }
   public var changeModel = false
   public var working = false
   public var stopping = false

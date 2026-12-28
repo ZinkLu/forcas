@@ -194,6 +194,64 @@ final class SlashCommandTests: XCTestCase {
     XCTAssertFalse(store.composerCommands.contains { $0.name == "fork" })
   }
 
+  func testPermissionReportsAreScopedToTheCurrentRuntime() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await open(
+      rig, agent: "codex",
+      options: [
+        "current": ["permissionMode": "ask", "reportedPermissionMode": "auto"]
+      ])
+    XCTAssertEqual(store.chatPermissions.configured, "ask")
+    XCTAssertEqual(store.chatPermissions.effective, "auto")
+    let scope = store.runtimeScope
+    let time = Date().timeIntervalSince1970 * 1000 + 1000
+    func publish(_ fence: Int, _ reported: JSONValue, _ updated: Double) async {
+      await rig.east.peer.emit(
+        method: "agentSession.subscribeStatus",
+        result: [
+          "type": "status",
+          "session": [
+            "sessionId": "review-chat", "agent": "codex", "updatedAt": .double(updated),
+            "permissionMode": "ask", "launchPermissionMode": "full-access", "runningPermissionMode": "auto",
+            "runtimePermission": ["fence": .int(Int64(fence)), "mode": reported]
+          ]
+        ])
+    }
+    await publish(7, "external", time)
+    try await until { store.chatPermissions.reported == "external" }
+    XCTAssertEqual(store.chatPermissions.configured, "ask")
+    XCTAssertEqual(store.chatPermissions.launched, "full-access")
+    XCTAssertEqual(store.chatPermissions.running, "auto")
+    XCTAssertEqual(store.chatPermissions.effective, "external")
+    let accepted = await store.setComposerOption("permissionMode", value: "external", for: store.activeDraft)
+    XCTAssertFalse(accepted)
+    await publish(6, "full-access", time + 1)
+    await rig.east.peer.emit(
+      method: "runtime.clientEvents.subscribe",
+      result: [
+        "type": "nativeChatQueueFollowUpsChanged", "queueFollowUps": false
+      ])
+    try await until { !store.prefersQueue }
+    XCTAssertEqual(store.chatPermissions.effective, "external")
+    store.currentFence = 8
+    store.acceptRuntimeOptions(.init(["reportedPermissionMode": "old"]), scope: scope)
+    XCTAssertNil(store.chatPermissions.reported)
+    XCTAssertNil(store.chatPermissions.running)
+    XCTAssertEqual(store.chatPermissions.effective, "ask")
+    store.acceptRuntimeOptions(.init(["reportedPermissionMode": "fresh"]), scope: store.runtimeScope)
+    await publish(7, "stale", time + 3)
+    await rig.east.peer.emit(
+      method: "runtime.clientEvents.subscribe",
+      result: [
+        "type": "nativeChatQueueFollowUpsChanged", "queueFollowUps": true
+      ])
+    try await until { store.prefersQueue }
+    XCTAssertEqual(store.chatPermissions.reported, "fresh")
+    await publish(8, "auto", time + 2)
+    try await until { store.chatPermissions.effective == "auto" }
+  }
+
   func testModelRelistNeverReplacesSessionOptions() async throws {
     let client = MockUnixTransport()
     await client.on("status.get") { _ in ["capabilities": ["agent-session.coherent-model-catalog.v1"]] }

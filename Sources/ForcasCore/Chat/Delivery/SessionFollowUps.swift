@@ -65,6 +65,14 @@ extension ForcasStore {
     activeDraft.runtimeOptions = (scope, options)
   }
 
+  public var chatPermissions: OrcaPermissionState {
+    let models = activeDraft.models
+    let current = models.epoch == connectionID && models.agent == followUpAgent
+    return OrcaPermissionState(
+      options: runtimeOptions, runtime: sessionRuntime,
+      saved: current ? models.catalog?.options.permission : nil)
+  }
+
   func runtimeChanged(from previous: OrcaSessionStatus?) {
     let status = activeSessionStatus
     guard previous != status else { return }
@@ -73,6 +81,10 @@ extension ForcasStore {
       || previous?.runtime?.phase != status?.runtime?.phase
       || previous?.runtime?.fence != status?.runtime?.fence
       || previous?.runtime?.steering != status?.runtime?.steering
+      || previous?.runtime?.permission != status?.runtime?.permission
+      || previous?.runtime?.runningPermission != status?.runtime?.runningPermission
+      || previous?.runtime?.launchPermission != status?.runtime?.launchPermission
+      || previous?.runtime?.reportedPermission != status?.runtime?.reportedPermission
     // Status is a full replacement. Some providers publish inject only while a child is ready.
     guard changed || status?.runtime?.steering != nil || runtimeOptions?.steering == .inject else { return }
     activeDraft.runtimeRevision &+= 1

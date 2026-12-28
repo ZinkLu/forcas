@@ -215,7 +215,7 @@ public struct ChatComposer: View {
         DesignIcon("paperclip").foregroundStyle(glass.secondary).frame(width: 28, height: 28)
       }.composerControl().fixedSize().help("Attach image").accessibilityLabel("Attach image")
         .disabled(!state.canAttach || !state.editable)
-      if let mode = state.currentOptions.permission {
+      if let mode = state.permissions.effective {
         permissionButton(mode, compact: compact)
       }
       if state.currentOptions.interaction == "plan" {
@@ -263,7 +263,7 @@ public struct ChatComposer: View {
   }
 
   private func permissionButton(_ mode: String, compact: Bool) -> some View {
-    let title = permissionLabel(mode)
+    let title = state.permissions.title(for: mode)
     return Button {
       present(.permission)
     } label: {

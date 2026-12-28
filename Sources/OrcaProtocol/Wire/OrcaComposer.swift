@@ -125,8 +125,25 @@ enum OrcaDisplayText {
   }
 }
 
+/// Keep observed modes separate from the configured choice and its allowed write values.
+public struct OrcaPermissionState: Equatable, Sendable {
+  public let configured: String?
+  public let launched: String?
+  public let running: String?
+  public let reported: String?
+  public var effective: String? { reported ?? running ?? launched ?? configured }
+
+  public init(options: OrcaComposerOptions?, runtime: OrcaSessionRuntime?, saved: String? = nil) {
+    configured = options?.permission ?? runtime?.permission ?? saved
+    launched = runtime?.launchPermission
+    running = runtime?.runningPermission
+    reported = runtime?.reportedPermission ?? options?.reportedPermission
+  }
+}
+
 public struct OrcaComposerOptions: Equatable, Sendable {
   public let permission: String?
+  public let reportedPermission: String?
   public let fastMode: Bool?
   public let serviceTier: String?
   public let interaction: String?
@@ -144,7 +161,9 @@ public struct OrcaComposerOptions: Equatable, Sendable {
   public let goal: String?
   public init(_ raw: JSONValue = .null) {
     let current = raw["current"]
-    permission = current?["permissionMode"]?.stringValue
+    permission = current?.nonemptyString("permissionMode")
+    reportedPermission =
+      current?.nonemptyString("reportedPermissionMode") ?? raw.nonemptyString("reportedPermissionMode")
     fastMode =
       raw["fastModeSupport"]?["supported"]?.boolValue == true
       ? (current?["fastMode"]?.boolValue ?? false) : nil

@@ -142,11 +142,25 @@ public final class BotRoster {
   public func applyStatusFrame(
     _ frame: OrcaRpcStreamFrame,
     outline: WorkspaceOutline,
-    drivesSidebar: Bool
+    drivesSidebar: Bool,
+    active: (session: String, fence: Int)? = nil
   ) -> StatusFrameOutcome {
     guard frame.ok, let result = frame.result, let type = result["type"]?.stringValue else {
       if !frame.ok { AppLogger.transport.warning("Status stream unavailable") }
       return .init(removedSessions: false, affectedBotIDs: [])
+    }
+
+    func stale(_ incoming: OrcaSessionStatus) -> Bool {
+      if let active, active.session == incoming.sessionId, let fence = incoming.runtime?.fence,
+        fence < active.fence
+      {
+        return true
+      }
+      guard let existing = sessionStatuses[incoming.sessionId] else { return false }
+      if let old = existing.runtime?.fence, let new = incoming.runtime?.fence, old != new {
+        return new < old
+      }
+      return incoming.updatedAt < existing.updatedAt
     }
 
     switch type {
@@ -157,11 +171,8 @@ public final class BotRoster {
       var next: [String: OrcaSessionStatus] = [:]
       for raw in sessions {
         if let parsed = OrcaSessionStatus.parse(raw) {
-          next[parsed.sessionId] = parsed
+          next[parsed.sessionId] = stale(parsed) ? sessionStatuses[parsed.sessionId] : parsed
         }
-      }
-      for (id, existing) in sessionStatuses {
-        if let incoming = next[id], existing.updatedAt > incoming.updatedAt { next[id] = existing }
       }
       if sessionStatuses != next { sessionStatuses = next }
       return .init(removedSessions: false, affectedBotIDs: [])
@@ -169,7 +180,7 @@ public final class BotRoster {
     case "status":
       if let raw = result["session"], let parsed = OrcaSessionStatus.parse(raw),
         parsed != sessionStatuses[parsed.sessionId],
-        sessionStatuses[parsed.sessionId].map({ $0.updatedAt <= parsed.updatedAt }) ?? true
+        !stale(parsed)
       {
         sessionStatuses[parsed.sessionId] = parsed
       }

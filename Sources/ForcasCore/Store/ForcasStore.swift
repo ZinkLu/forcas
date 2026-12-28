@@ -935,7 +935,9 @@ public final class ForcasStore: ObservableObject {
 
   private func handleStatusStreamFrame(_ frame: OrcaRpcStreamFrame) {
     let previous = activeSessionStatus
-    let outcome = roster.applyStatusFrame(frame, outline: outline, drivesSidebar: drivesSidebar)
+    let outcome = roster.applyStatusFrame(
+      frame, outline: outline, drivesSidebar: drivesSidebar,
+      active: chatReady ? activeSessionId.map { ($0, currentFence) } : nil)
     runtimeChanged(from: previous)
     if outcome.removedSessions {
       if !outcome.affectedBotIDs.isEmpty { scheduleBotRefresh(ids: outcome.affectedBotIDs) }

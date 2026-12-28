@@ -444,6 +444,7 @@ struct SessionComposerDock: View {
     let isStaged = session.nextAgent != nil
     state.agent = session.followUpAgent
     state.catalog = draft.models.catalog
+    state.permissionState = session.chatPermissions
     state.harness = harness
     state.model = menu.displayedID
     state.effort = menu.effort
@@ -506,7 +507,9 @@ struct SessionComposerDock: View {
       if session.activeDraft === draft && session.canStopTurn { await session.stopActiveTurn() }
     }
     output.attach = importImages
-    output.steerHead = { [session, draft] in await session.steerHead(in: draft) }
+    output.steerHead = { [session, draft, queue = draft.queue] in
+      await session.steerHead(in: draft, displayed: queue)
+    }
     output.importImages = { [session, draft] urls in
       guard session.activeDraft === draft, session.acceptsImages else { return }
       Task { await draft.attachments.importImages(urls) }

@@ -72,8 +72,10 @@ public struct OrcaQueueCard: Sendable, Equatable, Identifiable {
   public let paused: Bool
   public let failed: Bool
   public var steerable: Bool {
-    state == .waiting && !paused && !failed && !isCommand && !steering && (isPersonal || waitingAgentMail)
+    state == .waiting && !paused && !failed && !isCommand && !steering && !held
+      && (isPersonal || waitingAgentMail)
   }
+  private let held: Bool
   public let steering: Bool
   public let fromAgent: Bool
   public let waitingAgentMail: Bool
@@ -89,10 +91,12 @@ public struct OrcaQueueCard: Sendable, Equatable, Identifiable {
   public func fingerprint(session: String) -> String? {
     guard isPersonal || waitingAgentMail, var payload = body?.objectValue else { return nil }
     for key in [
-      "from", "typedBy", "origin", "asker", "connectorConversation", "leaveEligible",
+      "from", "typedBy", "quoted", "origin", "asker", "connectorConversation", "leaveEligible",
       "connectorDelivery", "connectorClaim", "carriedCards", "carriedAskers", "memorySource",
       "triggeredBy", "automationRun", "itemOwner"
     ] { payload[key] = nil }
+    // Orca 1.4.324 hashes only the sanitized message body. targetSelection belongs
+    // to the send envelope, and is projected separately as targetAgent on the card.
     return CanonicalFingerprint.payloadFingerprint(
       method: "agentSession.send",
       sessionId: session, fields: ["body": .object(payload)])
@@ -155,6 +159,7 @@ public struct OrcaQueueCard: Sendable, Equatable, Identifiable {
     } else {
       editText = nil
     }
+    held = value["limitHeld"] == true || value["queuePaused"] == true
     steering = value["steers"]?.boolValue == true && !fromAgent
   }
 }
@@ -163,6 +168,7 @@ public struct OrcaQueuePublication: Equatable, Sendable {
   public let cards: [OrcaQueueCard]
   public let pause: String?
   public let next: String?
+  public let hasNextField: Bool
 
   public init?(_ value: JSONValue) {
     guard let list = value["queuedMessages"], list == .null || list.arrayValue != nil else { return nil }
@@ -175,6 +181,7 @@ public struct OrcaQueuePublication: Equatable, Sendable {
     }
     cards = unique.values.sorted { ($0.position, $0.id) < ($1.position, $1.id) }
     pause = value["queuePause"]?["reason"]?.stringValue
+    hasNextField = value["nextQueuedMessageId"] != nil
     next = value["nextQueuedMessageId"]?.stringValue
   }
 }

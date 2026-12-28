@@ -8,7 +8,7 @@ public enum OrcaChatAction: Equatable, Sendable {
   case conversation(String)
   public static let clear = Self.conversation("clear")
   case move(id: String, anchor: String, after: Bool)
-  case sendNow(String)
+  case sendNow(String, fingerprint: String? = nil)
   case remove(String)
   case edit(id: String, fingerprint: String, text: String)
   case compact(instructions: String?, queue: Bool)
@@ -54,7 +54,11 @@ public enum OrcaChatAction: Equatable, Sendable {
     case .move(let id, let anchor, let after):
       return ["messageId": .string(id), after ? "afterMessageId" : "beforeMessageId": .string(anchor)]
     case .resume: return [:]
-    case .sendNow(let id), .remove(let id): return ["messageId": .string(id)]
+    case .sendNow(let id, let fingerprint):
+      var fields: [String: JSONValue] = ["messageId": .string(id)]
+      if let fingerprint { fields["expectedBodyFingerprint"] = .string(fingerprint) }
+      return fields
+    case .remove(let id): return ["messageId": .string(id)]
     case .edit(let id, let fingerprint, let text):
       return [
         "messageId": .string(id), "expectedBodyFingerprint": .string(fingerprint), "text": .string(text)
@@ -71,6 +75,11 @@ public enum OrcaChatAction: Equatable, Sendable {
     if reply["ok"]?.boolValue == false {
       if case .sendNow = self, let refusal = OrcaSwitchRefusal(reply) { throw refusal }
       let refusal = reply["refusal"] ?? reply["error"]
+      if case .sendNow(_, .some) = self, refusal?["code"] == "agent_session_operation_invalid",
+        refusal?["message"] == "The queue changed. Check the latest messages and try again."
+      {
+        throw Failure.changed
+      }
       switch refusal?["code"]?.stringValue {
       case "unauthorized", "agent_session_identity_required": throw Failure.denied
       case "agent_session_operation_unknown": throw Failure.unconfirmed
@@ -109,7 +118,7 @@ public enum OrcaChatAction: Equatable, Sendable {
     case .resume:
       guard let resumed = value["resumed"]?.boolValue else { throw Failure.unconfirmed }
       return .resumed(resumed)
-    case .sendNow(let id):
+    case .sendNow(let id, _):
       if let raw = value["queued"], value["submission"] == nil,
         let card = OrcaQueueCard(raw), card.id == id,
         value["clientMessageId"]?.stringValue == operation
