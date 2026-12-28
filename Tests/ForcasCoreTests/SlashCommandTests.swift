@@ -7,7 +7,8 @@ import XCTest
 @MainActor
 final class SlashCommandTests: XCTestCase {
   private func open(
-    _ rig: Rig, agent: String = "gemini", options: JSONValue = [:], commands: [JSONValue] = []
+    _ rig: Rig, agent: String = "gemini", bot: Bool = false, options: JSONValue = [:],
+    commands: [JSONValue] = []
   ) async throws -> ForcasStore {
     let peer = rig.east.peer
     await peer.on("status.get") { _ in
@@ -16,7 +17,7 @@ final class SlashCommandTests: XCTestCase {
         "capabilities": [
           "agent-session.structured.registered-agents.v1", "agent-session.send-selection.v1",
           "agent-session.queued-messages.v2", "agent-session.queued-commands.v1",
-          "agentSession.create.fork.v1"
+          "agentSession.create.fork.v1", "aiVault.v1"
         ]
       ]
     }
@@ -44,12 +45,13 @@ final class SlashCommandTests: XCTestCase {
         "type": "snapshot",
         "sessions": [
           [
-            "sessionId": "review-chat", "workspaceId": "main", "agent": .string(agent), "status": "idle",
+            "sessionId": bot ? "daily" : "review-chat", "workspaceId": bot ? "home" : "main",
+            "agent": .string(agent), "status": "idle",
             "updatedAt": .double(Date().timeIntervalSince1970 * 1000)
           ]
         ]
       ])
-    await rig.app.select(rig.east.session)
+    await rig.app.select(bot ? rig.east.chat : rig.east.session)
     let store = try rig.store(rig.east)
     try await until { store.chatReady && store.followUpAgent == agent && !store.isActiveSessionWorking }
     await store.prepareComposer(store.activeDraft)
@@ -58,6 +60,50 @@ final class SlashCommandTests: XCTestCase {
 
   private func calls(_ rig: Rig, _ method: String) async -> [[String: JSONValue]] {
     await rig.east.peer.calls.filter { $0.method == method }.map { $0.params ?? [:] }
+  }
+
+  func testTypingCompactInProjectAndBotCommandMenus() async throws {
+    for (agent, bot) in [
+      ("gemini", false), ("gemini", true), ("antigravity", true), ("codex", false), ("claude", false)
+    ] {
+      let rig = try await Rig()
+      defer { rig.stop() }
+      rig.app.primary.drawsPastChats = true
+      if bot {
+        let trees = pairedAnswers("East", project: "App")["worktree.ps"]?["worktrees"]?.arrayValue ?? []
+        let folder: JSONValue = [
+          "worktreeId": "folder:home", "hostId": "local", "workspaceKind": "folder-workspace",
+          "displayName": "East bot", "path": "/srv/bots/east"
+        ]
+        await rig.east.peer.on("worktree.ps") { _ in ["worktrees": .array(trees + [folder])] }
+      }
+      let store = try await open(
+        rig, agent: agent, bot: bot,
+        options: ["conversationCommands": agent == "gemini" ? [] : ["compact"]],
+        commands: [
+          ["name": "resume", "description": "Reopen a past chat"],
+          ["name": "explain", "description": "How to compact context"],
+          ["name": "c-o-m-p-a-c-t"], ["name": "recompact"], ["name": "compress"],
+          ["name": "compact-notes", "kind": "skill"]
+        ])
+      let menu = store.composerCommands
+      XCTAssertEqual(store.activeSessionId, bot ? "daily" : "review-chat")
+      XCTAssertEqual(menu.first, OrcaComposerCatalog.resume, agent)
+      XCTAssertEqual(menu.filter { $0.token == "/compact" }.count, 1, agent)
+      for word in ["/c", "/comp", "/compact", "/CoMpAcT", "/res"] {
+        let trigger = try XCTUnwrap(OrcaComposerTrigger(word: word, before: ""))
+        let rows = OrcaComposerCatalog.rows(menu, for: trigger)
+        let pick = try XCTUnwrap(OrcaComposerCatalog.preferred(rows, query: trigger.query))
+        let expected = word == "/res" ? "/resume" : "/compact"
+        XCTAssertEqual(rows.first?.token, expected, "\(agent) \(word)")
+        XCTAssertEqual(rows[pick].token, expected, "\(agent) \(word)")
+        if word == "/compact" {
+          XCTAssertEqual(
+            rows.filter { $0.category == .command }.map(\.token),
+            ["/compact", "/recompact", "/c-o-m-p-a-c-t", "/explain"], agent)
+        }
+      }
+    }
   }
 
   func testGeminiCompactsEvenWhenListingModelsFails() async throws {

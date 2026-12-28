@@ -206,12 +206,59 @@ final class ComposerTests: XCTestCase {
 
   // MARK: - Commands and skills
 
+  func testTypingCompactAfterSlashPicksCompactInsteadOfResume() async throws {
+    let desk = Desk()
+    desk.state.commands = [
+      OrcaComposerCatalog.resume, .init(.command, name: "clear"),
+      .init(.command, name: "model"), .init(.command, name: "compact"),
+      .init(.command, name: "compress"), .init(.skill, name: "compact-notes")
+    ]
+    desk.actions.openPastChats = { XCTFail("Unexpected /resume") }
+    let mount = try Mount(desk)
+    defer { mount.close() }
+    // AppKit drops mouse events for unordered windows. Keep the non-key test window invisible.
+    mount.window.alphaValue = 0
+    mount.window.isExcludedFromWindowsMenu = true
+    mount.window.orderBack(nil)
+    XCTAssertTrue(mount.window.makeFirstResponder(mount.editor))
+    var typed = ""
+    for letter in "/compact" {
+      typed.append(letter)
+      mount.editor.insertText(String(letter), replacementRange: mount.editor.selectedRange())
+      try await mount.settle()
+      XCTAssertEqual(mount.editor.token?.query, String(typed.dropFirst()))
+      XCTAssertNotNil(desk.close, typed)
+    }
+    // Return uses the filtered array directly. Click the visible button to also check its identity.
+    try await mount.clickFirst()
+    XCTAssertEqual(desk.text, "/compact ")
+    XCTAssertTrue(desk.sent.isEmpty)
+  }
+
+  func testReturnPicksALateExactCommandOverAnEarlierDescriptionMatch() async throws {
+    let desk = Desk()
+    desk.state.commands = [.init(.command, name: "resume", description: "Resume a compacted session")]
+    let mount = try Mount(desk)
+    defer { mount.close() }
+    XCTAssertTrue(mount.window.makeFirstResponder(mount.editor))
+    mount.editor.insertText("/compact", replacementRange: mount.editor.selectedRange())
+    try await until { desk.close != nil }
+    desk.state.commands.append(.init(.command, name: "compact"))
+    try await mount.settle()
+    try await mount.press(.submit(command: false))
+    XCTAssertEqual(desk.text, "/compact ")
+    XCTAssertTrue(desk.sent.isEmpty)
+  }
+
   func testTheHighlightStaysOnItsRowWhileMoreCommandsCome() {
     let old: [OrcaComposerCommand] = [.init(.command, name: "plan"), .init(.command, name: "review")]
     let new = [.init(.command, name: "init")] + old + [.init(.skill, name: "elyx")]
-    XCTAssertEqual(ComposerSuggestions.follow(1, from: old, to: new), 2)
-    XCTAssertNil(ComposerSuggestions.follow(1, from: old, to: [old[0]]))
-    XCTAssertNil(ComposerSuggestions.follow(4, from: old, to: new))
+    let token = ComposerToken("/")
+    XCTAssertEqual(ComposerSuggestions.selection(old[1].id, in: new, for: token), 2)
+    let disabled = OrcaComposerCommand(.command, name: "review", unavailableReason: "Connecting…")
+    XCTAssertEqual(ComposerSuggestions.selection(old[1].id, in: [disabled, old[0]], for: token), 1)
+    XCTAssertEqual(ComposerSuggestions.selection(old[1].id, in: [old[0]], for: token), 0)
+    XCTAssertNil(ComposerSuggestions.selection(old[1].id, in: [], for: token))
   }
 
   func testEveryRowOfTheMenuHasAnIconOfTheDesign() {
@@ -285,18 +332,34 @@ final class ComposerTests: XCTestCase {
       let host = NSHostingView(rootView: Surface(desk: desk, menu: menu))
       window.contentView = host
       host.layoutSubtreeIfNeeded()
-      editor = try XCTUnwrap(Self.find(in: host))
+      editor = try XCTUnwrap(Self.find(ComposerTextView.self, in: host))
     }
 
-    private static func find(in view: NSView) -> ComposerTextView? {
-      if let text = view as? ComposerTextView { return text }
-      for child in view.subviews { if let text = find(in: child) { return text } }
+    private static func find<T: NSView>(_ type: T.Type, in view: NSView) -> T? {
+      if let match = view as? T { return match }
+      for child in view.subviews { if let match = find(type, in: child) { return match } }
       return nil
     }
 
     /// The text view keeps the keyboard, also while a panel is open.
     func press(_ key: ComposerKey) async throws {
       XCTAssertTrue(try XCTUnwrap(editor.editor).onKey(key))
+      try await settle()
+    }
+
+    func clickFirst() async throws {
+      let panel = try XCTUnwrap(Self.find(ComposerEventRegion.Region.self, in: XCTUnwrap(window.contentView)))
+      let bounds = panel.convert(panel.bounds, to: nil)
+      // Top inset, title and half a row.
+      let location = NSPoint(x: bounds.midX, y: bounds.maxY - 50)
+      for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let event = try XCTUnwrap(
+          NSEvent.mouseEvent(
+            with: kind, location: location, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        window.sendEvent(event)
+      }
       try await settle()
     }
 

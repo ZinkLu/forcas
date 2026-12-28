@@ -109,18 +109,19 @@ extension ForcasStore {
       chatModelContext.agent == agent, allowsChatActions
     else { return }
     draft.imageAgents = OrcaFollowUps.imageAgents(inventory)
-    draft.followUps = OrcaFollowUps(agent: agent, inventory: inventory, capabilities: flags)
     draft.followUpAgent = agent
     draft.followUpEpoch = epoch
+    draft.followUps = OrcaFollowUps(agent: agent, inventory: inventory, capabilities: flags)
   }
 
   public var followUpAgent: String? { chatModelContext.agent }
 
   public var followUps: OrcaFollowUps? {
-    guard activeDraft.followUpEpoch == connectionID, activeDraft.followUpAgent == followUpAgent else {
-      return nil
-    }
-    return activeDraft.followUps
+    let draft = activeDraft
+    // Observe the first inventory even before its agent and connection are known.
+    let inventory = draft.followUps
+    guard draft.followUpEpoch == connectionID, draft.followUpAgent == followUpAgent else { return nil }
+    return inventory
   }
 
   func onlyNewerPrompts(_ ids: Set<String>?) -> Bool {

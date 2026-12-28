@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import XCTest
 import os
 
@@ -40,6 +41,28 @@ final class ComposerFeedTests: XCTestCase {
   }
 
   // MARK: - Commands
+
+  func testOpenMenuObservesCodexCompactionWhenAgentCapabilitiesArriveLast() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("agentSession.agents") { _ in
+      ["agents": [["agent": "codex", "capabilities": ["compact": true]]]]
+    }
+    let store = try await opened(
+      rig, capabilities: ["aiVault.v1", "agent-session.structured.registered-agents.v1"])
+    let draft = store.activeDraft
+    await store.loadCommands(for: draft)
+    let changed = OSAllocatedUnfairLock(initialState: false)
+    let before = withObservationTracking {
+      store.composerCommands
+    } onChange: {
+      changed.withLock { $0 = true }
+    }
+    XCTAssertEqual(before, [OrcaComposerCatalog.resume])
+    await store.loadFollowUps(for: draft)
+    XCTAssertTrue(changed.withLock { $0 }, "A visible menu must update without another keystroke")
+    XCTAssertEqual(store.composerCommands.map(\.token), ["/resume", "/compact"])
+  }
 
   func testSkillsComeFromTheDiskUntilTheChatReportsItsOwn() async throws {
     let rig = try await Rig()
