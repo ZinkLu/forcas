@@ -365,7 +365,7 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     try await until { session.controlling }
     let view = try XCTUnwrap(find(TerminalResponder.InputView.self, in: host).first)
     XCTAssertTrue(window.makeFirstResponder(view))
-    await client.output("\r\n\u{1b}]8;;https://example.org/first\u{7}Docs\u{1b}]8;;\u{7}")
+    await client.output("\r\n\u{1b}]8;;http://localhost:3000/first\u{7}Docs\u{1b}]8;;\u{7}")
     try await until { view.parent.screen.visibleText.contains("Docs") }
     func mouse(_ type: NSEvent.EventType, flags: NSEvent.ModifierFlags) throws -> NSEvent {
       try XCTUnwrap(
@@ -377,12 +377,15 @@ final class TerminalAndCreationPolishTests: XCTestCase {
     view.mouseMoved(with: try mouse(.mouseMoved, flags: .command))
     try await until { view.parent.hoveredLink.wrappedValue?.url.lastPathComponent == "first" }
     try captureCanvas(host, name: "terminal-link")
-    await client.output("\r\u{1b}]8;;https://example.org/second\u{7}Docs\u{1b}]8;;\u{7}")
+    view.mouseDown(with: try mouse(.leftMouseDown, flags: []))
+    view.mouseUp(with: try mouse(.leftMouseUp, flags: []))
+    XCTAssertTrue(opened.isEmpty, "Output, hover and ordinary clicks must never open a link")
+    await client.output("\r\u{1b}]8;;http://localhost:3000/second\u{7}Docs\u{1b}]8;;\u{7}")
     try await until { await session.link(at: .init(column: 0, row: 1))?.url.lastPathComponent == "second" }
     view.mouseDown(with: try mouse(.leftMouseDown, flags: .command))
     view.mouseUp(with: try mouse(.leftMouseUp, flags: .command))
     try await until { !opened.isEmpty }
-    XCTAssertEqual(opened.map(\.absoluteString), ["https://example.org/second"])
+    XCTAssertEqual(opened.map(\.absoluteString), ["http://localhost:3000/second"])
     view.mouseMoved(with: try mouse(.mouseMoved, flags: []))
     XCTAssertNil(view.parent.hoveredLink.wrappedValue)
     await client.output(

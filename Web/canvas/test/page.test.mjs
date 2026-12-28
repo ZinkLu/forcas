@@ -639,6 +639,30 @@ describe("links", { concurrency: 6 }, () => {
       }
     }
   });
+  on("only a user click sends a loopback link to Swift", async (page) => {
+    const url = "http://localhost:3000/docs?tab=api#auth";
+    await page.reset([text("x", `[Docs](${url})`), user("u", url)]);
+    await settle(page);
+    const link = page.locator("[data-id=x] a");
+    await link.hover();
+    await link.evaluate((element) => element.click());
+    assert.deepEqual(await page.taken("openLink"), []);
+    assert.deepEqual(await press(page, link), [url]);
+    assert.deepEqual(await press(page, page.locator("[data-id=u] a")), [url]);
+  });
+  on("IPv6 in Markdown and links in command output keep the original URL", async (page) => {
+    const v6 = "https://[::1]:3000/a%2Fb?q=one#two",
+      host = "http://localhost:80/",
+      ip = "http://127.0.0.1:1234/";
+    const output = { ...steps.at(-1), body: { type: "output", text: `Run ${host}\nReady ${ip}` } };
+    await page.reset([text("x", `See ${v6} or [Docs](${v6}).`), stack("k", { steps: [output] })], { open: ["k"] });
+    await settle(page);
+    assert.deepEqual(await page.taken("openLink"), []);
+    const links = page.locator("a");
+    assert.equal(await links.count(), 4);
+    for (const [index, url] of [v6, v6, host, ip].entries())
+      assert.deepEqual(await press(page, links.nth(index)), [url]);
+  });
   on("an address in plain text and in code is a link too", async (page) => {
     const words = "Look at https://example.com/a(b), then (https://example.com/c). 看https://example.com/d，好";
     await page.reset([

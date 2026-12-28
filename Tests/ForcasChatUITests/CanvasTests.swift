@@ -442,6 +442,8 @@ final class CanvasTests: XCTestCase {
       bridge.dismantle(view)
       window.close()
     }
+    window.alphaValue = 0
+    window.orderFrontRegardless()
     XCTAssertTrue(view.acceptsFirstMouse(for: nil), "the first click must not only wake the window")
     let items = [
       try message("u", "Look at https://example.com/user", role: "user"),
@@ -458,7 +460,7 @@ final class CanvasTests: XCTestCase {
       JSON.stringify([...document.querySelectorAll('[data-id] a')].map(a => {
         const r = a.getClientRects()[0], x = r.x + r.width / 2, y = r.y + r.height / 2;
         const hit = document.elementFromPoint(x, y);
-        if (a.contains(hit)) hit.click();
+        if (a.href) a.click(); // A scripted web click must never reach the host.
         return [a.contains(hit), getComputedStyle(a).cursor, x, y];
       }))
       """
@@ -473,6 +475,14 @@ final class CanvasTests: XCTestCase {
       let point = NSPoint(x: x, y: view.isFlipped ? y : view.bounds.height - y)
       let native = view.hitTest(view.convert(point, to: view.superview))
       XCTAssertTrue(native?.isDescendant(of: view) == true, "the click must reach the page")
+      for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let event = try XCTUnwrap(
+          NSEvent.mouseEvent(
+            with: kind, location: NSPoint(x: x, y: view.bounds.height - y), modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+            eventNumber: 1, clickCount: 1, pressure: kind == .leftMouseDown ? 1 : 0))
+        window.sendEvent(event)
+      }
     }
     for _ in 0..<200 where links.count + paths.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
     XCTAssertEqual(links, ["https://example.com/user", "https://example.com/a"])

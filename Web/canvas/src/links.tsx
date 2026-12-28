@@ -142,7 +142,7 @@ export function Link({ url, children }: { url: string; children?: ReactNode }) {
         title={url}
         onClick={(e) => {
           e.preventDefault();
-          open();
+          if (e.isTrusted) open();
         }}
       >
         {children}
@@ -222,8 +222,24 @@ type Node = { type: string; url?: string; value?: string; children?: Node[] };
 /** `https://a.com，然后`: GFM ends an address only at a space, so the Chinese words after it became a part of it. */
 export const addresses = () => (tree: Node) => {
   const walk = (n: Node) => {
+    if (n.type === "link" || n.type === "linkReference") return;
     if (n.children)
       n.children = n.children.flatMap((c) => {
+        // GFM does not autolink a bracketed IPv6 address.
+        if (c.type === "text" && c.value?.includes("[::1]")) {
+          const nodes: Node[] = [];
+          let at = 0;
+          for (const match of c.value.matchAll(address)) {
+            const url = trimmed(match[0]);
+            if (!/^https?:\/\/\[::1\]:\d+/i.test(url)) continue;
+            nodes.push(
+              { type: "text", value: c.value.slice(at, match.index) },
+              { type: "link", url, children: [{ type: "text", value: url }] },
+            );
+            at = match.index + url.length;
+          }
+          return [...nodes, { type: "text", value: c.value.slice(at) }];
+        }
         const words = c.type === "link" && c.children?.length === 1 ? c.children[0]!.value : undefined;
         if (words && words === c.url && /^https?:/i.test(words)) {
           const url = trimmed(words.match(address)?.[0] ?? words);

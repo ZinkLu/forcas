@@ -339,7 +339,10 @@ private struct SessionTranscriptPane<Dock: View>: View {
       guard session.activeDraft === draft else { return }
       Task { await ui.store.openPath(path) }
     }
-    output.openURL = ExternalLink.open
+    let origin = ui.store.chatLinkOrigin(for: session)
+    output.openURL = { [weak ui] url in
+      Task { await ui?.store.openSessionLink(url, from: origin, open: ExternalLink.open) }
+    }
     output.openItem = { [weak ui] number in
       ui?.openItemFromLink(number)
     }

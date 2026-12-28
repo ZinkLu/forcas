@@ -142,6 +142,9 @@ struct CompanionFrame<Content: View>: View {
       HStack(spacing: 8) {
         Image(systemName: "exclamationmark.circle").foregroundStyle(glass.error)
         Text(verbatim: issue).font(CompanionType.caption.regular).foregroundStyle(glass.primary).lineLimit(3)
+        if let url = store.failedLink {
+          PillButton("Copy Link", height: 24) { ExternalLink.copy(url.absoluteString) }.fixedSize()
+        }
         IconAction("Dismiss", "x-close", side: 20, size: 12, svg: true) { store.error = nil }
       }.padding(.horizontal, 12).frame(minHeight: 32).frame(maxWidth: 400)
         .panelSurface().padding(.bottom, 12).padding(.leading, ui.companion.leading)
@@ -391,7 +394,16 @@ struct ShownTerminal: View {
     // Keep LiveTerminal mounted across terminal switches (like CodeEditor for files) so switching
     // terminals never destroys its responder or flashes an empty backdrop during attach.
     LiveTerminal(
-      terminal: session.terminal, menuChanged: { [ui] in ui.closeMenu = $0 }, watches: watches,
+      terminal: session.terminal,
+      openLink: { [store, session] link in
+        if link.url.isFileURL {
+          TerminalLinkOpener.open(link)
+        } else {
+          let origin = store.terminalLinkOrigin(for: session)
+          Task { await store.openSessionLink(link.url, from: origin, open: ExternalLink.open) }
+        }
+      },
+      menuChanged: { [ui] in ui.closeMenu = $0 }, watches: watches,
       surfaceID: SurfaceID(store), connectionID: session.connectionID,
       hasTerminalIdentity: store.terminalIdentity != nil, hasNavigationError: store.error != nil,
       cache: .shared,

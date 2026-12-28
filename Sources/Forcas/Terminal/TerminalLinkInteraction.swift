@@ -35,10 +35,13 @@ extension TerminalResponder.InputView {
   func openLink(at windowPoint: NSPoint) {
     guard let cell = linkCell(at: windowPoint) else { return }
     let terminal = parent.terminal
+    let surface = parent.surfaceID
+    let selection = terminal.selection
     // Re-read at click time. A TUI can replace a link while leaving its label untouched.
     Task { @MainActor [weak self] in
-      guard let link = await terminal.link(at: cell), let self, self.window != nil,
-        self.parent.terminal === terminal
+      guard let self, self.parent.surfaceID == surface, terminal.selection == selection,
+        let link = await terminal.link(at: cell), self.window != nil,
+        self.parent.terminal === terminal, self.parent.surfaceID == surface
       else { return }
       self.parent.openLink(link)
     }
