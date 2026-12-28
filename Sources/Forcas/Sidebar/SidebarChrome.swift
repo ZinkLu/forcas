@@ -59,22 +59,42 @@ struct ModeStrip: View {
   let mode: CompanionMode
   var rail = false
   var compact = false
-  @Namespace private var track
   @State private var hovered: CompanionMode?
   @Environment(\.glassPalette) private var glass
   @Environment(\.accessibilityReduceMotion) private var reduce
 
+  private var activeIndex: Int {
+    CompanionMode.allCases.firstIndex(of: mode) ?? 0
+  }
+
+  private var thumbAnimation: Animation? {
+    reduce ? nil : .spring(response: 0.26, dampingFraction: 0.86)
+  }
+
   var body: some View {
-    let layout =
-      rail
-      ? AnyLayout(VStackLayout(spacing: 0))
-      : AnyLayout(ModeStripRowLayout(spacing: compact ? 2 : 4))
-    layout {
-      ForEach(CompanionMode.allCases, id: \.self) { item in tab(item) }
+    Group {
+      if rail {
+        VStack(spacing: 0) {
+          ForEach(CompanionMode.allCases, id: \.self) { item in tab(item) }
+        }
+        .background(alignment: .topLeading) {
+          Capsule().fill(glass.glassSegmentSelected)
+            .frame(width: 24, height: 24)
+            .offset(x: 2, y: CGFloat(activeIndex) * 28 + 2)
+            .animation(thumbAnimation, value: mode)
+            .allowsHitTesting(false)
+        }
+      } else {
+        ModeStripRowLayout(spacing: compact ? 2 : 4, activeIndex: activeIndex) {
+          Capsule().fill(glass.glassSegmentSelected)
+            .allowsHitTesting(false)
+          ForEach(CompanionMode.allCases, id: \.self) { item in tab(item) }
+        }
+        .animation(thumbAnimation, value: mode)
+      }
     }
     .padding(rail ? 0 : compact ? 3 : 4)
     .liquidGlass(in: Capsule(), interactive: true)
-    .animation(reduce ? nil : .spring(response: 0.26, dampingFraction: 0.86), value: mode)
     .saveAnchor("modes", in: ui)
   }
 
@@ -87,22 +107,22 @@ struct ModeStrip: View {
       HStack(spacing: compact ? 3 : 4) {
         Glyph(item.glyph).foregroundStyle(active || isHovered ? glass.primary : glass.secondary)
         if !rail {
-          Text(verbatim: item.rawValue).lineLimit(1).minimumScaleFactor(0.9).fixedSize()
-            .font(active ? CompanionType.caption.medium : CompanionType.caption.regular)
-            .foregroundStyle(active || isHovered ? glass.primary : glass.secondary)
+          // Lock each tab's intrinsic width to its medium font so switching tabs never shifts segment bounds.
+          ZStack {
+            Text(verbatim: item.rawValue).lineLimit(1).minimumScaleFactor(0.9).fixedSize()
+              .font(CompanionType.caption.medium).hidden()
+            Text(verbatim: item.rawValue).lineLimit(1).minimumScaleFactor(0.9).fixedSize()
+              .font(active ? CompanionType.caption.medium : CompanionType.caption.regular)
+              .foregroundStyle(active || isHovered ? glass.primary : glass.secondary)
+          }
         }
       }
       .frame(width: rail ? 28 : nil, height: rail ? 28 : 24)
       .frame(maxWidth: rail ? nil : .infinity)
       .background {
-        if active {
-          Capsule().fill(glass.glassSegmentSelected)
-            .padding(rail ? 2 : 0)
-            .matchedGeometryEffect(id: "thumb", in: track)
-        } else if isHovered {
-          Capsule().fill(glass.glassSegmentHover)
-            .padding(rail ? 2 : 0)
-        }
+        Capsule().fill(isHovered && !active ? glass.glassSegmentHover : .clear)
+          .padding(rail ? 2 : 0)
+          .allowsHitTesting(false)
       }
       .contentShape(Capsule())
     }.glassControl().onHover { inside in
@@ -112,49 +132,98 @@ struct ModeStrip: View {
   }
 }
 
-/// Preserves the exact 64 / 72 / 64 segment proportions at default width and adapts smoothly down
-/// to the narrowest expanded sidebar without clipping or truncating tab titles.
-private struct ModeStripRowLayout: Layout {
+/// Preserves the exact 64 / 72 / 64 segment proportions at default width and adapts continuously down
+/// to the narrowest expanded sidebar without clipping, truncating tab titles, or jumping boundaries.
+/// Subview 0 is the single persistent active thumb; remaining subviews are the tab buttons.
+struct ModeStripRowLayout: Layout {
   let spacing: CGFloat
+  let activeIndex: Int
   private static let weights: [CGFloat] = [64, 72, 64]
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let fallback = CGFloat(200) + spacing * CGFloat(max(0, subviews.count - 1))
+    let tabCount = max(0, subviews.count - 1)
+    let fallback = CGFloat(200) + spacing * CGFloat(max(0, tabCount - 1))
     let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? fallback
     return CGSize(width: max(0, width), height: 24)
   }
 
   func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    guard !subviews.isEmpty else { return }
-    let gap = spacing * CGFloat(max(0, subviews.count - 1))
-    let available = max(0, bounds.width - gap)
-    let widths = segmentWidths(for: subviews, available: available)
-    var x = bounds.minX
-    for (index, subview) in subviews.enumerated() {
-      let width: CGFloat =
-        index == subviews.count - 1 ? max(0, bounds.maxX - x) : floor(widths[index])
-      subview.place(
-        at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
-        proposal: ProposedViewSize(width: width, height: bounds.height))
-      x += width + spacing
+    guard subviews.count > 1 else { return }
+    let thumb = subviews[0]
+    let tabs = Array(subviews.dropFirst())
+    let ideals = tabs.map { $0.sizeThatFits(.unspecified).width }
+    let frames = Self.segmentFrames(ideals: ideals, bounds: bounds, spacing: spacing)
+    let clampedIndex = min(max(0, activeIndex), frames.count - 1)
+    let activeFrame = frames[clampedIndex]
+    thumb.place(
+      at: activeFrame.origin, anchor: .topLeading,
+      proposal: ProposedViewSize(width: activeFrame.width, height: activeFrame.height))
+    for (tab, frame) in zip(tabs, frames) {
+      tab.place(
+        at: frame.origin, anchor: .topLeading,
+        proposal: ProposedViewSize(width: frame.width, height: frame.height))
     }
   }
 
-  private func segmentWidths(for subviews: Subviews, available: CGFloat) -> [CGFloat] {
-    let ideals = subviews.map { $0.sizeThatFits(.unspecified).width }
-    let weights = subviews.indices.map { $0 < Self.weights.count ? Self.weights[$0] : 64 }
-    let totalWeight = max(1, weights.reduce(0, +))
-    let proportional = weights.map { available * $0 / totalWeight }
-    if zip(proportional, ideals).allSatisfy({ $0 >= $1 + 4 }) {
-      return proportional
+  static func segmentFrames(ideals: [CGFloat], bounds: CGRect, spacing: CGFloat) -> [CGRect] {
+    guard !ideals.isEmpty else { return [] }
+    let gap = spacing * CGFloat(max(0, ideals.count - 1))
+    let available = max(0, bounds.width - gap)
+    let widths = segmentWidths(ideals: ideals, available: available)
+    var frames: [CGRect] = []
+    frames.reserveCapacity(ideals.count)
+    var x = bounds.minX
+    for index in ideals.indices {
+      let width: CGFloat =
+        index == ideals.count - 1 ? max(0, bounds.maxX - x) : floor(widths[index])
+      frames.append(CGRect(x: x, y: bounds.minY, width: width, height: bounds.height))
+      x += width + spacing
+    }
+    return frames
+  }
+
+  static func segmentWidths(ideals: [CGFloat], available: CGFloat) -> [CGFloat] {
+    guard !ideals.isEmpty else { return [] }
+    let count = ideals.count
+    let weights = (0..<count).map { $0 < Self.weights.count ? Self.weights[$0] : 64 }
+    let floors = ideals.map { $0 + 4 }
+    let totalFloor = floors.reduce(0, +)
+    if totalFloor <= available {
+      // Water-fill: preserve 64 / 72 / 64 proportions wherever every tab clears its padded ideal,
+      // and continuously pin any tab that reaches its floor while sharing remaining room proportionally.
+      var widths = Array(repeating: CGFloat(0), count: count)
+      var pinned = Array(repeating: false, count: count)
+      var remaining = available
+      while true {
+        let freeWeight = (0..<count).reduce(CGFloat(0)) { $0 + (pinned[$1] ? 0 : weights[$1]) }
+        guard freeWeight > 0 else { break }
+        let budget = remaining
+        var newlyPinned = false
+        for index in 0..<count where !pinned[index] {
+          let share = budget * weights[index] / freeWeight
+          if share < floors[index] {
+            widths[index] = floors[index]
+            pinned[index] = true
+            remaining -= floors[index]
+            newlyPinned = true
+          }
+        }
+        if !newlyPinned {
+          for index in 0..<count where !pinned[index] {
+            widths[index] = budget * weights[index] / freeWeight
+          }
+          break
+        }
+      }
+      return widths
     }
     let totalIdeal = ideals.reduce(0, +)
     if totalIdeal <= available {
-      let share = (available - totalIdeal) / CGFloat(subviews.count)
+      let share = (available - totalIdeal) / CGFloat(count)
       return ideals.map { $0 + share }
     }
     guard totalIdeal > 0 else {
-      return Array(repeating: available / CGFloat(subviews.count), count: subviews.count)
+      return Array(repeating: available / CGFloat(count), count: count)
     }
     return ideals.map { available * $0 / totalIdeal }
   }

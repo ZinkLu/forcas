@@ -128,6 +128,13 @@ final class RowCarrier<ID: Hashable & Sendable> {
     NSCursor.pop()
   }
 
+  /// Drops any held row immediately without landing animation (for example when switching modes).
+  func reset() {
+    letGo()
+    held = nil
+    isSpent = false
+  }
+
   // MARK: Scrolling
 
   /// The edge of the list that the held row waits at.
