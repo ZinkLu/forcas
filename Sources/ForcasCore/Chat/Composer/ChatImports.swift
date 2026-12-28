@@ -44,16 +44,20 @@ extension ChatImageSource {
 }
 
 extension ForcasStore {
+  public var isStoppingTurn: Bool { activeDraft.stopping || activeSessionStatus?.stopping == true }
+
   public var canStopTurn: Bool {
     allowsChatActions && chatReady && isActiveSessionWorking && activeSessionId != nil
-      && activeSessionStatus?.stopping != true && !activeDraft.stopping
+      && !isStoppingTurn
   }
 
   public func prepareComposer(_ draft: ChatDraft) async {
-    guard chatReady, activeDraft === draft, allowsChatActions else { return }
+    guard chatReady, activeDraft === draft, allowsChatActions, !isStoppingTurn else { return }
     let selection = selectionID
     await resolveBotTabAgent()
-    guard selection == selectionID, !Task.isCancelled, allowsChatActions, chatReady else { return }
+    guard selection == selectionID, !Task.isCancelled, allowsChatActions, chatReady, !isStoppingTurn else {
+      return
+    }
     async let models: Void = loadModels(for: draft)
     async let followups: Void = loadFollowUps(for: draft)
     async let commands: Void = loadCommands(for: draft)

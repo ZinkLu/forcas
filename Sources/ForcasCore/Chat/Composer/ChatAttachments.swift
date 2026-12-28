@@ -79,11 +79,13 @@ extension ForcasStore {
   ) async throws -> [OrcaChatUpload.Reference] {
     let epoch = connectionID
     let selection = selectionID
-    let fence = currentFence
+    let context = chatModelContext
+    let target = nextAgent?.target
     let turn = liveTurn.turnID
     let model = draft.models.request
     let valid: @MainActor @Sendable () -> Bool = { [weak self] in
-      guard let self, self.selectionID == selection, self.connectionID == epoch, self.currentFence == fence,
+      guard let self, self.selectionID == selection, self.connectionID == epoch,
+        self.chatModelContext == context, self.nextAgent?.target == target,
         self.activeSessionId == session, self.activeDraft === draft, self.acceptsImages,
         self.navigation.surface == .gui, !self.waitingForAction, !draft.stopping,
         self.activeSessionStatus?.stopping != true, draft.attachments.items == images,
@@ -104,7 +106,7 @@ extension ForcasStore {
       let scope = runtimeScope
       let options = try await client.call(
         method: "agentSession.options", params: ["sessionId": .string(session)], timeoutSeconds: 7)
-      guard options["sessionId"]?.stringValue.map({ $0 == session }) != false,
+      guard context.matches(options),
         options["ok"]?.boolValue != false,
         options["acceptsImages"]?.boolValue ?? (followUps?.images == true), valid()
       else { throw OrcaChatUpload.Failure.changed }

@@ -56,7 +56,8 @@ struct SessionChat: View {
   private var key: SessionKey {
     .init(
       epoch: session.connectionID, id: session.activeSessionId, agent: session.followUpAgent,
-      ready: runtime && session.chatReady && session.readOnlyReason == nil && session.historyProblem == nil,
+      ready: runtime && session.chatReady && session.readOnlyReason == nil && session.historyProblem == nil
+        && !session.isStoppingTurn,
       fence: session.chatFence)
   }
 
