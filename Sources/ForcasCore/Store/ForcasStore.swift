@@ -546,7 +546,9 @@ public final class ForcasStore: ObservableObject {
     guard let capabilities = try? await connection.readCapabilities(), epoch == connectionID else {
       return nil
     }
-    return .init(client: client, access: BotItemAccess(capabilities, paired: true))
+    return .init(
+      client: client, access: BotItemAccess(capabilities, paired: true),
+      supportsBotScope: capabilities.has(.sharedBotWorkspaces))
   }
 
   private func beginConnection() -> UUID {

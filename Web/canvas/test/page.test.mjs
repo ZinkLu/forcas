@@ -1190,6 +1190,108 @@ describe("activity", { concurrency: 6 }, () => {
 });
 
 describe("decisions", { concurrency: 6 }, () => {
+  on("Needs You reflows the heading and choices when a live pane narrows", async (page) => {
+    const options = [
+      {
+        label: "我去 GitHub 处理完审批或规则并合并后再通知你",
+        detail: "合并进主线后由你归档实验记录并删除工作树",
+        recommended: true,
+      },
+      { label: "Keep the branch and worktree for another review", detail: "Do not merge or archive yet." },
+      { label: "Archive only", detail: "PreserveTheCurrentWorktreeUntilFurtherNotice".repeat(2) },
+    ];
+    const titles = [
+      "动态长局三项定向改进与同分叉对照（道具出处/检定 + 简报/NPC 边界 + Persona 引导/改写策略）",
+      `Review the changes before merging ${"LongBranchNameWithoutBreaks".repeat(3)}`,
+    ];
+    for (const compact of [false, true]) {
+      await page.setViewportSize({ width: 960, height: 900 });
+      await page.apply(
+        {
+          op: "reset",
+          rows: titles.map((title, i) => ({
+            ...item,
+            id: `long${i}`,
+            uid: `item${i}`,
+            number: 295,
+            title,
+            asks: [{ ...ask, prompt: "看完上述改动摘要后，这个分支你准备怎么处理？", options }],
+          })),
+        },
+        environment("light", { compact }),
+      );
+      await page.waitForSelector("form header b");
+      // Force layout at the original width. Remounting after resize misses WebKit's stale row heights.
+      await page.locator("form").first().boundingBox();
+      for (const width of [520, 480, 300, 260, 520]) {
+        await page.setViewportSize({ width, height: 900 });
+        const cards = await page.$$eval("form", (forms) =>
+          forms.map((form) => {
+            const rect = (selector, root = form) => root.querySelector(selector).getBoundingClientRect().toJSON();
+            return {
+              card: form.getBoundingClientRect().toJSON(),
+              title: rect("header b"),
+              number: rect("header small"),
+              status: rect("header span"),
+              prompt: rect("header ~ p"),
+              badge: rect("label em"),
+              choices: Array.from(form.querySelectorAll("label:has(kbd)"), (row) => ({
+                row: row.getBoundingClientRect().toJSON(),
+                words: rect("span", row),
+              })),
+              reply: rect("label:has(textarea)"),
+            };
+          }),
+        );
+        assert.equal(cards.length, titles.length);
+        for (const { card, title, number, status, prompt, badge, choices, reply } of cards) {
+          const at = `width=${width} compact=${compact}`;
+          assert.ok(title.height > 20 && title.bottom + 4 <= prompt.top, at);
+          assert.ok(title.right <= number.left || title.bottom <= number.top, at);
+          assert.ok(number.left >= card.left && number.right <= status.left && status.right <= card.right, at);
+          assert.equal(number.top, status.top, at);
+          assert.ok(status.bottom <= prompt.top, at);
+          assert.equal(choices.length, options.length);
+          assert.ok(prompt.bottom <= choices[0].row.top, at);
+          const { row, words } = choices[0];
+          assert.ok(words.right <= badge.left || words.bottom <= badge.top, at);
+          if (width <= 300) {
+            assert.ok(title.bottom <= number.top && words.bottom <= badge.top, at);
+            assert.ok(words.width >= badge.width, at);
+          } else {
+            assert.equal(title.top, status.top, at);
+          }
+          assert.ok(badge.right <= row.right && badge.bottom <= row.bottom, at);
+          for (const [i, { row, words }] of choices.entries()) {
+            assert.ok(words.bottom <= row.bottom && row.bottom <= (choices[i + 1]?.row ?? reply).top, at);
+          }
+        }
+      }
+    }
+  });
+  on("expanded item notes keep the title above the entry after resize", async (page) => {
+    const title = "Long item title ".repeat(8);
+    await page.reset(
+      [
+        {
+          kind: "card",
+          id: "note",
+          name: "bot-item-note",
+          title,
+          number: 42,
+          lines: [],
+          entries: [{ number: 42, title, status: "Needs You", comment: "Ready for review" }],
+        },
+      ],
+      { open: ["note"] },
+    );
+    await page.locator("[data-id=note] section").boundingBox();
+    await page.setViewportSize({ width: 300, height: 800 });
+    const [header, entry, comment] = await page.$$eval("[data-id=note] :is(button b, section b, section p)", (nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().toJSON()),
+    );
+    assert.ok(header.bottom <= entry.top && entry.bottom <= comment.top);
+  });
   const two = {
     ...item,
     asks: [ask, { id: "b", prompt: "And who tells the team?", text: true, options: [], skippable: true }],

@@ -55,8 +55,7 @@ extension CompanionUI {
     let store = store
     guard let drawer = store.drawerBot else { return }
     let botID = drawer.bot.id
-    let session = drawer.source.session
-    let items = session.botItems
+    let items = drawer.source.session.botItems
 
     if items.access == .hidden { await items.prepare() }
     guard !Task.isCancelled, items.access != .hidden else { return }
@@ -73,30 +72,13 @@ extension CompanionUI {
     }
     guard !Task.isCancelled else { return }
     items.watch(botID)
-    items.retry()
-
-    // The item is already in the board Forcas holds. `open` also refreshes its page from the host.
-    if let row = items.board(of: botID)?.all.first(where: { $0.item.number == number }) {
-      items.open(row.id, of: botID)
-      return
-    }
-
-    // The list has not caught up (or the item is an older closed one): ask the host by number, then
-    // select by the item's uid.
-    guard let transport = session.connection.transport else { return }
-    let reply = try? await transport.call(
-      method: "bots.items.owner.show",
-      params: ["item": .string(String(number)), "newest": true],
-      timeoutSeconds: 8
-    )
-    guard !Task.isCancelled, let reply, let detail = BotItemDetail(reply),
-      detail.item.number == number
-    else { return }
+    let previous = items.openItem(of: botID)
+    guard let uid = await items.resolve(number, of: botID), !Task.isCancelled else { return }
     // Never pull the drawer back to an item after the reader moved to another Bot, tab or chat meanwhile.
-    guard store.showingFiles, items.pane(of: botID) == .items,
+    guard store.showingFiles, items.pane(of: botID) == .items, items.openItem(of: botID) == previous,
       store.drawerBot.map({ $0.bot.id == botID && $0.source.id == drawer.source.id }) == true
     else { return }
-    items.open(detail.item.uid, of: botID)
+    items.open(uid, of: botID)
   }
 
   // MARK: - Bot and chat jumps

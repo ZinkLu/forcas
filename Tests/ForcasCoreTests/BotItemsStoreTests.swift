@@ -346,6 +346,61 @@ final class BotItemsStoreTests: XCTestCase {
     XCTAssertEqual(last?["uids"], ["u1"])
   }
 
+  func testReopeningRefreshesTheQuestionAndKeepsTheWholeCommentOnce() async throws {
+    let host = await ItemsHost(ItemsHost.item(1, "working", at: 1))
+    let items = store(host, .readOnly)
+    items.watch("b")
+    try await until { items.board(of: "b") != nil }
+    let uid = try XCTUnwrap(items.board(of: "b")?.open.first?.id)
+    items.open(uid, of: "b")
+    try await until { items.page(of: uid) != nil }
+    items.open(nil, of: "b")
+
+    // Even without a change notice, opening the same page must read its latest ask.
+    host.put(
+      ItemsHost.item(
+        1, "needs_you", at: 2,
+        [
+          "description": "Release plan", "waitingAsk": "e5",
+          "question": [
+            "eventId": "e5", "gist": "Ready", "text": "Ready\n\nWhen?",
+            "decisions": [
+              [
+                "question": "When?", "multi": true,
+                "replies": [
+                  ["label": "Now", "detail": "After CI", "recommended": true], ["label": "Friday"]
+                ]
+              ],
+              ["question": "Who?", "replies": []]
+            ]
+          ]
+        ]))
+    host.state.withLock {
+      $0.events[uid] = [
+        ["id": "e4", "kind": "made", "at": 1, "data": [:]],
+        [
+          "id": "e5", "kind": "commented", "at": 2, "actor": ["kind": "bot"],
+          "data": ["text": "Full comment", "ask": ["context": "Ready\nChecks passed."]]
+        ]
+      ]
+    }
+    items.open(uid, of: "b")
+    try await until { items.page(of: uid)?.question != nil }
+    let page = try XCTUnwrap(items.page(of: uid))
+    XCTAssertEqual(page.item.description, "Release plan")
+    XCTAssertEqual(page.questionContext, "Ready\nChecks passed.")
+    XCTAssertEqual(page.activity.map(\.id), ["e4"])
+    let decisions = try XCTUnwrap(page.question?.decisions)
+    XCTAssertEqual(decisions.map(\.question), ["When?", "Who?"])
+    XCTAssertEqual(decisions.first?.multi, true)
+    XCTAssertEqual(decisions.first?.replies.map(\.label), ["Now", "Friday"])
+    XCTAssertEqual(decisions.first?.replies.first?.detail, "After CI")
+    XCTAssertEqual(decisions.first?.replies.first?.recommended, true)
+    let reads = await host.params("bots.items.owner.show")
+    XCTAssertEqual(reads, Array(repeating: ["item": "u1", "botId": "b", "newest": true], count: 2))
+    XCTAssertFalse(items.access.canAnswer)
+  }
+
   func testAnItemIsUnreadUntilItsPageWasOpen() async throws {
     let host = await ItemsHost(
       ItemsHost.item(1, "working", at: 1, ["lastEventId": "e12", "othersLastEventId": "e12"]),

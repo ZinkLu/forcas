@@ -161,7 +161,11 @@ private struct ItemRow: View {
             .monospacedDigit().foregroundStyle(glass.secondary).lineLimit(1).truncationMode(.head)
             .frame(height: 16)
         }.frame(maxWidth: .infinity, alignment: .leading)
-      }.padding(8).highlightOnHover()
+        if row.item.status == .needsYou {
+          Glyph("chevron-right").foregroundStyle(glass.tertiary).frame(height: 16)
+            .accessibilityHidden(true)
+        }
+      }.padding(8).contentShape(Rectangle()).highlightOnHover()
     }.glassControl().help(ItemWords.hint(row))
       .accessibilityLabel(row.item.title)
       .accessibilityValue([row.item.status.label, ItemWords.facts(row, at: now)].joined(separator: ", "))

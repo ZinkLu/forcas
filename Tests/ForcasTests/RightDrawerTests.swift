@@ -33,18 +33,54 @@ private actor ItemsPeer: OrcaStreamingRpcTransport {
     "decisions": [["question": "When?", "replies": [["label": "Now"], ["label": "Friday"]]]]
   ]
 
+  private static let longAsk: JSONValue = [
+    "item": [
+      "uid": "u295", "number": 295, "status": "needs_you", "waitingAsk": "e50",
+      "title": .string(String(repeating: "动态长局三项定向改进与同分叉对照 ", count: 5))
+    ],
+    "events": [
+      [
+        "id": "e50", "kind": "commented", "actor": ["kind": "bot"], "at": 5_000_000,
+        "data": [
+          "text": "Review",
+          "ask": [
+            "context": "Changes are ready.\nAll checks passed.",
+            "questions": [
+              [
+                "prompt": "看完上述改动摘要后，这个分支你准备怎么处理？", "recommended": 0,
+                "options": .array(
+                  (1...5).map { index in
+                    [
+                      "label": .string("Option \(index) " + String(repeating: "处理完审批或规则后合并", count: 4)),
+                      "detail": .string(String(repeating: "Verify the results before merging. ", count: 5))
+                    ]
+                  })
+              ],
+              ["prompt": "Anything else?", "options": []]
+            ]
+          ]
+        ]
+      ]
+    ]
+  ]
+
   func call(method: String, params: [String: JSONValue]?, timeoutSeconds: TimeInterval) throws -> JSONValue {
     switch method {
     case "status.get":
       return [
         "runtimeId": "fixture",
         "capabilities": [
-          "bots.items.v1", "bots.item-comment-question-id.v1", "bots.item-comment-request-id.v1"
+          "bots.items.v1", "bots.item-comment-question-id.v1", "bots.item-comment-request-id.v1",
+          "bots.share-workspaces.v1"
         ]
       ]
     case "bots.items.owner.list":
       return ["items": .array(Self.items), "counts": ["needs_you": 1, "working": 1, "canceled": 1]]
     case "bots.items.owner.show":
+      guard params?["botId"] == "forcass", params?["newest"] == true else {
+        throw OrcaRpcError.invalidResponse
+      }
+      if params?["item"] == "295" || params?["item"] == "u295" { return Self.longAsk }
       guard let item = Self.items.first(where: { $0["uid"] == params?["item"] }) else {
         throw OrcaRpcError.invalidResponse
       }
@@ -407,8 +443,45 @@ final class RightDrawerTests: XCTestCase {
     let question = try XCTUnwrap(items.page(of: "u1")?.question)
     await items.send([BotItemPick(picks: [1])], to: question, of: "u1")
     let answers = await peer.answers
+    XCTAssertEqual(answers.first?["botId"], "forcass")
     XCTAssertEqual(answers.first?["text"], "Friday")
     XCTAssertEqual(answers.first?["questionId"], "e5")
+  }
+
+  func testChatLinkOpensAScrollableNeedsYouPageAtBothDrawerWidths() async throws {
+    let ui = try await botWindow(ItemsPeer())
+    let items = ui.store.primary.botItems
+    ui.openItemFromLink(295)
+    try await wait { items.page(of: "u295") != nil }
+    XCTAssertEqual(ui.store.drawerPane, .items)
+    XCTAssertEqual(items.openItem(of: "forcass"), "u295")
+    let page = try XCTUnwrap(items.page(of: "u295"))
+    XCTAssertEqual(page.questionContext, "Changes are ready.\nAll checks passed.")
+    XCTAssertEqual(page.question?.decisions.count, 2)
+    XCTAssertEqual(page.question?.decisions.first?.replies.count, 5)
+    XCTAssertEqual(page.question?.decisions.first?.replies.first?.recommended, true)
+    var heights: [CGFloat] = []
+    for width: CGFloat in [208, 360] {
+      ui.store.setDrawerWidth(width)
+      try await withWindow(ui, .light, EmptyView()) { view in
+        @MainActor func scrolls(in node: NSView) -> [NSScrollView] {
+          ((node as? NSScrollView).map { [$0] } ?? []) + node.subviews.flatMap(scrolls)
+        }
+        let drawer = try XCTUnwrap(ui.anchors["drawer"])
+        XCTAssertEqual(drawer.width, width, accuracy: 0.5)
+        let detail = try XCTUnwrap(
+          scrolls(in: view).first {
+            drawer.contains($0.convert($0.bounds, to: view).origin)
+              && ($0.documentView?.frame.height ?? 0) > drawer.height
+          })
+        let document = try XCTUnwrap(detail.documentView)
+        XCTAssertLessThanOrEqual(document.frame.width, width)
+        heights.append(document.frame.height)
+        document.scrollToVisible(CGRect(x: 0, y: document.bounds.maxY - 1, width: 1, height: 1))
+        XCTAssertEqual(detail.documentVisibleRect.maxY, document.bounds.maxY, accuracy: 1)
+      }
+    }
+    XCTAssertGreaterThan(heights[0], heights[1])
   }
 
   func testALinkOutOfTheFolderIsRefusedHere() async throws {

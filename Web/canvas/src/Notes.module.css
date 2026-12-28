@@ -224,8 +224,8 @@
 }
 
 .update {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   padding: 8px 12px;
   border-radius: var(--elyx-radius-sm);
@@ -246,7 +246,8 @@
   font-weight: 500;
 }
 .update section {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 2px;
 }
 .update section + section {

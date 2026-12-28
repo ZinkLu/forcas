@@ -365,6 +365,73 @@ final class CanvasTests: XCTestCase {
     XCTAssertEqual(menus, [true, false])
   }
 
+  /// The system WebKit can keep the old grid row height after resize even when newer browsers reflow.
+  func testNeedsYouRowsFollowWrappedTextInTheSameWebView() async throws {
+    _ = NSApplication.shared
+    let bridge = CanvasBridge(screen: CanvasScreen())
+    let view = bridge.makeView()
+    let window = window(around: view)
+    defer {
+      bridge.dismantle(view)
+      window.close()
+    }
+    let note = try item(
+      "note",
+      [
+        "kind": "bot-item-note", "by": "bot", "noteId": "n1",
+        "entries": [
+          [
+            "uid": "u1", "number": 295, "status": "needs_you", "event": "commented",
+            "title": "动态长局三项定向改进与同分叉对照（道具出处/检定 + 简报/NPC 边界 + Persona 引导/改写策略）",
+            "question": ["id": "e41", "text": "Which branch?"]
+          ]
+        ]
+      ])
+    var callbacks = ChatCallbacks()
+    callbacks.answerItem = { _, _, _ in }
+    callbacks.botQuestion = { _ in
+      BotItemQuestionState([
+        "uid": "u1", "status": "needs_you", "lastEventId": "e41", "waitingAsk": "e41",
+        "question": [
+          "eventId": "e41",
+          "decisions": [
+            [
+              "question": "Which branch?",
+              "replies": [
+                [
+                  "label": "我去 GitHub 处理完审批或规则并合并后再通知你",
+                  "detail": "合并进主线后由你归档实验记录并删除工作树", "recommended": true
+                ], ["label": "Wait"]
+              ]
+            ]
+          ]
+        ]
+      ])
+    }
+    bridge.show(
+      .init(
+        session: "one", isLoaded: true, source: source([note], callbacks: callbacks),
+        look: .init(), visuals: .init(), details: .init()))
+    for width in [640, 520, 300, 260] {
+      window.setContentSize(.init(width: width, height: 480))
+      let script = """
+        (() => {
+          if (innerWidth !== \(width) || !document.querySelector("form label em")) return [];
+          const box = selector => document.querySelector(selector).getBoundingClientRect();
+          return [box("form p").top - box("header b").bottom,
+            box("label + label").top - box("label > span").bottom];
+        })()
+        """
+      var gaps: [Double] = []
+      for _ in 0..<150 where gaps.isEmpty {
+        try await Task.sleep(for: .milliseconds(20))
+        gaps = try await view.evaluateJavaScript(script) as? [Double] ?? []
+      }
+      XCTAssertEqual(gaps.count, 2, "Expected a rendered form at \(width) pt")
+      XCTAssertTrue(gaps.allSatisfy { $0 >= 4 }, "Overlapping rows at \(width) pt: \(gaps)")
+    }
+  }
+
   private func window(around view: NSView) -> NSWindow {
     let window = NSWindow(
       contentRect: .init(x: 0, y: 0, width: 640, height: 480), styleMask: .borderless, backing: .buffered,
