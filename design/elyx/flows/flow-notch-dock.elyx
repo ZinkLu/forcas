@@ -1,112 +1,128 @@
-import "screens/companion-notch-dock.elyx" as dockScreen
-import "screens/companion-workers.elyx" as workerScreens
+import "screens/companion-notch-dock.elyx" as notchScreens
 
 file {
   draw-connections: .true
 }
 
-// Thematic flow: Notch & Edge Docking — camera housing, 28 pt concave-shoulder Menu Bar notch,
-// screen edges, press-and-drag stages, unified Minimal-mode StickyChat & StickyDockMemory.
-// Row 1: Resting hosts (Camera housing, 28 pt concave Menu Bar, Clear/Hidden bar & Edges)
-housingWorkers = frame : dockScreen.housingWorkers {
+// Notch. Where Forcas rests when the window is folded, and how it opens again.
+// Each resting place.
+housing = frame : notchScreens.housingWorkers {
+  doc: "Start here. A MacBook camera housing.",
   left: 320px,
   top: 80px,
-  connections[0].label: "Scroll slot",
-  connections[0].target: housingUsage
+  connections: [{target: fromHousing, label: "Click"}]
 }
 
-housingUsage = frame : dockScreen.housingUsage {
-  left: 1620px,
-  top: 80px
-}
-
-menuBarAnywhere = frame : dockScreen.menuBarAnywhere {
-  left: 2920px,
+menuBar = frame : notchScreens.menuBarClear {
+  doc: "A display without a housing.",
+  left: 1560px,
   top: 80px,
-  connections[0].label: "Clear bar",
-  connections[0].target: menuBarClear
+  connections: [{target: fromMenuBar, label: "Click"}]
 }
 
-menuBarClear = frame : dockScreen.menuBarClear {
-  left: 4480px,
+rightEdge = frame : notchScreens.edgeRight {
+  left: 2800px,
   top: 80px,
-  connections[0].label: "Right edge",
-  connections[0].target: edgeRight
+
+  item {
+    connections: [
+      {target: fromRightEdge, label: "Click", route: [{x: 151px}, {y: 44px}]}
+    ]
+  }
 }
 
-edgeRight = frame : dockScreen.edgeRight {
-  left: 5780px,
-  top: 80px
+bottomEdge = frame : notchScreens.edgeBottom {
+  left: 4040px,
+  top: 80px,
+
+  item {
+    connections: [
+      {target: fromBottomEdge, label: "Click", route: [{y: -169px}]}
+    ]
+  }
 }
 
-// Row 2: Unified Minimal-mode StickyChat & StickyDockMemory folded-reply promotion
-stickyFromHousing = frame : dockScreen.stickyFromHousing {
+// One click opens the same quick chat.
+fromHousing = frame : notchScreens.stickyFromHousing {
   left: 320px,
-  top: 760px,
-  connections[0].label: "Same UI on bar",
-  connections[0].target: stickyFromMenuBar
+  top: 720px
 }
 
-stickyFromMenuBar = frame : dockScreen.stickyFromMenuBar {
-  left: 1620px,
-  top: 760px,
-  connections[0].label: "Edge Needs You",
-  connections[0].target: stickyFromRightEdge
+fromMenuBar = frame : notchScreens.stickyFromMenuBar {
+  left: 1560px,
+  top: 720px
 }
 
-stickyFromRightEdge = frame : dockScreen.stickyFromRightEdge {
-  left: 2920px,
-  top: 760px,
-  connections[0].label: "Worker approvals",
-  connections[0].target: stickyWorkerSummary
+fromRightEdge = frame : notchScreens.stickyFromRightEdge {
+  left: 2800px,
+  top: 720px
 }
 
-stickyWorkerSummary = frame : workerScreens.stickyWorkerSummary {
-  left: 4220px,
-  top: 760px
+fromBottomEdge = frame : notchScreens.stickyFromBottomEdge {
+  left: 4040px,
+  top: 720px
 }
 
-stickyFoldedReply = frame : dockScreen.stickyFoldedReply {
-  left: 5120px,
-  top: 760px
-}
-
-// Row 3: Unfold spring, Press & Drag three stages, Edge capture & slide
-unfoldSpring = frame : dockScreen.unfold {
+// The same notch with other content or on other edges.
+housingUsage = frame : notchScreens.housingUsage {
   left: 320px,
-  top: 1580px,
-  connections[0].label: "Drag lift",
-  connections[0].target: dragOutStages
+  top: 1424px
 }
 
-dragOutStages = frame : dockScreen.dragOut {
-  left: 2120px,
-  top: 1580px,
-  connections[0].label: "Dock on edge",
-  connections[0].target: edgeDocking
+menuBarHidden = frame : notchScreens.menuBarHidden {
+  left: 1560px,
+  top: 1424px
 }
 
-edgeDocking = frame : dockScreen.edgeDocking {
-  left: 4120px,
-  top: 1580px
+leftEdge = frame : notchScreens.edgeLeft {
+  left: 2800px,
+  top: 1424px
 }
 
-// Row 4: Full state matrix, Slot paging & Magnetic release zones
-dockStates = frame : dockScreen.dockStates {
+menuBarAnywhere = frame : notchScreens.menuBarAnywhere {
+  left: 4040px,
+  top: 1424px
+}
+
+// Opening, dragging out and docking.
+unfold = frame : notchScreens.unfold {
   left: 320px,
-  top: 2220px,
-  connections[0].label: "Scroll paging",
-  connections[0].target: slotPaging
+  top: 2064px
 }
 
-slotPaging = frame : dockScreen.slotPaging {
-  left: 1880px,
-  top: 2220px,
-  connections[0].label: "Magnet zones",
-  connections[0].target: magnetMap
+dragOut = frame : notchScreens.dragOut {
+  left: 2056px,
+  top: 2064px,
+  connections: [{target: poppedOut, label: "Past 84 pt"}]
 }
 
-magnetMap = frame : dockScreen.magnetMap {
-  left: 3180px,
-  top: 2220px
+poppedOut = frame : notchScreens.notchPoppedOut {
+  left: 3980px,
+  top: 2064px
+}
+
+edgeDocking = frame : notchScreens.edgeDocking {
+  left: 5316px,
+  top: 2064px
+}
+
+// States and limits.
+dockStates = frame : notchScreens.dockStates {
+  left: 320px,
+  top: 3056px
+}
+
+slotPaging = frame : notchScreens.slotPaging {
+  left: 1816px,
+  top: 3056px
+}
+
+replyWhileFolded = frame : notchScreens.stickyFoldedReply {
+  left: 3056px,
+  top: 3056px
+}
+
+magnetMap = frame : notchScreens.magnetMap {
+  left: 4460px,
+  top: 3056px
 }

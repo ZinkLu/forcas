@@ -18,9 +18,9 @@ import "blocks/composer.elyx" as composer
 import "blocks/worker-approvals.elyx" as decisions
 import "blocks/workers-popover.elyx" as workers
 import "blocks/notch-dock.elyx" as notch
-import "screens/companion-needs-you.elyx" as needs
-import "screens/chat-agent-detail.elyx" as agentDetail
 import "blocks/terminal-follow.elyx" as terminalBlock
+import "blocks/decision-cards.elyx" as cards
+import "blocks/harness-menu.elyx" as harness
 
 // Workers live in the header count, the history and their own views. Nothing sits between the header and the history.
 // A separate sheet isolates these boards from the live turn of companionMain.
@@ -55,13 +55,6 @@ export companionWorkers = frame : main.companionMain {
     sheetTopBar = frame : headers.sheetHeaderBot {
       doc: .nil,
       width: 100%,
-
-      actionCluster {
-        workersTrigger {
-          connections[0].target: companionWorkersOpen,
-          connections[0].label: "Show workers"
-        }
-      }
 
       titleCluster {
         sessionCluster {
@@ -112,45 +105,14 @@ export companionWorkers = frame : main.companionMain {
         doc: .nil
       }
 
-      mira = frame {
-        width: 564px,
-        layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
-        children: [connector, card],
-
-        connector = frame {
-          width: 32px,
-          height: 100%,
-          children: [spine, elbow],
-
-          spine = frame {
-            left: 14px,
-            top: -12px,
-            bottom: -12px,
-            width: l.size.rule,
-            fill: opacity(c.ink.tertiary, 36%)
-          }
-
-          elbow = frame {
-            left: 14px,
-            top: -12px,
-            width: 18px,
-            height: 26px,
-            border: {
-              color: opacity(c.ink.tertiary, 36%),
-              width: l.size.rule,
-              sides: [.bottom, .left]
-            }
-          }
-        }
-
-        card = frame : messages.dispatchCard {
+      mira = frame : dispatchRow {
+        card {
           meta: {
             card: "agent-start",
             dispatchId: "restore",
             source: "sessionWorkers",
             state: "working"
           },
-          width: 100%,
 
           header {
             avatar {
@@ -178,73 +140,19 @@ export companionWorkers = frame : main.companionMain {
         }
       }
 
-      atlas = frame {
-        width: 564px,
-        layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
-        children: [connector, card],
+      atlas = frame : dispatchRow {}
 
-        connector = frame {
-          width: 32px,
-          height: 100%,
-          children: [spine, elbow],
+      reed = frame : dispatchRow {
+        @with-variant(activity.stepConnectorStreamLast)
+        connector {}
 
-          spine = frame {
-            left: 14px,
-            top: -12px,
-            bottom: -12px,
-            width: l.size.rule,
-            fill: opacity(c.ink.tertiary, 36%)
-          }
-
-          elbow = frame {
-            left: 14px,
-            top: -12px,
-            width: 18px,
-            height: 26px,
-            border: {
-              color: opacity(c.ink.tertiary, 36%),
-              width: l.size.rule,
-              sides: [.bottom, .left]
-            }
-          }
-        }
-
-        card = frame : messages.dispatchCard {
-          width: 100%
-        }
-      }
-
-      reed = frame {
-        width: 564px,
-        layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
-        children: [connector, card],
-
-        connector = frame {
-          width: 32px,
-          height: 100%,
-          children: elbow,
-
-          elbow = frame {
-            left: 14px,
-            top: -12px,
-            width: 18px,
-            height: 26px,
-            border: {
-              color: opacity(c.ink.tertiary, 36%),
-              width: l.size.rule,
-              sides: [.bottom, .left]
-            }
-          }
-        }
-
-        card = frame : messages.dispatchCard {
+        card {
           meta: {
             card: "agent-start",
             dispatchId: "navigation",
             source: "sessionWorkers",
             state: "working"
           },
-          width: 100%,
 
           header {
             avatar {
@@ -347,11 +255,6 @@ export companionWorkersOpen = frame : companionWorkers {
     right: 16px,
     ignore-stack: .true,
 
-    atlas {
-      connections[0].target: companionWorkerView,
-      connections[0].label: "Open Atlas"
-    }
-
     leo {
       status {
         note {
@@ -375,7 +278,9 @@ export companionWorkersOpen = frame : companionWorkers {
 @variants(
   companionWorkerViewDone,
   companionWorkerViewReadOnly,
-  companionWorkerTerminal
+  companionWorkerTerminal,
+  companionMiraApproval,
+  companionIrisQuestion
 )
 export companionWorkerView = frame : companionWorkers {
   doc: "Atlas opened in the middle pane, live and ready for a message. Back returns to the parent chat at the same scroll position. The sidebar keeps that chat selected.",
@@ -422,21 +327,10 @@ export companionWorkerView = frame : companionWorkers {
           contents: "Run 3 loads in 171 ms against 338 ms on main."
         }
       }
-
-      steps {
-        summary {
-          contents: "8 steps · 1m 4s"
-        }
-      }
     }
 
     @with-variant(headers.sheetHeaderWorker)
     sheetTopBar {
-      headers.sheetHeaderWorker.backBtn {
-        connections[0].target: companionWorkers,
-        connections[0].label: "Back"
-      }
-
       titleCluster {
         sessionCluster {
           sessionTitle {
@@ -686,6 +580,7 @@ export companionWorkerTerminal = frame : companionWorkerView {
   }
 }
 
+@variants(companionBotOwnStatus)
 export companionWorkersAttention = frame : companionWorkers {
   doc: "Two workers wait for a decision. Their cards carry the mark and the request sits above the composer. The header counts only Reed, still running, and the sidebar stays quiet.",
   meta: {needsYou: 2, running: 1, turnWorking: .false, workers: 3},
@@ -706,28 +601,16 @@ export companionWorkersAttention = frame : companionWorkers {
       }
 
       mira {
+        @with-variant(messages.dispatchQuestion)
         card {
-          progress {
-            fill[0].color: c.ink.primary,
-            contents: "Can I run the UI tests on this Mac?",
-            font-style: "Medium"
-          }
-
           meta: {
             dispatchId: "restore",
             pendingQuestion: .true,
             state: "working"
           },
 
-          header {
-            live {
-              label {
-                contents: "Needs You"
-              }
-
-              @with-variant(dots.statusDotNeedsYou)
-              mark {}
-            }
+          progress {
+            contents: "Can I run the UI tests on this Mac?"
           }
         }
       }
@@ -736,8 +619,6 @@ export companionWorkersAttention = frame : companionWorkers {
     sheetTopBar {
       actionCluster {
         workersTrigger {
-          connections[0]: .nil,
-
           value {
             contents: "1"
           }
@@ -748,7 +629,7 @@ export companionWorkersAttention = frame : companionWorkers {
 }
 
 // The count reaches zero, the segment leaves the capsule and the other three keep their place.
-@variants(companionWorkerFailed)
+@variants(companionWorkerFailed, protocolMailWaiting)
 export companionWorkersCleared = frame : companionWorkers {
   doc: "No worker is running, so the Workers segment is gone. The history keeps the dispatch, both decisions and the report.",
   meta: {turnWorking: .false, workers: 0},
@@ -789,11 +670,8 @@ export companionWorkersCleared = frame : companionWorkers {
         @with-variant(messages.dispatchCompleted)
         card {}
 
-        connector {
-          spine {
-            display: .none
-          }
-        }
+        @with-variant(activity.stepConnectorStreamLast)
+        connector {}
       }
 
       mira {
@@ -901,8 +779,6 @@ export companionProviderOnly = frame : companionWorkers {
   workerSheet {
     conversationStream {
       provider {
-        connections[0].target: agentDetail.chatAgentDetail,
-        connections[0].label: "Open subagent",
         display: .visible
       }
 
@@ -1013,10 +889,6 @@ export stickyWorkerSummary = frame : notch.stickyPanel {
     fill: c.surface.group-inset,
     corner-radius: 8px,
     padding: [0px, 8px],
-    connections: {
-      target: needs.companionWorkerApprovals,
-      label: "Open Full Window"
-    },
     children: [mark, title, open],
 
     mark = frame : dots.statusDotNeedsYou {}
@@ -1045,6 +917,457 @@ export stickyWorkerSummary = frame : notch.stickyPanel {
         font-size: n.typeSize.label,
         line-height: n.lineHeight.label
       }
+    }
+  }
+}
+
+// Workers never mark a Bot. They show in the header count, in the history and in their own views.
+export companionBotOwnStatus = frame : companionWorkersAttention {
+  doc: "Two workers wait and none runs, so the header shows no count. Their cards ask and open them. The sidebar stays unmarked, because workers never change a Bot’s own mark.",
+  meta: {needsYou: 2, running: 0, turnWorking: .false, workers: 2},
+  left: 1520px,
+  top: 1680px,
+
+  workerSheet {
+    conversationStream {
+      atlas {
+        card {
+          header {
+            name {
+              contents: "Iris"
+            }
+          }
+
+          task {
+            contents: "Check transcript scrolling."
+          }
+
+          progress {
+            contents: "Which branch should I use?"
+          }
+        }
+
+        @with-variant(activity.stepConnectorStreamLast)
+        connector {}
+      }
+
+      mira {
+        card {
+          task {
+            contents: "Update the transcript snapshots."
+          }
+
+          progress {
+            contents: "Can I write the new snapshots?"
+          }
+        }
+      }
+
+      reed {
+        display: .none
+      }
+
+      reply {
+        summary {
+          contents: "The snapshots and the scroll check are waiting for your answers."
+        }
+      }
+
+      request {
+        bubble {
+          msgText {
+            contents: "Check transcript scrolling and update the snapshots."
+          }
+        }
+      }
+    }
+
+    @with-variant(headers.sheetHeaderBotQuiet)
+    sheetTopBar {}
+  }
+}
+
+export companionMiraApproval = frame : companionWorkerView {
+  doc: "Mira’s own chat, opened from its dispatch card. The permission is answered here. The sidebar keeps the parent chat selected and Back returns to it.",
+  meta: {needsYou: 1, scope: "worker-session", turnWorking: .false},
+  left: 2720px,
+  top: 1680px,
+
+  workerSheet {
+    composerDock {
+      steer {
+        display: .none
+      }
+
+      @with-variant(composer.composerWaiting)
+      editor {
+        inputBox {
+          inputRow {
+            placeholderText {
+              contents: "Add a note…"
+            }
+          }
+
+          toolbarRow {
+            leftTools {
+              @with-variant(harness.harnessControlClaude)
+              harnessBtn {}
+            }
+          }
+        }
+
+        display: .visible
+      }
+    }
+
+    conversationStream {
+      overrides: [
+        insert(
+          permission,
+          after = companionWorkers.workerSheet.conversationStream.reply
+        )
+      ],
+
+      assignment {
+        bubble {
+          result {
+            subject {
+              contents: "Update snapshots"
+            }
+
+            summary {
+              contents: "Update the transcript snapshots."
+            }
+          }
+        }
+      }
+
+      current {
+        display: .none
+      }
+
+      reply {
+        summary {
+          contents: "The new transcript image is ready to save."
+        }
+      }
+    }
+
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          display: .none
+        }
+      }
+
+      titleCluster {
+        headers.sheetHeaderWorker.workerBadge {
+          glyph {
+            contents: claudeIcon
+          }
+
+          identity {
+            contents: "Mira · Claude"
+          }
+        }
+
+        sessionCluster {
+          sessionTitle {
+            contents: "Update snapshots"
+          }
+        }
+      }
+    }
+  }
+
+  permission = frame : cards.approvalCard {
+    doc: .nil,
+    width: 100%,
+
+    command {
+      line1 {
+        contents: "Write Tests/ForcasTests/Snapshots/Transcript.png"
+      }
+
+      line2 {
+        contents: "Forcas · main"
+      }
+    }
+
+    footer {
+      actions {
+        always {
+          display: .none
+        }
+
+        never {
+          display: .none
+        }
+      }
+    }
+
+    heading {
+      prompt {
+        contents: "Replace the saved transcript image for the scroll test."
+      }
+
+      top {
+        name {
+          title {
+            contents: "Allow writing snapshots?"
+          }
+        }
+      }
+    }
+  }
+}
+
+export companionIrisQuestion = frame : companionWorkerView {
+  doc: "Iris asks a free-text question in its own chat. The answer stays with this request and never enters the parent draft.",
+  meta: {needsYou: 1, scope: "worker-session", turnWorking: .false},
+  left: 3920px,
+  top: 1680px,
+
+  workerSheet {
+    composerDock {
+      steer {
+        display: .none
+      }
+
+      @with-variant(composer.composerWaiting)
+      editor {
+        inputBox {
+          inputRow {
+            placeholderText {
+              contents: "Add a note…"
+            }
+          }
+        }
+
+        display: .visible
+      }
+    }
+
+    conversationStream {
+      overrides: [
+        insert(
+          question,
+          after = companionWorkers.workerSheet.conversationStream.reply
+        )
+      ],
+
+      assignment {
+        bubble {
+          result {
+            subject {
+              contents: "Check transcript scrolling"
+            }
+
+            summary {
+              contents: "Check transcript scrolling on the current branch."
+            }
+          }
+        }
+      }
+
+      current {
+        display: .none
+      }
+
+      reply {
+        summary {
+          contents: "Two branches change this file."
+        }
+      }
+    }
+
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          display: .none
+        }
+      }
+
+      titleCluster {
+        headers.sheetHeaderWorker.workerBadge {
+          identity {
+            contents: "Iris · Codex"
+          }
+        }
+
+        sessionCluster {
+          sessionTitle {
+            contents: "Check transcript scrolling"
+          }
+        }
+      }
+    }
+  }
+
+  question = frame : cards.askQuestionFreeText {
+    doc: .nil,
+    width: 100%,
+
+    footer {
+      actions {
+        back {
+          display: .none
+        }
+
+        skip {
+          display: .none
+        }
+      }
+
+      hint {
+        words {
+          contents: ""
+        }
+      }
+    }
+
+    heading {
+      top {
+        name {
+          title {
+            contents: "Which branch should I use?"
+          }
+        }
+      }
+    }
+
+    options {
+      reply {
+        words {
+          answer {
+            contents: "feat/transcript"
+          }
+        }
+      }
+    }
+  }
+}
+
+// One dispatch card in the history, tied to the strip that started it.
+dispatchRow = frame {
+  left: 5120px,
+  top: 1680px,
+  width: 564px,
+  layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
+  children: [connector, card],
+
+  connector = frame : activity.stepConnectorStream {}
+
+  card = frame : messages.dispatchCard {
+    width: 100%
+  }
+}
+
+// A finished worker’s report waits in the history while the chat is busy. The personal queue never holds it.
+@variants(protocolMailDelivered)
+export protocolMailWaiting = frame : companionWorkersCleared {
+  doc: "One worker report awaits delivery in history. The three personal drafts stay in the queue. The chat itself is working, so forcass shows the ring.",
+  meta: {delivery: "waiting", personalCount: 3, turnWorking: .true},
+  left: 320px,
+  top: 2480px,
+
+  workerSheet {
+    composerDock {
+      overrides: [insert(active, after = .nil)],
+
+      editor {
+        display: .none
+      }
+    }
+
+    conversationStream {
+      overrides: [
+        insert(
+          mail,
+          after = companionWorkers.workerSheet.conversationStream.atlas
+        ),
+        insert(
+          turn,
+          after = companionWorkers.workerSheet.conversationStream.reply
+        )
+      ],
+
+      receipt {
+        display: .none
+      }
+
+      report {
+        display: .none
+      }
+
+      denial {
+        display: .none
+      }
+
+      grant {
+        display: .none
+      }
+
+      reply {
+        summary {
+          contents: "I’m reviewing the last two runs before updating the pull request."
+        }
+      }
+
+      layout.stack.justify-content: .start
+    }
+  }
+
+  @with-variant(sidebarBlock.sidebarBots)
+  leftSidebar {}
+
+  mail = frame : messages.agentMailWaiting {
+    doc: .nil,
+    width: 100%
+  }
+
+  turn = frame : messages.turnWorking {
+    workingBar {
+      statusTxt {
+        contents: "Working · Reviewing trace data"
+      }
+    }
+  }
+
+  active = frame : composer.composerStreamingWithQueue {
+    width: 100%,
+
+    queueCard {
+      queueBadge {
+        badgeText {
+          contents: "Queued · 3"
+        }
+      }
+    }
+
+    inputShell {
+      draftInput {
+        contents: "Compare the slowest run with main."
+      }
+    }
+  }
+}
+
+export protocolMailDelivered = frame : protocolMailWaiting {
+  doc: "The acknowledged report keeps its history position. Focus returns to the draft.",
+  meta: {
+    delivery: "delivered",
+    focus: "composer",
+    personalCount: 3,
+    turnWorking: .true
+  },
+  left: 1520px,
+  top: 2480px,
+
+  workerSheet {
+    conversationStream {
+      @with-variant(messages.agentMailDelivered)
+      mail {}
     }
   }
 }

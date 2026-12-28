@@ -19,10 +19,7 @@ export companionActivityHover = frame : main.companionMain {
     insetPaperSheet {
       conversationStream {
         @with-variant(activity.activityStackHover)
-        trail {
-          connections[0].target: companionActivityOpen,
-          connections[0].label: "Click"
-        }
+        trail {}
 
         msgUser {
           bubble {
@@ -205,8 +202,6 @@ export companionActivityLinked = frame : main.companionMain {
 
   linked = frame : activity.activityStackLinked {
     doc: .nil,
-    width: 564px,
-    connections[0].label: "Click stack",
-    connections[0].target: companionActivityOpen
+    width: 564px
   }
 }

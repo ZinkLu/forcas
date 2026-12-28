@@ -1,0 +1,182 @@
+import "screens/companion-minimal.elyx" as minimalScreens
+import "blocks/icon-rail.elyx" as railBlocks
+
+file {
+  draw-connections: .true
+}
+
+// Minimal rail. The window with a 36 pt sidebar. Lists and panels open beside it.
+// Its usage list is in flow-usage, its New Bot fields in flow-new-bot.
+// Bots.
+rail = frame : minimalScreens.minimalCompanionZen {
+  doc: "Start here with ⌃⌘S or the button at the bottom left.",
+  left: 320px,
+  top: 80px,
+
+  leftRail {
+    level1Stack {
+      item1Active {
+        connections: [
+          {
+            target: hoverBot,
+            label: "Hover Bot",
+            route: [{x: -745px}, {y: -278px}, {x: 123px}]
+          }
+        ]
+      }
+
+      addBtn {
+        connections: [
+          {
+            target: createBot,
+            label: "Hover +",
+            route: [{x: -2401px}, {y: 354px}, {x: 1767px}]
+          }
+        ]
+      }
+    }
+
+    modeCapsule {
+      mProjects {
+        connections: [
+          {
+            target: hoverProject,
+            label: "Projects",
+            route: [{x: -261px}, {y: 109px}]
+          }
+        ]
+      }
+    }
+  }
+}
+
+hoverBot = frame : minimalScreens.minimalCompanionHoverBot {
+  left: 1416px,
+  top: 80px,
+
+  leftRail {
+    level1Stack {
+      item1Active {
+        connections: [
+          {
+            target: mainChat,
+            label: "Click avatar",
+            route: [{x: -745px}, {y: -278px}, {x: 123px}]
+          }
+        ]
+      }
+    }
+  }
+}
+
+mainChat = frame : minimalScreens.minimalCompanionMainChat {
+  left: 2512px,
+  top: 80px
+}
+
+mainChatOnly = frame : minimalScreens.minimalCompanionMainOnly {
+  left: 3608px,
+  top: 80px
+}
+
+createBot = frame : minimalScreens.minimalCompanionCreateBot {
+  left: 4704px,
+  top: 80px
+}
+
+// Projects.
+hoverProject = frame : minimalScreens.minimalCompanionHoverProjects {
+  left: 320px,
+  top: 952px,
+
+  leftRail {
+    level1Stack {
+      addBtn {
+        connections: [
+          {
+            target: createProject,
+            label: "Hover +",
+            route: [{x: -745px}, {y: -342px}, {x: 123px}]
+          }
+        ]
+      }
+    }
+
+    modeCapsule {
+      mTerm {
+        connections: [
+          {target: hoverHost, label: "Term", route: [{x: -261px}, {y: 75px}]}
+        ]
+      }
+    }
+  }
+}
+
+createProject = frame : minimalScreens.minimalCompanionCreateProject {
+  left: 1416px,
+  top: 952px,
+  connections: [{target: createLocked, label: "Focus a field"}]
+}
+
+createLocked = frame : minimalScreens.minimalCompanionCreateLocked {
+  left: 2512px,
+  top: 952px
+}
+
+projectIdle = frame : railBlocks.railPopupProjectIdle {
+  doc: "The list follows the terminal: a directory while idle, the command while it runs.",
+  left: 3608px,
+  top: 952px,
+  connections: [{target: projectRunning, label: "Run a command"}]
+}
+
+projectRunning = frame : railBlocks.railPopupProjectRunning {
+  left: 4232px,
+  top: 952px
+}
+
+manyProjects = frame : railBlocks.longProjectList {
+  left: 4856px,
+  top: 952px
+}
+
+// Term.
+hoverHost = frame : minimalScreens.minimalCompanionHoverTerm {
+  left: 320px,
+  top: 1824px,
+
+  leftRail {
+    level1Stack {
+      addBtn {
+        connections: [
+          {
+            target: createTerminal,
+            label: "Hover +",
+            route: [{x: -745px}, {y: -326px}, {x: 123px}]
+          }
+        ]
+      }
+    }
+  }
+}
+
+createTerminal = frame : minimalScreens.minimalCompanionCreateTerminal {
+  left: 1416px,
+  top: 1824px
+}
+
+hostIdle = frame : railBlocks.railPopupHostIdle {
+  left: 2512px,
+  top: 1824px,
+  connections: [{target: hostRunning, label: "Run a command"}]
+}
+
+hostRunning = frame : railBlocks.railPopupHostRunning {
+  left: 3112px,
+  top: 1824px
+}
+
+hostEmpty = frame : railBlocks.emptyHost {
+  left: 3712px,
+  top: 1824px
+}

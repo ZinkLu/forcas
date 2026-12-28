@@ -1,89 +1,203 @@
-import "screens/companion-notch-dock.elyx" as dockScreen
-import "screens/companion-projects.elyx" as projectsScreen
-import "screens/companion-terminal.elyx" as termScreen
-import "screens/companion-bot-add.elyx" as botScreen
-import "screens/companion-minimal.elyx" as minimalScreen
-import "screens/companion-activity.elyx" as activityScreen
-import "screens/companion-right-drawer.elyx" as drawerScreen
-import "screens/companion-needs-you.elyx" as needsScreen
+import "screens/companion-main.elyx" as mainScreens
+import "screens/companion-minimal.elyx" as minimalScreens
+import "screens/companion-notch-dock.elyx" as notchScreens
+import "screens/companion-projects.elyx" as projectsScreens
+import "screens/companion-terminal.elyx" as terminalScreens
+import "blocks/command-palette.elyx" as paletteBlocks
+import "blocks/new-task-panel.elyx" as panelBlocks
+import "blocks/ports-popover.elyx" as portsBlocks
+import "blocks/right-drawer-tree.elyx" as fileTreeBlocks
+import "blocks/subscriptions-popover.elyx" as usageBlocks
+import "blocks/workers-popover.elyx" as workersBlocks
 
 file {
   draw-connections: .true
 }
 
-// Product entrypoints only (9 frames). Follow each doc callout into its focused sub-flow:
-//   flows/flow-notch-dock.elyx       — Camera housing, 28 pt concave Menu Bar notch, edges & StickyChat
-//   flows/flow-companion-shell.elyx  — Main shell, drag-resize, 36 pt minimal rail, creation, ⌘K & Usage
-//   flows/flow-chat-protocol.elyx    — Activity Stack, 28 px avatar column, Needs You, Workers & Preview
-//   flows/flow-workspace-tools.elyx  — Right drawer Files/Items, transfers, CodeMirror, Ports & 13 pt Terminal
-//   flows/flow-design-kit.elyx       — Liquid Glass matrix, ChatUI protocol kit, 1.85 s motion & file icons
-// Row 1: Notch -> Unified StickyChat -> Main Window (Bots, Projects, Minimal Rail)
-notchHousing = frame : dockScreen.housingWorkers {
-  doc: "Hardware & Menu Bar Notch Dock. Full hosts, 28 pt concave-shoulder bar notch, edge docking & drag stages -> flows/flow-notch-dock.elyx.",
+// Overview. The notch, the window with its three tabs, and one door to each tool.
+// Each note names the flow that carries on. Keep states and variations in those flows.
+// Header tools open above their window.
+notch = frame : notchScreens.housingWorkers {
+  doc: "Forcas folded into the notch. flow-notch-dock",
   left: 320px,
-  top: 336px,
-  connections[0].label: "Click",
-  connections[0].target: stickyChat
+  top: 592px,
+
+  island {
+    camera {
+      connections: [{target: quickChat, label: "Click", route: [{y: -166px}]}]
+    }
+  }
 }
 
-stickyChat = frame : dockScreen.stickyFromHousing {
-  doc: "Unified Minimal-mode StickyChat (420 × 400). Identical across camera housing, Menu Bar & screen edges, plus folded-reply promotion -> flows/flow-notch-dock.elyx.",
-  left: 1620px,
-  top: 164px,
-  connections[0].label: "Expand ⌘O",
-  connections[0].target: companionBots
+newBot = frame : panelBlocks.createBotModal {
+  doc: "New Bot and its picture. flow-new-bot, flow-bot-avatar",
+  left: 1562px,
+  top: 448px
 }
 
-companionBots = frame : botScreen.companionCreateBotEntry {
-  doc: "In flow-companion-shell, + Bot opens createBot. Right-click a Bot or use More for changeAvatar. Click its avatar for Main Chat. Row + opens chat, agent and terminal actions.",
-  left: 2920px,
-  top: 80px,
-  connections[0].label: "Projects",
-  connections[0].target: projectsWorktrees
+workers = frame : workersBlocks.workersPopover {
+  doc: "Workers of this chat. flow-workers",
+  left: 2170px,
+  top: 604px
 }
 
-projectsWorktrees = frame : projectsScreen.projectWorktreeAgent {
-  doc: "Projects & Worktrees. Compare all three row + menus in screens/companion-new-task.elyx#launchScopes. Toolbar + New keeps the project actions.",
-  left: 4220px,
-  top: 80px,
-  connections[0].label: "⌃⌘S Minimal",
-  connections[0].target: minimalRail
-}
-
-minimalRail = frame : minimalScreen.minimalCompanionHoverProjects {
-  doc: "36 pt Minimal Rail (720 × 632). Unified 3-mode Liquid Glass capsule, hover popups & rail creation -> flows/flow-companion-shell.elyx.",
-  left: 5520px,
+files = frame : fileTreeBlocks.rightDrawerFiles {
+  doc: "Files and previews. flow-files, flow-preview-window",
+  left: 3500px,
   top: 80px
 }
 
-// Row 2: ChatUI Protocol -> Right Drawer -> Port Forward -> 13 pt Geometric Terminal
-chatProtocol = frame : activityScreen.companionActivityLinked {
-  doc: "ChatUI Protocol: pure-icon Activity Stack, 3-card tether whitelist, folded errors, 28 px right avatar gutter, Human replies, Needs You & Workers -> flows/flow-chat-protocol.elyx & flows/flow-design-kit.elyx.",
+ports = frame : portsBlocks.portsPopover {
+  doc: "Port Forward. flow-port-forward",
+  left: 4638px,
+  top: 564px
+}
+
+// The notch panel, then one window with three tabs.
+quickChat = frame : notchScreens.stickyFromHousing {
+  doc: "Quick chat under the notch. Expand opens the window. flow-notch-dock",
   left: 320px,
-  top: 1080px,
-  connections[0]: .nil,
-  connections[1].label: "Files & Items",
-  connections[1].target: rightDrawer
+  top: 996px,
+
+  panel {
+    sheet {
+      header {
+        expand {
+          connections: [
+            {target: bots, label: "Expand ⌘O", route: [{x: -128.5px}]}
+          ]
+        }
+      }
+    }
+  }
 }
 
-rightDrawer = frame : drawerScreen.companionDrawerBotFiles {
-  doc: "Right Drawer (200–560 pt resizable): Files / Bot Items switch, Finder actions, remote transfers & offline CodeMirror preview -> flows/flow-workspace-tools.elyx.",
-  left: 1620px,
-  top: 1080px,
-  connections[0].label: "Ports",
-  connections[0].target: portForward
+bots = frame : mainScreens.companionMain {
+  doc: "Bots and their chats. flow-bots, flow-chat-protocol, flow-harness, flow-bot-items",
+  left: 1560px,
+  top: 912px,
+  connections: [{target: projects, label: "Projects tab"}],
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections: [{target: newBot, label: "+ Bot"}]
+      }
+    }
+
+    navScroll {
+      botsList {
+        botReviewer {
+          trailingSlot {
+            newChatBtn {
+              connections: [
+                {
+                  target: launch,
+                  label: "Row +",
+                  label-position: 0.65,
+                  route: [{y: -158px, near: 34px}, {x: -88px}, {y: 84px}]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+
+    footer {
+      bar {
+        toggleBtn {
+          connections: [
+            {target: minimal, label: "⌃⌘S", route: [{y: -187px}]}
+          ]
+        }
+      }
+    }
+  }
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      sheetTopBar {
+        actionCluster {
+          workersTrigger {
+            connections: [{target: workers, label: "Workers"}]
+          }
+        }
+      }
+    }
+  }
 }
 
-portForward = frame : needsScreen.companionNeedsYouPorts {
-  doc: "Needs You & 344 pt Port Forward popover with always-visible inline Open, Copy & Close actions -> flows/flow-chat-protocol.elyx & flows/flow-workspace-tools.elyx.",
-  left: 3140px,
-  top: 1080px,
-  connections[0].label: "Term",
-  connections[0].target: standaloneTerminal
+projects = frame : projectsScreens.projectWorktreeAgent {
+  doc: "Projects and worktrees. flow-projects",
+  left: 2800px,
+  top: 912px,
+  connections: [{target: term, label: "Term tab"}],
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      sheetTopBar {
+        actionCluster {
+          filesToggleBtn {
+            connections: [{target: files, label: "Files"}]
+          }
+        }
+      }
+    }
+  }
+
+  leftSidebar {
+    footer {
+      bar {
+        searchBtn {
+          connections: [{target: quickJump, label: "⌘K", route: [{y: -95px}]}]
+        }
+
+        usageViewport {
+          connections: [{target: usage, label: "Usage", route: [{y: -150px}]}]
+        }
+      }
+    }
+  }
 }
 
-standaloneTerminal = frame : termScreen.companionTerminal {
-  doc: "13 pt / 16 pt Geometric Ghostty Terminal (Unicode box drawing, ⌘F find, OSC 8 links & contrast acceptance) -> flows/flow-workspace-tools.elyx.",
-  left: 4440px,
-  top: 1080px
+term = frame : terminalScreens.companionTerminal {
+  doc: "Terminals on every host. flow-term",
+  left: 4040px,
+  top: 912px,
+
+  terminalCanvas {
+    sheetTopBar {
+      actionCluster {
+        portsTrigger {
+          connections: [{target: ports, label: "Ports"}]
+        }
+      }
+    }
+  }
+}
+
+// Sidebar tools open below their window.
+minimal = frame : minimalScreens.minimalCompanionZen {
+  doc: "The same window with a 36 pt rail. flow-minimal",
+  left: 320px,
+  top: 1744px
+}
+
+launch = frame : panelBlocks.botAddPopover {
+  doc: "Every row + opens this panel. flow-launch",
+  left: 1560px,
+  top: 1744px
+}
+
+quickJump = frame : paletteBlocks.commandPalette {
+  doc: "Quick Jump ⌘K. flow-quick-jump",
+  left: 2800px,
+  top: 1744px
+}
+
+usage = frame : usageBlocks.subscriptionsPopover {
+  doc: "Usage and subscriptions. flow-usage",
+  left: 3640px,
+  top: 1744px
 }

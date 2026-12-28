@@ -1,21 +1,14 @@
 import "tokens/colors.elyx" as c
-import "tokens/lengths.elyx" as l
-import "screens/companion-bot-add.elyx" as companion
-import "blocks/icon-rail.elyx" as rail
 import "blocks/subscriptions-popover.elyx" as subs
+import "screens/companion-main.elyx" as main
+import "screens/companion-minimal.elyx" as minimal
 
 // Usage lives at the bottom of the sidebar in both widths. The content header has none.
-@variants(companionSubscriptionsReorder)
-export companionSubscriptionsFull = frame : companion.companionOverlayBase {
+export companionSubscriptionsFull = frame : main.companionMain {
   doc: "Click Usage to open Subscriptions. The eye shows or hides each account in the lower-left sidebar and rail. Show in Notch is independent.",
   left: 320px,
   top: 80px,
-  overrides: [
-    insert(
-      anchoredSubsPopover,
-      after = companion.companionOverlayBase.contentCanvas
-    )
-  ],
+  overrides: [insert(panel, after = main.companionMain.sheetInsetWrapper)],
 
   leftSidebar {
     footer {
@@ -28,19 +21,19 @@ export companionSubscriptionsFull = frame : companion.companionOverlayBase {
     }
   }
 
-  anchoredSubsPopover = frame : subs.subscriptionsPopover {
+  panel = frame : subs.subscriptionsPopover {
+    doc: .nil,
     left: 12px,
-    top: 120px
+    top: 120px,
+    ignore-stack: .true
   }
 }
 
-export companionUsageHover = frame : companion.companionOverlayBase {
+export companionUsageHover = frame : main.companionMain {
   doc: "Hover shows the merged limit and the hosts that report it, anchored directly above the hovered Usage item in the right-aligned capsule.",
   left: 1520px,
   top: 80px,
-  overrides: [
-    insert(tooltip, after = companion.companionOverlayBase.contentCanvas)
-  ],
+  overrides: [insert(tooltip, after = main.companionMain.sheetInsetWrapper)],
 
   leftSidebar {
     footer {
@@ -55,39 +48,67 @@ export companionUsageHover = frame : companion.companionOverlayBase {
 
   tooltip = frame : subs.usageTooltip {
     left: 104px,
-    top: 484px
+    top: 484px,
+    ignore-stack: .true
   }
 }
 
+export companionUsageOverflow = frame : main.companionMain {
+  doc: "4–10 accounts cap the right-aligned 28 pt Usage Liquid Glass capsule at 144 pt with horizontal scroll and trailing fade. The bottom-left 28 × 28 toggle and search pair never shifts.",
+  left: 2720px,
+  top: 80px,
+
+  leftSidebar {
+    footer {
+      bar {
+        usageViewport {
+          maskGroup {
+            usageStrip {
+              third {
+                percent {
+                  fill[0].color: c.accent.error,
+                  contents: "100"
+                }
+
+                meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
+              }
+
+              layout.stack.justify-content: .start,
+
+              fourth {
+                display: .visible
+              }
+
+              fifth {
+                display: .visible
+              }
+
+              sixth {
+                display: .visible
+              }
+            }
+
+            edgeFade {
+              display: .visible
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// The rail keeps the same accounts and order as the sidebar.
 @variants(companionUsageHoverMinimal)
-export companionSubscriptionsMinimal = frame : companion.companionOverlayBase {
+export companionSubscriptionsMinimal = frame : minimal.minimalCompanionZen {
   doc: "Shown lists only accounts visible above rail search. The eye removes an account from both sidebar layouts.",
   left: 320px,
-  top: 944px,
-  width: l.size.window-minimal-w,
+  top: 896px,
   overrides: [
-    insert(leftRail, after = companion.companionOverlayBase.sidebarMaterial),
-    insert(
-      anchoredSubsPopover,
-      after = companion.companionOverlayBase.contentCanvas
-    ),
-    remove(companion.companionOverlayBase.leftSidebar)
+    insert(panel, after = minimal.minimalCompanionZen.sheetInsetWrapper)
   ],
 
-  contentCanvas {
-    left: l.size.rail-w,
-    width: 684px
-  }
-
-  sidebarMaterial {
-    width: l.size.rail-w
-  }
-
-  leftRail = frame : rail.iconRailBots {
-    left: 0px,
-    top: 0px,
-    height: 100%,
-
+  leftRail {
     bottomActions {
       usageViewport {
         fill[0].color: c.surface.lens-active,
@@ -96,32 +117,92 @@ export companionSubscriptionsMinimal = frame : companion.companionOverlayBase {
     }
   }
 
-  anchoredSubsPopover = frame : subs.subscriptionsWatched {
+  panel = frame : subs.subscriptionsWatched {
+    doc: .nil,
     left: 40px,
-    top: 228px
+    top: 228px,
+    ignore-stack: .true
   }
 }
 
 export companionUsageHoverMinimal = frame : companionSubscriptionsMinimal {
   doc: "Scroll vertically above search. Hover for percentage, reset time and hosts.",
   left: 1520px,
-  top: 944px,
+  top: 896px,
   overrides: [
-    insert(tooltip, after = companion.companionOverlayBase.contentCanvas),
-    remove(companionSubscriptionsMinimal.anchoredSubsPopover)
+    insert(tooltip, after = minimal.minimalCompanionZen.sheetInsetWrapper),
+    remove(companionSubscriptionsMinimal.panel)
   ],
 
   tooltip = frame : subs.usageTooltip {
     left: 40px,
-    top: 444px
+    top: 444px,
+    ignore-stack: .true
   }
 }
 
-export companionSubscriptionsReorder = frame : companionSubscriptionsFull {
-  doc: "Drag a card to set the order of visible accounts in the lower-left sidebar and rail. Escape cancels.",
+@variants(minimalUsageMidScroll)
+export minimalUsageOverflow = frame : minimal.minimalCompanionZen {
+  doc: "Scroll down for more accounts. Fade the top edge once earlier readings move out of view.",
   left: 2720px,
-  top: 80px,
+  top: 896px,
 
-  @with-variant(subs.subscriptionsReorder)
-  anchoredSubsPopover {}
+  leftRail {
+    bottomActions {
+      usageViewport {
+        maskGroup {
+          usageStack {
+            third {
+              percent {
+                fill[0].color: c.accent.error,
+                contents: "100"
+              }
+
+              meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
+            }
+
+            fourth {
+              display: .visible
+            }
+
+            fifth {
+              display: .visible
+            }
+
+            sixth {
+              display: .visible
+            }
+          }
+
+          edgeFade {
+            display: .visible
+          }
+        }
+      }
+    }
+  }
+}
+
+export minimalUsageMidScroll = frame : minimalUsageOverflow {
+  doc: "Mid-scroll with accounts above and below the viewport.",
+  left: 3920px,
+  top: 896px,
+
+  leftRail {
+    bottomActions {
+      usageViewport {
+        maskGroup {
+          usageStack {
+            layout.stack.justify-content: .center,
+            padding-top: 28px,
+            padding-bottom: 0px
+          }
+
+          topFade {
+            display: .visible
+          }
+        }
+      }
+    }
+  }
 }

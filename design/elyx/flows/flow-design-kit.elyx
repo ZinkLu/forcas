@@ -1,60 +1,67 @@
-import "screens/glass-states.elyx" as glassScreen
-import "screens/chat-protocol-kit.elyx" as protocolScreen
-import "screens/motion-streaming-kit.elyx" as motionScreen
-import "controls/file-icon.elyx" as fileIcons
+import "screens/glass-states.elyx" as glassScreens
+import "screens/motion-streaming-kit.elyx" as motionScreens
+import "screens/terminal-contrast.elyx" as contrastScreens
+import "controls/file-icon.elyx" as fileIconControls
 
-// Thematic flow: Design System Kits — macOS 26 Liquid Glass tiers & accessibility,
-// ChatUI Protocol Kit & Lucide registry, 1.85 s bouncy SVG motion & full-bleed scroll fades,
-// and Material Icon Theme file-type legend.
-// Row 1: macOS 26 Liquid Glass Tiers, Accessibility Matrix & Window Focus
-glassTierMatrix = frame : glassScreen.glassTierMatrix {
+file {
+  draw-connections: .true
+}
+
+// Design kit. Materials, motion, icons and terminal contrast. Reference boards, not a product path.
+// Glass.
+glassTiers = frame : glassScreens.glassTierMatrix {
   left: 320px,
   top: 80px
 }
 
-glassAccessibility = frame : glassScreen.glassAccessibility {
-  left: 2740px,
+glassAccessibility = frame : glassScreens.glassAccessibility {
+  left: 2656px,
   top: 80px
 }
 
-glassWindowFocus = frame : glassScreen.glassWindowFocus {
-  left: 5140px,
+glassFocus = frame : glassScreens.glassWindowFocus {
+  left: 4968px,
   top: 80px
 }
 
-// Row 2: ChatUI Protocol Kit, Event Card Registry, Decision Kit & Transcript Kit
-orcaChatProtocolKit = frame : protocolScreen.orcaChatProtocolKit {
+// Motion and icons.
+motionKit = frame : motionScreens.motionStreamingKit {
   left: 320px,
-  top: 2240px
+  top: 2092px
 }
 
-orcaCardRegistry = frame : protocolScreen.orcaCardRegistry {
-  left: 2040px,
-  top: 2240px
+scrollEdges = frame : motionScreens.composerScrollEdges {
+  left: 1960px,
+  top: 2092px
 }
 
-orcaDecisionKit = frame : protocolScreen.orcaDecisionKit {
-  left: 3760px,
-  top: 2240px
+fileIcons = frame : fileIconControls.fileIconLegend {
+  left: 3640px,
+  top: 2092px
 }
 
-orcaTranscriptKit = frame : protocolScreen.orcaTranscriptKit {
-  left: 5480px,
-  top: 2240px
-}
-
-// Row 3: 1.85 s Bouncy Motion, Full-Bleed Bidirectional Scroll Fades & File Icon Legend
-motionStreamingKit = frame : motionScreen.motionStreamingKit {
+// A panel over a light and a dark terminal, and both terminal palettes.
+@with-context(appearance)
+portsLight = frame : contrastScreens.overTerminalPorts {
+  doc: "Every panel over a terminal is in screens/terminal-contrast.elyx.",
   left: 320px,
-  top: 4240px
+  top: 4000px
 }
 
-composerScrollEdges = frame : motionScreen.composerScrollEdges {
-  left: 2040px,
-  top: 4240px
+@with-context(appearance="dark")
+portsDark = frame : contrastScreens.overTerminalPortsDark {
+  left: 1560px,
+  top: 4000px
 }
 
-fileIconLegend = frame : fileIcons.fileIconLegend {
-  left: 3800px,
-  top: 4240px
+@with-context(appearance)
+paletteLight = frame : contrastScreens.terminalPalette {
+  left: 2800px,
+  top: 4000px
+}
+
+@with-context(appearance="dark")
+paletteDark = frame : contrastScreens.terminalPaletteDark {
+  left: 4040px,
+  top: 4000px
 }

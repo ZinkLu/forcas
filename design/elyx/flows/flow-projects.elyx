@@ -1,0 +1,248 @@
+import "screens/companion-new-task.elyx" as launchScreens
+import "screens/companion-projects.elyx" as projectsScreens
+import "screens/companion-terminal.elyx" as terminalScreens
+import "blocks/new-task-panel.elyx" as panelBlocks
+
+file {
+  draw-connections: .true
+}
+
+// Projects. Worktrees, their chats and terminals, and adding a project.
+// Row + and New Worktree continue in flow-launch, the right drawer in flow-files.
+// Open a worktree.
+worktreeChat = frame : projectsScreens.projectWorktreeAgent {
+  doc: "Start here. Projects hold worktrees, worktrees hold chats and terminals. Every row + continues in flow-launch.",
+  left: 320px,
+  top: 80px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      sheetTopBar {
+        titleCluster {
+          connections: [
+            {
+              target: hierarchy,
+              label: "Click title",
+              route: [{y: -209px}, {x: -29.9px}]
+            }
+          ]
+        }
+      }
+    }
+  }
+
+  leftSidebar {
+    navScroll {
+      projForcas {
+        wtGroupMain {
+          rowsCol {
+            sessSwiftTest {
+              connections: [
+                {
+                  target: terminalRunning,
+                  label: "Open terminal",
+                  route: [{x: -1531px}, {y: 23px}]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+hierarchy = frame : projectsScreens.projectWorktreeHierarchy {
+  doc: "A child worktree sits under its parent. Folded and idle groups keep their marks. The title lists the same groups.",
+  left: 1560px,
+  top: 80px,
+
+  leftSidebar {
+    navScroll {
+      projForcas {
+        wtGroupNotch {
+          rowsCol {
+            wtCap {
+              connections: [
+                {
+                  target: worktreeMenu,
+                  label: "Right-click",
+                  route: [{x: -911px}, {y: -298px}, {x: 101px}]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+worktreeMenu = frame : projectsScreens.companionWorktreeMenu {
+  doc: "Right-click a worktree.",
+  left: 2800px,
+  top: 80px
+}
+
+// Terminals in a worktree.
+worktreeEmpty = frame : launchScreens.projectEmptyWorktree {
+  doc: "The last session closed. The worktree stays until the next sidebar action.",
+  left: 320px,
+  top: 952px,
+
+  contentCanvas {
+    emptyCanvas {
+      newTerminal {
+        connections: [
+          {target: terminalIdle, label: "New Terminal", route: [{x: -148px}]}
+        ]
+      }
+    }
+  }
+}
+
+terminalIdle = frame : terminalScreens.terminalProjectIdle {
+  left: 1560px,
+  top: 952px,
+  connections: [{target: terminalRunning, label: "Run a command"}]
+}
+
+terminalRunning = frame : terminalScreens.terminalProjectRunning {
+  doc: "Row and title take the name of the running command. flow-term has the rest.",
+  left: 2800px,
+  top: 952px
+}
+
+// Nothing to show yet.
+noSelection = frame : projectsScreens.projectNoSelection {
+  left: 320px,
+  top: 1824px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        createProject {
+          connections: [
+            {target: addProject, label: "Project", route: [{y: 71px}]}
+          ]
+        }
+      }
+    }
+  }
+}
+
+hostOffline = frame : projectsScreens.projectOffline {
+  left: 1560px,
+  top: 1824px
+}
+
+chatUnavailable = frame : projectsScreens.projectChatUnavailable {
+  left: 2800px,
+  top: 1824px
+}
+
+// Add a project in a dialog.
+addProject = frame : panelBlocks.addProjectModal {
+  left: 320px,
+  top: 2696px,
+
+  form {
+    sourceSeg {
+      second {
+        connections: [
+          {target: cloneProject, label: "Clone URL", route: [{x: -119.5px}]}
+        ]
+      }
+    }
+
+    hostField {
+      connections: [
+        {target: addHosts, label: "Host", route: [{x: -232px}, {y: 41px}]}
+      ]
+    }
+  }
+}
+
+addHosts = frame : panelBlocks.addProjectHosts {
+  left: 320px,
+  top: 3040px
+}
+
+cloneProject = frame : panelBlocks.addProjectClone {
+  left: 1024px,
+  top: 2696px,
+  connections: [{target: cloneRemote, label: "Pick gpu-01"}]
+}
+
+addRemote = frame : panelBlocks.addProjectRemote {
+  left: 1024px,
+  top: 3076px
+}
+
+cloneRemote = frame : panelBlocks.addProjectCloneRemote {
+  left: 1728px,
+  top: 2696px,
+
+  actions {
+    createBtn {
+      connections: [{target: cloning, label: "Clone", route: [{x: -136px}]}]
+    }
+  }
+}
+
+cloning = frame : panelBlocks.addProjectCloning {
+  doc: "Cancel stops the clone and removes the partial folder.",
+  left: 2432px,
+  top: 2696px,
+  connections: [{target: cloneFailed, label: "Host refuses"}]
+}
+
+cloneFailed = frame : panelBlocks.addProjectCloneFailed {
+  left: 3136px,
+  top: 2696px
+}
+
+// Toolbar + New.
+addFromToolbar = frame : launchScreens.projectAddPath {
+  doc: "One popover with New Task and Add Project.",
+  left: 320px,
+  top: 3540px,
+
+  createPopover {
+    form {
+      sourceSeg {
+        connections: [
+          {
+            target: addClone,
+            label: "Clone URL",
+            label-position: 0.625,
+            route: [{x: 96px}]
+          }
+        ]
+      }
+    }
+  }
+}
+
+addClone = frame : panelBlocks.projectsAddClone {
+  left: 1504px,
+  top: 3540px
+}
+
+newTask = frame : panelBlocks.launchRail {
+  left: 2112px,
+  top: 3540px,
+  connections: [{target: pickProject, label: "Project field"}]
+}
+
+pickProject = frame : panelBlocks.launchRailProjects {
+  left: 2720px,
+  top: 3540px,
+  connections: [
+    {
+      target: addProject,
+      label: "Add Project…",
+      route: [{y: 199px}, {x: -1448px}]
+    }
+  ]
+}

@@ -1,0 +1,307 @@
+import "screens/companion-bot-avatar.elyx" as botAvatarScreens
+import "screens/companion-header.elyx" as headerScreens
+import "screens/companion-main.elyx" as mainScreens
+import "blocks/bot-delete.elyx" as botDeleteBlocks
+
+file {
+  draw-connections: .true
+}
+
+// Bots. Open, fold and manage a Bot and its chats in the main window.
+// New Bot continues in flow-new-bot, Change Avatar in flow-bot-avatar, and the row + in flow-launch.
+// Open a chat. The avatar is the Main Chat, the name only folds.
+sideChat = frame : mainScreens.companionMain {
+  doc: "Start here. The avatar opens the Main Chat, the name folds the side chats. + Bot and the row + continue in flow-new-bot and flow-launch.",
+  left: 320px,
+  top: 80px,
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            avatarBox {
+              connections: [
+                {
+                  target: avatarHover,
+                  label: "Hover avatar",
+                  route: [{x: -859px}, {y: -250px}, {x: 153px}]
+                }
+              ]
+            }
+          }
+
+          chatsRailWrap {
+            railCol {
+              connections: [
+                {
+                  target: folded,
+                  label: "Click name",
+                  route: [{x: -239px}, {y: 61px}]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+avatarHover = frame : mainScreens.companionBotAvatarHover {
+  left: 1560px,
+  top: 80px,
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            avatarBox {
+              connections: [
+                {
+                  target: mainChat,
+                  label: "Click avatar",
+                  route: [{x: -859px}, {y: -250px}, {x: 153px}]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+mainChat = frame : mainScreens.companionMainChat {
+  left: 2800px,
+  top: 80px,
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            railCol {
+              connections: [
+                {
+                  target: mainChatFolded,
+                  label: "Click name",
+                  route: [{x: -239px}, {y: 61px}]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+mainChatOnly = frame : mainScreens.companionMainChatOnly {
+  doc: "A Bot without side chats has nothing to fold, so its name has no arrow.",
+  left: 4040px,
+  top: 80px
+}
+
+// The same path with side chats folded.
+folded = frame : mainScreens.companionBotCollapsed {
+  doc: "Folding never leaves the open chat.",
+  left: 320px,
+  top: 952px,
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            avatarBox {
+              connections: [
+                {
+                  target: foldedHover,
+                  label: "Hover avatar",
+                  route: [{x: -859px}, {y: -250px}, {x: 153px}]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+foldedHover = frame : mainScreens.companionBotAvatarHoverCollapsed {
+  left: 1560px,
+  top: 952px,
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            avatarBox {
+              connections: [
+                {
+                  target: mainChatFolded,
+                  label: "Click avatar",
+                  route: [{x: -859px}, {y: -250px}, {x: 153px}]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+mainChatFolded = frame : mainScreens.companionMainChatCollapsed {
+  left: 2800px,
+  top: 952px
+}
+
+// The chat header.
+chatSwitcher = frame : headerScreens.companionChatSwitcher {
+  doc: "The title lists this Bot’s chats in sidebar order.",
+  left: 320px,
+  top: 1824px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      sheetTopBar {
+        actionCluster {
+          moreBtn {
+            connections: [
+              {
+                target: moreMenu,
+                label: "More",
+                route: [{y: -209px}, {x: -248px}]
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
+
+moreMenu = frame : headerScreens.companionMoreMenu {
+  left: 1560px,
+  top: 1824px,
+
+  menu {
+    close {
+      connections: [
+        {target: chatClosed, label: "Close ⌘W", route: [{x: -244px}]}
+      ]
+    }
+  }
+}
+
+chatClosed = frame : headerScreens.companionChatClosed {
+  doc: "Undo stays for 6 s and brings the chat back to its place.",
+  left: 2800px,
+  top: 1824px
+}
+
+chatMenu = frame : headerScreens.companionChatMenu {
+  doc: "Right-click a chat row.",
+  left: 4040px,
+  top: 1824px,
+
+  rowMenu {
+    closeSession {
+      connections: [
+        {
+          target: chatClosed,
+          label: "Close Chat",
+          route: [{y: -15px, near: 538px}, {x: -6px}]
+        }
+      ]
+    }
+  }
+}
+
+// The Bot row menu.
+rowMore = frame : botAvatarScreens.botRowMore {
+  doc: "Hover a row for More. Right-click opens the same menu.",
+  left: 320px,
+  top: 2696px,
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          botRow {
+            trailingSlot {
+              moreBtn {
+                connections: [
+                  {
+                    target: rowMenu,
+                    label: "Click More",
+                    route: [
+                      {y: -126px, near: -744px},
+                      {x: -936px},
+                      {y: -250px},
+                      {x: 76px}
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+rowMenu = frame : botAvatarScreens.botRowContextEditDelete {
+  doc: "Change Avatar continues in flow-bot-avatar.",
+  left: 1560px,
+  top: 2696px,
+
+  rowMenu {
+    deleteBot {
+      connections: [
+        {
+          target: deleteBot,
+          label: "Delete Bot…",
+          route: [{y: -19px, near: -710px}, {x: -970px}, {y: 393px}, {x: 42px}]
+        }
+      ]
+    }
+  }
+}
+
+deleteBot = frame : botAvatarScreens.botDeleteConfirm {
+  left: 2800px,
+  top: 2696px,
+
+  modal {
+    actions {
+      deleteBtn {
+        connections: [
+          {
+            target: deleting,
+            label: "Delete Bot",
+            label-position: 0.525,
+            route: [{x: 32.5px}]
+          }
+        ]
+      }
+    }
+  }
+}
+
+deleting = frame : botDeleteBlocks.deleteBotModalDeleting {
+  left: 4040px,
+  top: 2696px
+}
+
+deleteRemoteBot = frame : botDeleteBlocks.deleteBotModalRemote {
+  doc: "A Bot on another host.",
+  left: 4040px,
+  top: 3024px
+}

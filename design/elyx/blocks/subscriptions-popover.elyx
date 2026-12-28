@@ -14,6 +14,7 @@ import "resources/assets/eye-off.svg" as unwatchedIcon
 import "resources/assets/laptop.svg" as laptopIcon
 import "resources/assets/refresh-cw.svg" as refreshIcon
 import "resources/assets/grip-vertical.svg" as gripIcon
+import "controls/menu.elyx" as menus
 
 // A quota window is one label/value line and a fractional track.
 quotaWindow = frame {
@@ -428,18 +429,9 @@ export subscriptionsPopover = frame {
     }
   }
 
-  div1 = frame {
+  div1 = frame : menus.panelRule {
     width: 100%,
-    height: 4px,
-    layout: {stack: {align-items: .center}},
-    padding: [0px, 8px],
-    children: line,
-
-    line = frame {
-      width: 100%,
-      height: l.size.hairline,
-      fill: c.border.strong
-    }
+    padding: [0px, 8px]
   }
 
   subList = frame {
@@ -544,18 +536,9 @@ export subscriptionsPopover = frame {
       }
     }
 
-    ruleCodex = frame {
+    ruleCodex = frame : menus.panelRule {
       width: 100%,
-      height: 4px,
-      layout: {stack: {align-items: .center}},
-      padding: [0px, 8px],
-      children: line,
-
-      line = frame {
-        width: 100%,
-        height: l.size.hairline,
-        fill: c.border.strong
-      }
+      padding: [0px, 8px]
     }
 
     cardClaudeMax = frame : subscriptionAccount {
@@ -645,18 +628,9 @@ export subscriptionsPopover = frame {
       }
     }
 
-    ruleClaude = frame {
+    ruleClaude = frame : menus.panelRule {
       width: 100%,
-      height: 4px,
-      layout: {stack: {align-items: .center}},
-      padding: [0px, 8px],
-      children: line,
-
-      line = frame {
-        width: 100%,
-        height: l.size.hairline,
-        fill: c.border.strong
-      }
+      padding: [0px, 8px]
     }
 
     cardAntigravity = frame : subscriptionAccount {
@@ -769,18 +743,9 @@ export subscriptionsPopover = frame {
       }
     }
 
-    ruleAntigravity = frame {
+    ruleAntigravity = frame : menus.panelRule {
       width: 100%,
-      height: 4px,
-      layout: {stack: {align-items: .center}},
-      padding: [0px, 8px],
-      children: line,
-
-      line = frame {
-        width: 100%,
-        height: l.size.hairline,
-        fill: c.border.strong
-      }
+      padding: [0px, 8px]
     }
 
     cardClaudeRemote = frame : subscriptionAccount {
@@ -857,18 +822,9 @@ export subscriptionsPopover = frame {
     }
   }
 
-  div2 = frame {
+  div2 = frame : menus.panelRule {
     width: 100%,
-    height: 4px,
-    layout: {stack: {align-items: .center}},
-    padding: [0px, 8px],
-    children: line,
-
-    line = frame {
-      width: 100%,
-      height: l.size.hairline,
-      fill: c.border.strong
-    }
+    padding: [0px, 8px]
   }
 
   refreshIssue = frame {
@@ -1101,7 +1057,7 @@ export subscriptionsWatched = frame : subscriptionsPopover {
   }
 }
 
-subscriptionsNoneWatched = frame : subscriptionsWatched {
+export subscriptionsNoneWatched = frame : subscriptionsWatched {
   doc: "An empty filter removes the list and the second divider.",
   left: 1012px,
   top: 480px,
@@ -1148,7 +1104,7 @@ export subscriptionsHostOffline = frame : subscriptionsPopover {
   }
 }
 
-subscriptionsRefreshing = frame : subscriptionsPopover {
+export subscriptionsRefreshing = frame : subscriptionsPopover {
   doc: "Refresh is disabled during an update. Keep current readings visible.",
   left: 1012px,
   top: 640px,
@@ -1166,7 +1122,7 @@ subscriptionsRefreshing = frame : subscriptionsPopover {
   }
 }
 
-subscriptionsRefreshFailed = frame : subscriptionsPopover {
+export subscriptionsRefreshFailed = frame : subscriptionsPopover {
   doc: "Failed refresh with no saved readings. Retry from the header.",
   left: 1720px,
   top: 56px,
@@ -1265,17 +1221,8 @@ export usageTooltip = frame {
     vertical-align: .center
   }
 
-  rule = frame {
-    width: 100%,
-    height: 4px,
-    layout: {stack: {align-items: .center}},
-    children: line,
-
-    line = frame {
-      width: 100%,
-      height: l.size.hairline,
-      fill: c.border.strong
-    }
+  rule = frame : menus.panelRule {
+    width: 100%
   }
 
   first = frame {

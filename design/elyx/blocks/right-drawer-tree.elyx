@@ -17,10 +17,10 @@ import "resources/assets/download.svg" as downloadIcon
 import "resources/assets/folder-down.svg" as downloadToIcon
 import "resources/assets/upload.svg" as uploadIcon
 import "resources/assets/folder-up.svg" as uploadToIcon
-import "resources/assets/copy.svg" as copyIcon
 import "resources/assets/check.svg" as doneIcon
 import "resources/assets/alert-circle.svg" as alertIcon
 import "resources/assets/pointer.svg" as handIcon
+import "controls/menu.elyx" as menus
 
 // No disclosure arrows. The folder shape says open or closed, 12 pt of indent says depth,
 // and the whole row is the target. Every row is 24 pt, folder or file.
@@ -1086,82 +1086,21 @@ export rightDrawerBotFilesRemote = frame : rightDrawerBotFiles {
   }
 }
 
-// Row menus. The panel matches the sidebar's row menu, is as wide as a row and opens 4 pt below it,
-// so the name it acts on stays in view.
-@variants(menuRowActive)
-menuRow = frame {
-  left: 544px,
-  top: 40px,
-  width: 176px,
-  height: 28px,
-  layout: {stack: {align-items: .center, item-gap: 8px}},
-  padding: [0px, 8px],
-  children: [lens, glyph, label],
-
-  lens = frame : glass.rowSelection {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    display: .none,
-    ignore-stack: .true,
-    filter[0].visible: .false
-  }
-
-  glyph = asset {
-    width: l.size.icon,
-    height: l.size.icon,
-    fill: c.ink.secondary,
-    contents: copyIcon
-  }
-
-  label = text {
-    fill: c.ink.primary,
-    contents: "Copy Path",
-    font-size: n.typeSize.caption,
-    font-family: f.family.ui,
-    font-style: "Regular",
-    line-height: n.lineHeight.caption,
-    vertical-align: .center
-  }
-}
-
-menuRowActive = frame : menuRow {
-  left: 544px,
-  top: 104px,
-
-  glyph {
-    fill[0].color: c.ink.primary
-  }
-
-  lens {
-    display: .visible
-  }
-}
-
 // Files on this Mac. Finder never receives a path from a server.
 @variants(fileMenuFolder, fileMenuRemote)
-export fileMenu = frame {
+export fileMenu = frame : menus.contextMenu {
   meta: {
     code: "Sources/Forcas/Files/FileMenu.swift (new)",
     copies: "Copy Path writes the absolute path on its own host"
   },
   left: 768px,
   top: 40px,
-  width: 192px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  padding: 8px,
-  children: [material, reveal, copyPath],
+  overrides: [
+    insert(reveal, after = menus.contextMenu.material),
+    insert(copyPath, after = reveal)
+  ],
 
-  material = frame : glass.compactPanel {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
-
-  reveal = frame : menuRowActive {
+  reveal = frame : menus.menuRowActive {
     width: 100%,
 
     glyph {
@@ -1173,7 +1112,7 @@ export fileMenu = frame {
     }
   }
 
-  copyPath = frame : menuRow {
+  copyPath = frame : menus.menuRow {
     width: 100%
   }
 }
@@ -1198,12 +1137,12 @@ export fileMenuRemote = frame : fileMenu {
   left: 1248px,
   top: 40px,
   overrides: [
-    insert(fetch, after = fileMenu.material),
+    insert(fetch, after = menus.contextMenu.material),
     insert(fetchTo, after = fetch),
     remove(fileMenu.reveal)
   ],
 
-  fetch = frame : menuRowActive {
+  fetch = frame : menus.menuRowActive {
     width: 100%,
 
     glyph {
@@ -1215,7 +1154,7 @@ export fileMenuRemote = frame : fileMenu {
     }
   }
 
-  fetchTo = frame : menuRow {
+  fetchTo = frame : menus.menuRow {
     width: 100%,
 
     glyph {
@@ -1233,7 +1172,7 @@ export fileMenuRemoteFolder = frame : fileMenuRemote {
   top: 40px,
   overrides: [insert(send, after = fileMenuRemote.fetchTo)],
 
-  send = frame : menuRow {
+  send = frame : menus.menuRow {
     width: 100%,
 
     glyph {

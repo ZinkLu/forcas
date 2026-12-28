@@ -7,7 +7,7 @@ import "controls/traffic-lights.elyx" as trafficControls
 import "blocks/message-cards.elyx" as messages
 import "screens/companion-main.elyx" as main
 import "screens/companion-minimal.elyx" as minimal
-import "screens/companion-right-drawer.elyx" as drawers
+import "screens/companion-files.elyx" as files
 import "./companion-notch-dock.elyx" as pills
 
 // Red hides the window, yellow minimizes to the notch and green toggles the centered size.
@@ -16,8 +16,6 @@ export companionGreenHover = frame : main.companionMain {
   meta: {click: "green", next: "1120 × 760, centered", size: "864 × 632"},
   left: 320px,
   top: 80px,
-  connections[0].label: "Click green",
-  connections[0].target: companionCentered,
 
   leftSidebar {
     topChrome {
@@ -34,8 +32,6 @@ export companionCentered = frame : main.companionMain {
   top: 80px,
   width: l.size.window-focus-w,
   height: l.size.window-focus-h,
-  connections[0].label: "Click green again",
-  connections[0].target: companionGreenHover,
 
   sheetInsetWrapper {
     insetPaperSheet {
@@ -433,19 +429,19 @@ keyframeTile = frame {
     height: 225px,
     corner-radius: l.radius.md,
     overrides: [
-      insert(origin, after = pills.menuPreview.menuStrip),
+      insert(origin, after = pills.menuPreview.bar),
       insert(window, after = origin),
       insert(cursor, after = window)
     ],
 
-    menuStrip {
+    bar {
       height: 7px,
 
       menus {
         display: .none
       }
 
-      menuExtras {
+      extras {
         display: .none
       }
     }
@@ -919,12 +915,12 @@ export drawerResize = frame {
       contents: "320 pt right drawer (200–560 pt · 2 pt focus seam highlight)"
     }
 
-    window = frame : drawers.companionDrawerProject {
+    window = frame : files.companionFileCodePreview {
       doc: .nil,
       width: 1192px,
       layout.grid.columns: [240px, 1fr, 320px],
       overrides: [
-        insert(seamLine, after = drawers.companionDrawerProject.drawer)
+        insert(seamLine, after = files.companionFileCodePreview.rightFileTree)
       ],
 
       seamLine = frame {
@@ -946,11 +942,11 @@ export drawerResize = frame {
       contents: "≤ 156 pt collapse anticipation (amber seam -> auto-closes, keeps saved width)"
     }
 
-    window = frame : drawers.companionDrawerProject {
+    window = frame : files.companionFileCodePreview {
       doc: .nil,
       layout.grid.columns: [240px, 1fr, 200px],
       overrides: [
-        insert(seamWarn, after = drawers.companionDrawerProject.drawer)
+        insert(seamWarn, after = files.companionFileCodePreview.rightFileTree)
       ],
 
       seamWarn = frame {

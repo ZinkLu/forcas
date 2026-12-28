@@ -2,54 +2,23 @@ import "resources/assets/terminal.svg" as terminalGlyph
 import "resources/assets/swift.svg" as swiftGlyph
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "controls/glass.elyx" as glass
-import "controls/badge.elyx" as badges
 import "blocks/sidebar.elyx" as sidebarBlock
-import "blocks/icon-rail.elyx" as rail
 import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/terminal-follow.elyx" as termBlock
 import "blocks/new-task-panel.elyx" as newTaskBlock
+import "blocks/window-shell.elyx" as shell
 
 // Only the window clips the outer silhouette. Sidebar glass stops at the divider.
 // Neither the header nor the terminal adds a second edge or a content inset.
-@variants(terminalProjectIdle, terminalHostIdle)
-export companionTerminal = frame {
+@variants(companionTerminalConnectHost, terminalProjectIdle, terminalHostIdle)
+export companionTerminal = frame : shell.windowShell {
   doc: "Single terminal on a remote host.",
   left: 320px,
   top: 80px,
-  width: l.size.window-w,
-  height: l.size.window-h,
-  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  shadow: [
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 16px
-      }
-    }
+  overrides: [
+    insert(leftSidebar, after = shell.windowShell.windowMaterial),
+    insert(terminalCanvas, after = leftSidebar)
   ],
-  corner-radius: l.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, leftSidebar, terminalCanvas],
-
-  windowMaterial = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: l.size.sidebar-w,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].sides: [.top, .bottom, .left]
-  }
 
   leftSidebar = frame : sidebarBlock.sidebarTerminals {
     border[0].color: c.border.strong,
@@ -97,47 +66,37 @@ export companionTerminal = frame {
 }
 
 // Command-T opens the host picker. Return connects and adds the selected host.
-@variants(companionTerminalMinimalConnectHost)
-export companionTerminalConnectHost = frame {
+export companionTerminalConnectHost = frame : companionTerminal {
   doc: "Choose a host or enter an SSH address.",
   left: 1520px,
   top: 80px,
-  width: l.size.window-w,
-  height: l.size.window-h,
-  children: [baseGrid, hostPicker],
+  overrides: [insert(hostPicker, after = companionTerminal.terminalCanvas)],
 
-  baseGrid = frame : companionTerminal {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-
-    terminalCanvas {
-      wildTerm {
-        ptyCanvas {
-          @with-variant(termBlock.terminalPromptUnfocused)
-          promptLine {}
-        }
+  terminalCanvas {
+    wildTerm {
+      ptyCanvas {
+        @with-variant(termBlock.terminalPromptUnfocused)
+        promptLine {}
       }
     }
+  }
 
-    leftSidebar {
-      topChrome {
-        addTopPill {
-          fill[0].color: c.accent.primary-soft,
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        fill[0].color: c.accent.primary-soft,
 
-          lbl {
-            fill[0].color: c.accent.primary
-          }
+        lbl {
+          fill[0].color: c.accent.primary
+        }
 
-          plusIco {
-            fill[0].color: c.accent.primary
-          }
+        plusIco {
+          fill[0].color: c.accent.primary
+        }
 
-          lens {
-            fill[0].color: c.surface.lens-active,
-            border[0].color: c.accent.primary-border
-          }
+        lens {
+          fill[0].color: c.surface.lens-active,
+          border[0].color: c.accent.primary-border
         }
       }
     }
@@ -145,59 +104,18 @@ export companionTerminalConnectHost = frame {
 
   hostPicker = frame : newTaskBlock.sshHostPickerPopover {
     left: 232px,
-    top: 12px
+    top: 12px,
+    ignore-stack: .true
   }
 }
 
-// Hovering the rail's + opens the picker 4 pt to its right, aligned with the button and clamped 8 pt above the window edge.
-// Focus in the address field locks it until Escape or an outside click.
-export companionTerminalMinimalConnectHost = frame : companionTerminalConnectHost {
-  doc: "Host picker on the minimal rail.",
-  left: 320px,
-  top: 856px,
-  width: l.size.window-minimal-w,
-
-  hostPicker {
-    left: 40px,
-    top: 236px
-  }
-
-  baseGrid {
-    overrides: [
-      insert(leftRail, after = companionTerminal.windowMaterial),
-      remove(companionTerminal.leftSidebar)
-    ],
-
-    windowMaterial {
-      width: l.size.rail-w
-    }
-
-    layout.grid.columns: [36px, 1fr]
-  }
-
-  leftRail = frame : rail.iconRailTerm {
-    width: 100%,
-    border[0].color: c.border.strong,
-    border[0].sides: .right,
-    border[0].width: l.size.hairline
-  }
-}
-
-@variants(
-  terminalProjectRunning,
-  terminalProjectReturned,
-  terminalLinkPlain,
-  terminalLinkOSC8,
-  terminalMinimalProjectRunning
-)
+@variants(terminalProjectRunning, terminalLinkPlain, terminalLinkOSC8)
 export terminalProjectIdle = frame : companionTerminal {
   doc: "Local worktree. The selected terminal follows its current directory.",
   left: 320px,
   top: 1648px,
-  connections[0].label: "Run swift test",
-  connections[0].target: terminalProjectRunning,
   overrides: [
-    insert(projectSidebar, after = companionTerminal.windowMaterial),
+    insert(projectSidebar, after = shell.windowShell.windowMaterial),
     remove(companionTerminal.leftSidebar)
   ],
 
@@ -239,8 +157,6 @@ export terminalProjectRunning = frame : terminalProjectIdle {
   doc: "Confirmed foreground job on the same PTY. Update both labels and both glyphs together.",
   left: 1520px,
   top: 1648px,
-  connections[0].label: "Prompt returned",
-  connections[0].target: terminalProjectReturned,
 
   terminalCanvas {
     @with-variant(termBlock.terminalTest)
@@ -265,25 +181,11 @@ export terminalProjectRunning = frame : terminalProjectIdle {
   projectSidebar {}
 }
 
-export terminalProjectReturned = frame : terminalProjectIdle {
-  doc: "The prompt returns after the command completes. Restore the directory without moving selection.",
-  left: 2720px,
-  top: 1648px,
-  connections[0].label: "Type again",
-
-  terminalCanvas {
-    @with-variant(termBlock.terminalTestFinished)
-    pty {}
-  }
-}
-
-@variants(terminalHostRunning, terminalHostReturned, terminalMinimalHostRunning)
+@variants(terminalHostRunning, terminalHostReturned)
 export terminalHostIdle = frame : companionTerminal {
   doc: "Paired host with a verified remote working directory.",
   left: 320px,
   top: 2464px,
-  connections[0].label: "Run swift test",
-  connections[0].target: terminalHostRunning,
 
   terminalCanvas {
     overrides: [
@@ -325,10 +227,6 @@ export terminalHostRunning = frame : terminalHostIdle {
   doc: "The remote foreground process confirms swift test. Keep host and terminal icons free of activity marks.",
   left: 1520px,
   top: 2464px,
-  connections[0].label: "Prompt returned",
-  connections[0].target: terminalHostReturned,
-  connections[1].label: "Connection lost",
-  connections[1].target: terminalHostReconnecting,
 
   terminalCanvas {
     @with-variant(termBlock.terminalTest)
@@ -357,7 +255,6 @@ export terminalHostReturned = frame : terminalHostIdle {
   doc: "Confirmed shell idle on lab-1. Both labels return to the remote directory.",
   left: 2720px,
   top: 2464px,
-  connections[0].label: "Type again",
 
   terminalCanvas {
     @with-variant(termBlock.terminalTestFinished)
@@ -369,10 +266,6 @@ export terminalHostReconnecting = frame : terminalHostRunning {
   doc: "Keep the last grid and suspend input during automatic retries.",
   left: 320px,
   top: 3280px,
-  connections[0].label: "Resume accepted",
-  connections[0].target: terminalHostResumed,
-  connections[1].label: "Resume rejected",
-  connections[1].target: terminalHostSnapshotSync,
 
   terminalCanvas {
     @with-variant(termBlock.terminalReconnecting)
@@ -384,10 +277,6 @@ export terminalHostResumed = frame : terminalHostRunning {
   doc: "Append missing bytes once. Resume typing only when the same PTY is writable.",
   left: 1520px,
   top: 3280px,
-  connections[0].label: "⌘F",
-  connections[0].target: terminalSearchMatches,
-  connections[1].label: "Command complete",
-  connections[1].target: terminalHostReturned,
 
   terminalCanvas {
     @with-variant(termBlock.terminalTestResumed)
@@ -399,9 +288,6 @@ export terminalHostSnapshotSync = frame : terminalHostRunning {
   doc: "A rejected resume requests a fresh snapshot behind the retained grid.",
   left: 2720px,
   top: 3280px,
-  connections[0].label: "Writable snapshot",
-  connections[0].target: terminalHostResumed,
-  connections[1]: .nil,
 
   terminalCanvas {
     @with-variant(termBlock.terminalSnapshotSync)
@@ -413,10 +299,6 @@ export terminalSearchMatches = frame : terminalHostRunning {
   doc: "The second of eight matches is active. Blue remains reserved for the text selection.",
   left: 320px,
   top: 4096px,
-  connections[0].label: "Connection lost",
-  connections[0].target: terminalHostReconnecting,
-  connections[1].label: "Escape",
-  connections[1].target: terminalHostResumed,
 
   terminalCanvas {
     @with-variant(termBlock.terminalFindMatches)
@@ -428,8 +310,6 @@ export terminalLinkPlain = frame : terminalProjectIdle {
   doc: "Ordinary hover keeps terminal text selectable.",
   left: 1520px,
   top: 4096px,
-  connections[0].label: "Hold ⌘",
-  connections[0].target: terminalLinkOSC8,
 
   terminalCanvas {
     @with-variant(termBlock.terminalLinkText)
@@ -441,118 +321,9 @@ export terminalLinkOSC8 = frame : terminalProjectIdle {
   doc: "Look through the displayed text to the OSC 8 destination.",
   left: 2720px,
   top: 4096px,
-  connections[0].label: "Release ⌘",
-  connections[0].target: terminalLinkPlain,
 
   terminalCanvas {
     @with-variant(termBlock.terminalOSC8)
     pty {}
-  }
-}
-
-export terminalMinimalHostRunning = frame : terminalHostIdle {
-  doc: "A confirmed command updates the popup and the 44 pt header. Keep the terminal grid in place.",
-  left: 320px,
-  top: 4912px,
-  width: l.size.window-minimal-w,
-  connections[0]: .nil,
-  layout.grid.columns: [36px, 1fr],
-  overrides: [
-    insert(leftRail, after = companionTerminal.windowMaterial),
-    insert(popup, after = companionTerminal.terminalCanvas),
-    remove(companionTerminal.leftSidebar)
-  ],
-
-  terminalCanvas {
-    @with-variant(termBlock.terminalTest)
-    pty {}
-
-    sheetTopBar {
-      titleCluster {
-        sessionCluster {
-          termIco {
-            contents: swiftGlyph
-          }
-
-          termTitle {
-            contents: "swift test"
-          }
-        }
-      }
-    }
-  }
-
-  windowMaterial {
-    width: l.size.rail-w
-  }
-
-  leftRail = frame : rail.iconRailTerm {}
-
-  popup = frame : rail.railPopupHostRunning {
-    left: 40px,
-    top: 140px,
-    ignore-stack: .true
-  }
-}
-
-export terminalMinimalProjectRunning = frame : terminalProjectIdle {
-  doc: "A confirmed command updates the popup and the 44 pt header. Keep the terminal grid in place.",
-  left: 1520px,
-  top: 4912px,
-  width: l.size.window-minimal-w,
-  connections[0]: .nil,
-  layout.grid.columns: [36px, 1fr],
-  overrides: [
-    insert(leftRail, after = companionTerminal.windowMaterial),
-    insert(popup, after = companionTerminal.terminalCanvas),
-    remove(terminalProjectIdle.projectSidebar)
-  ],
-
-  terminalCanvas {
-    @with-variant(termBlock.terminalTest)
-    pty {}
-
-    projectTitle {
-      titleCluster {
-        sessionCluster {
-          sessionIco {
-            contents: swiftGlyph
-          }
-
-          sessionTitle {
-            contents: "swift test"
-          }
-        }
-      }
-    }
-  }
-
-  windowMaterial {
-    width: l.size.rail-w
-  }
-
-  leftRail = frame : rail.iconRailProjects {
-    level1Stack {
-      projOrca {
-        @with-variant(badges.avatarRail)
-        avatarBox {}
-      }
-
-      projFireside {
-        @with-variant(badges.avatarRail)
-        avatarBox {}
-      }
-
-      projForcasHover {
-        @with-variant(badges.avatarRail)
-        avatarBox {}
-      }
-    }
-  }
-
-  popup = frame : rail.railPopupProjectRunning {
-    left: 40px,
-    top: 140px,
-    ignore-stack: .true
   }
 }

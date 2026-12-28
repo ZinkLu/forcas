@@ -3,11 +3,6 @@ import "controls/sidebar-subrow.elyx" as leaves
 import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/sheet-header.elyx" as headers
 import "screens/companion-main.elyx" as main
-import "screens/companion-bot-avatar.elyx" as botAvatar
-
-file {
-  draw-connections: .true
-}
 
 // Menus drop 4 pt under their segment. A menu on the left shares the segment's left edge, a menu on the right the capsule's right edge.
 export companionChatSwitcher = frame : main.companionMain {
@@ -89,31 +84,29 @@ export companionChatSwitcher = frame : main.companionMain {
   }
 }
 
-export companionMoreMenu = frame : botAvatar.botHeaderMore {
+export companionMoreMenu = frame : main.companionMain {
   doc: "More on the Bot opens Change Avatar. Reveal in Sidebar locates the current tab. Close leaves the chat running in the background.",
   meta: {click: "More", shortcuts: "⇧⌘L, ⌘W"},
   left: 1520px,
   top: 80px,
+  overrides: [insert(menu, after = main.companionMain.sheetInsetWrapper)],
 
-  menu {
-    close {
-      connections[0].target: companionChatClosed,
-      connections[0].label: "Close"
+  sheetInsetWrapper {
+    insetPaperSheet {
+      @with-variant(headers.sheetHeaderBotMenuOpen)
+      sheetTopBar {}
     }
+  }
 
-    editAvatar {
-      connections[0].target: companionChangeAvatar
-    }
+  menu = frame : headers.chatMenuBot {
+    doc: .nil,
+    top: 40px,
+    right: 16px,
+    ignore-stack: .true
   }
 }
 
-export companionChangeAvatar = frame : botAvatar.botEditAvatarPopover {
-  doc: "Change Avatar for the current Bot. Follow the complete preset, generation and Undo paths in companion-bot-avatar.",
-  left: 1520px,
-  top: 960px
-}
-
-export companionChatClosed = frame : main.companionMainChatOnly {
+export companionChatClosed = frame : main.companionMainChat {
   doc: "After Close the Bot’s Main Chat opens. A small notice sits 8 pt above the composer on the right for 6 s. Undo restores the tab in its earlier place.",
   meta: {
     closed: "session.tabs.close",
@@ -124,10 +117,39 @@ export companionChatClosed = frame : main.companionMainChatOnly {
   top: 80px,
   overrides: [insert(closed, after = main.companionMain.sheetInsetWrapper)],
 
+  leftSidebar {
+    navScroll {
+      botsList {
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              chat1 {
+                display: .none
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   closed = frame : headers.chatMenuClosed {
     doc: .nil,
     right: 16px,
     bottom: 100px,
+    ignore-stack: .true
+  }
+}
+
+export companionChatMenu = frame : main.companionMain {
+  doc: "Right-click a chat to start another chat or close this one. The Bot header offers only New Chat.",
+  left: 320px,
+  top: 896px,
+  overrides: [insert(rowMenu, after = main.companionMain.sheetInsetWrapper)],
+
+  rowMenu = frame : sidebarBlock.botChatContext {
+    left: 180px,
+    top: 172px,
     ignore-stack: .true
   }
 }

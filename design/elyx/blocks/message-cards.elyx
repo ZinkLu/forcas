@@ -51,6 +51,9 @@ import "resources/assets/lock-keyhole.svg" as lockKeyholeIcon
 import "resources/assets/gauge.svg" as gaugeIcon
 import "resources/assets/send.svg" as sendIcon
 import "./activity-stack.elyx" as activity
+import "resources/assets/plug.svg" as plugIcon
+import "resources/assets/refresh.svg" as refreshIcon
+import "resources/assets/chart.svg" as chartIcon
 
 messageLibrary = frame {
   left: 320px,
@@ -4467,7 +4470,10 @@ responseLibrary = frame {
     usageFailed,
     interruptedResume,
     restartResume,
-    hostLink
+    hostLink,
+    hostLinkWebhook,
+    hostLinkAutomation,
+    hostLinkArtifact
   ]
 }
 
@@ -4801,6 +4807,7 @@ export restartResume = frame : usageResume {
 }
 
 // Keep configuration, publishing and permissions in Orca. Only render this summary for an actual host event.
+@variants(hostLinkWebhook, hostLinkAutomation, hostLinkArtifact)
 export hostLink = frame {
   meta: {source: "mcp", state: "disconnected"},
   width: 564px,
@@ -4848,6 +4855,42 @@ export hostLink = frame {
       font-size: n.typeSize.caption,
       line-height: n.lineHeight.caption
     }
+  }
+}
+
+export hostLinkWebhook = frame : hostLink {
+  meta: {source: "webhook", state: "setup"},
+
+  detail {
+    contents: "Webhook · Pull request events"
+  }
+
+  glyph {
+    contents: plugIcon
+  }
+}
+
+export hostLinkAutomation = frame : hostLink {
+  meta: {source: "automation", state: "waiting"},
+
+  detail {
+    contents: "Automation · Waiting for CI"
+  }
+
+  glyph {
+    contents: refreshIcon
+  }
+}
+
+export hostLinkArtifact = frame : hostLink {
+  meta: {source: "visual", state: "unpublished"},
+
+  detail {
+    contents: "Publish the timing chart as an artifact"
+  }
+
+  glyph {
+    contents: chartIcon
   }
 }
 

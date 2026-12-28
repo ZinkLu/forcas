@@ -1,0 +1,81 @@
+import "screens/companion-harness.elyx" as harnessScreens
+import "blocks/harness-menu.elyx" as harnessMenuBlocks
+
+file {
+  draw-connections: .true
+}
+
+// Agent, model and effort for the open chat. The control sits in the composer.
+// Switch the agent of a chat.
+open = frame : harnessScreens.companionHarnessOpen {
+  doc: "Start here. A model or an effort applies to the next message at once.",
+  left: 320px,
+  top: 80px,
+  connections: [
+    {target: staged, label: "Pick Claude"},
+    {target: queued, label: "While a turn runs"}
+  ]
+}
+
+staged = frame : harnessScreens.companionHarnessStaged {
+  left: 1560px,
+  top: 80px,
+  connections: [{target: confirm, label: "In a Main Chat"}],
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
+        draft {
+          inputBox {
+            toolbarRow {
+              rightTools {
+                sendBtn {
+                  connections: [
+                    {target: switched, label: "Send", route: [{x: -243px}]}
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+switched = frame : harnessScreens.companionHarnessSwitched {
+  left: 2800px,
+  top: 80px
+}
+
+// The same switch in two other places.
+queued = frame : harnessScreens.companionHarnessQueued {
+  left: 320px,
+  top: 952px
+}
+
+confirm = frame : harnessScreens.companionHarnessConfirm {
+  left: 1560px,
+  top: 952px
+}
+
+// What the host offers decides the rows.
+fastMode = frame : harnessMenuBlocks.harnessMenuFast {
+  left: 320px,
+  top: 1824px
+}
+
+allAgents = frame : harnessMenuBlocks.harnessMenuAgents {
+  left: 928px,
+  top: 1824px
+}
+
+olderHost = frame : harnessMenuBlocks.harnessMenuOlderHost {
+  left: 1536px,
+  top: 1824px
+}
+
+noEffort = frame : harnessMenuBlocks.harnessMenuPlain {
+  left: 2144px,
+  top: 1824px
+}

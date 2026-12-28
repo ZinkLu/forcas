@@ -814,34 +814,17 @@ export botStack = frame {
   children: [front, second, third],
 
   front = frame : badges.avatarNotchWorking {
-    avatarBg {
-      fill[0].color: opacity(c.avatar.indigo, 20%),
-
-      tileEdge {
-        border[0].color: opacity(c.avatar.indigo, 24%)
-      }
-
-      leadingIcon {
-        fill[0].color: c.avatar.indigo
-      }
-    }
+    @with-variant(badges.avatarTileIndigo)
+    avatarBg {}
   }
 
   second = frame : badges.avatarNotchNeedsYou {
+    @with-variant(badges.avatarTilePlum)
     avatarBg {
       overrides: [
-        insert(edgeCut, after = badges.avatar.avatarBg.cutout),
+        insert(edgeCut, after = badges.avatarTile.cutout),
         insert(markCut, after = edgeCut)
-      ],
-      fill[0].color: opacity(c.avatar.plum, 20%),
-
-      tileEdge {
-        border[0].color: opacity(c.avatar.plum, 24%)
-      }
-
-      leadingIcon {
-        fill[0].color: c.avatar.plum
-      }
+      ]
     }
 
     edgeCut = shape : badges.knockoutCutout {
@@ -863,20 +846,12 @@ export botStack = frame {
   }
 
   third = frame : badges.avatarNotchUnread {
+    @with-variant(badges.avatarTileTeal)
     avatarBg {
       overrides: [
-        insert(edgeCut, after = badges.avatar.avatarBg.cutout),
+        insert(edgeCut, after = badges.avatarTile.cutout),
         insert(markCut, after = edgeCut)
-      ],
-      fill[0].color: opacity(c.avatar.teal, 20%),
-
-      tileEdge {
-        border[0].color: opacity(c.avatar.teal, 24%)
-      }
-
-      leadingIcon {
-        fill[0].color: c.avatar.teal
-      }
+      ]
     }
 
     edgeCut = shape : badges.knockoutCutout {
@@ -2355,17 +2330,8 @@ export windowPreview = frame {
     children: avatar,
 
     avatar = frame : badges.avatarRailWorking {
-      avatarBg {
-        fill[0].color: opacity(c.avatar.indigo, 20%),
-
-        tileEdge {
-          border[0].color: opacity(c.avatar.indigo, 24%)
-        }
-
-        leadingIcon {
-          fill[0].color: c.avatar.indigo
-        }
-      }
+      @with-variant(badges.avatarTileIndigo)
+      avatarBg {}
     }
   }
 
@@ -2850,17 +2816,8 @@ export stickyPanelRight = frame : stickyPanel {
       titleCluster {
         botBadge {
           bIco {
-            avatarBg {
-              fill[0].color: opacity(c.avatar.plum, 20%),
-
-              leadingIcon {
-                fill[0].color: c.avatar.plum
-              }
-
-              tileEdge {
-                border[0].color: opacity(c.avatar.plum, 24%)
-              }
-            }
+            @with-variant(badges.avatarTilePlum)
+            avatarBg {}
           }
 
           bName {

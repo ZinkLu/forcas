@@ -29,9 +29,12 @@ import "resources/assets/gemini.svg" as geminiIcon
 import "resources/assets/opencode.svg" as opencodeIcon
 import "resources/assets/plug.svg" as plugIcon
 import "resources/assets/sparkles.svg" as sparklesIcon
+import "resources/mascots/f1-scientist.png" as dressedF1
 import "resources/mascots/mascot-f1.png" as mascotF1
+import "controls/menu.elyx" as menus
 
 // A 28 pt row for menus, agents and hosts. The panel supplies the only glass pass.
+@variants(choiceRowSelected)
 export choiceRow = frame {
   left: 40px,
   top: 40px,
@@ -104,6 +107,121 @@ export choiceRow = frame {
   }
 }
 
+// The current choice. A list ends it with a check, a grid of agents only highlights it.
+export choiceRowSelected = frame : choiceRow {
+  left: 40px,
+  top: 4720px,
+
+  highlight {
+    display: .visible
+  }
+
+  lbl {
+    font-style: "Medium"
+  }
+
+  trail {
+    note {
+      fill[0].color: c.ink.on-glass
+    }
+
+    mark {
+      display: .visible
+    }
+  }
+}
+
+// The panel of every choice list. A list inserts its rows after the lens.
+export choiceMenu = frame {
+  left: 320px,
+  top: 4720px,
+  width: 208px,
+  layout: {stack: {direction: .column, align-items: .stretch}},
+  corner-radius: l.radius.card,
+  corner-smoothing: 0.6,
+  padding: 4px,
+  children: lens,
+
+  lens = frame : glass.compactPanel {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+}
+
+// The hosts of a dialog or panel. Each use marks its current host.
+hostChoices = frame : choiceMenu {
+  left: 560px,
+  top: 4720px,
+  overrides: [
+    insert(local, after = choiceMenu.lens),
+    insert(lab, after = local),
+    insert(gpu, after = lab)
+  ],
+
+  local = frame : choiceRow {
+    width: 100%,
+
+    ico {
+      contents: laptopIcon
+    }
+
+    lbl {
+      contents: "Local"
+    }
+
+    trail {
+      note {
+        display: .visible,
+        contents: "This Mac"
+      }
+    }
+  }
+
+  lab = frame : choiceRow {
+    width: 100%,
+
+    ico {
+      contents: serverIcon
+    }
+
+    lbl {
+      contents: "lab-1",
+      font-family: f.family.mono
+    }
+
+    trail {
+      note {
+        display: .visible,
+        contents: "Orca"
+      }
+    }
+  }
+
+  gpu = frame : choiceRow {
+    width: 100%,
+
+    ico {
+      contents: serverIcon
+    }
+
+    lbl {
+      contents: "gpu-01",
+      font-family: f.family.mono
+    }
+
+    trail {
+      note {
+        display: .visible,
+        contents: "Orca"
+      }
+    }
+  }
+}
+
+@variants(selectFieldOpen)
 selectField = frame {
   left: 40px,
   top: 108px,
@@ -162,6 +280,22 @@ selectField = frame {
   }
 }
 
+// Its list is open below.
+selectFieldOpen = frame : selectField {
+  left: 1220px,
+  top: 4792px,
+
+  surface {
+    border[0].color: c.border.drop-slot,
+    border[0].width: l.size.rule
+  }
+
+  chev {
+    transform: [-1, 0, 0, 0, -1, 0]
+  }
+}
+
+@variants(inputFieldRest)
 export inputField = frame {
   left: 40px,
   top: 176px,
@@ -201,6 +335,21 @@ export inputField = frame {
   }
 }
 
+// Filled in, without the focus.
+inputFieldRest = frame : inputField {
+  left: 1220px,
+  top: 4720px,
+
+  surface {
+    border[0].color: c.border.strong,
+    border[0].width: l.size.hairline
+  }
+
+  caret {
+    display: .none
+  }
+}
+
 // Compact forms use 48 pt labels. Centered dialogs allow 56 pt.
 formRow = frame {
   left: 40px,
@@ -231,6 +380,7 @@ formRow = frame {
   }
 }
 
+@variants(segmentPairSecond)
 export segmentPair = frame {
   left: 40px,
   top: 312px,
@@ -326,6 +476,41 @@ export segmentPair = frame {
   }
 }
 
+segmentPairSecond = frame : segmentPair {
+  left: 880px,
+  top: 4864px,
+
+  first {
+    ico {
+      fill[0].color: c.ink.secondary
+    }
+
+    txt {
+      fill[0].color: c.ink.secondary,
+      font-style: "Regular"
+    }
+
+    thumb {
+      display: .none
+    }
+  }
+
+  second {
+    ico {
+      fill[0].color: c.ink.primary
+    }
+
+    txt {
+      fill[0].color: c.ink.primary,
+      font-style: "Medium"
+    }
+
+    thumb {
+      display: .visible
+    }
+  }
+}
+
 export hostTag = frame {
   left: 40px,
   top: 380px,
@@ -372,6 +557,7 @@ branchDot = frame {
   }
 }
 
+@variants(segmentTripleSecond, segmentTripleThird)
 segmentTriple = frame {
   left: 340px,
   top: 312px,
@@ -501,6 +687,76 @@ segmentTriple = frame {
       line-height: n.lineHeight.caption,
       align: .center,
       vertical-align: .center
+    }
+  }
+}
+
+segmentTripleSecond = frame : segmentTriple {
+  left: 880px,
+  top: 4720px,
+
+  first {
+    ico {
+      fill[0].color: c.ink.secondary
+    }
+
+    txt {
+      fill[0].color: c.ink.secondary,
+      font-style: "Regular"
+    }
+
+    thumb {
+      display: .none
+    }
+  }
+
+  second {
+    ico {
+      fill[0].color: c.ink.primary
+    }
+
+    txt {
+      fill[0].color: c.ink.primary,
+      font-style: "Medium"
+    }
+
+    thumb {
+      display: .visible
+    }
+  }
+}
+
+segmentTripleThird = frame : segmentTriple {
+  left: 880px,
+  top: 4792px,
+
+  first {
+    ico {
+      fill[0].color: c.ink.secondary
+    }
+
+    txt {
+      fill[0].color: c.ink.secondary,
+      font-style: "Regular"
+    }
+
+    thumb {
+      display: .none
+    }
+  }
+
+  third {
+    ico {
+      fill[0].color: c.ink.primary
+    }
+
+    txt {
+      fill[0].color: c.ink.primary,
+      font-style: "Medium"
+    }
+
+    thumb {
+      display: .visible
     }
   }
 }
@@ -828,17 +1084,8 @@ export agentPickerModal = frame {
     }
   }
 
-  divider1 = frame {
-    width: 100%,
-    height: 4px,
-    layout: {stack: {align-items: .center}},
-    children: line,
-
-    line = frame {
-      width: 100%,
-      height: l.size.hairline,
-      fill: c.border.strong
-    }
+  divider1 = frame : menus.panelRule {
+    width: 100%
   }
 
   searchBar = frame {
@@ -1068,17 +1315,8 @@ export agentPickerModal = frame {
       }
     }
 
-    unavailableRule = frame {
-      width: 100%,
-      height: 4px,
-      layout: {stack: {align-items: .center}},
-      children: line,
-
-      line = frame {
-        width: 100%,
-        height: l.size.hairline,
-        fill: c.border.strong
-      }
+    unavailableRule = frame : menus.panelRule {
+      width: 100%
     }
 
     pi = frame : agentPickerRow {
@@ -1107,17 +1345,8 @@ export agentPickerModal = frame {
     }
   }
 
-  divider2 = frame {
-    width: 100%,
-    height: 4px,
-    layout: {stack: {align-items: .center}},
-    children: line,
-
-    line = frame {
-      width: 100%,
-      height: l.size.hairline,
-      fill: c.border.strong
-    }
+  divider2 = frame : menus.panelRule {
+    width: 100%
   }
 
   footerMeta = frame {
@@ -1507,7 +1736,7 @@ export agentSettings = frame {
       },
       children: [inherit, claude, codex, other, antigravity, more],
 
-      inherit = frame : choiceRow {
+      inherit = frame : choiceRowSelected {
         width: 100%,
         display: .none,
 
@@ -1519,19 +1748,9 @@ export agentSettings = frame {
           contents: "Default",
           font-style: "Semibold"
         }
-
-        highlight {
-          display: .visible
-        }
-
-        trail {
-          mark {
-            display: .visible
-          }
-        }
       }
 
-      other = frame : choiceRow {
+      other = frame : choiceRowSelected {
         width: 100%,
         display: .none,
 
@@ -1542,16 +1761,6 @@ export agentSettings = frame {
         lbl {
           contents: "OpenCode",
           font-style: "Semibold"
-        }
-
-        highlight {
-          display: .visible
-        }
-
-        trail {
-          mark {
-            display: .visible
-          }
         }
       }
 
@@ -2025,23 +2234,15 @@ botCodex = frame : botDefaults {
   }
 }
 
-agentModelMenu = frame {
+agentModelMenu = frame : choiceMenu {
   left: 2400px,
   top: 3640px,
   width: 208px,
-  layout: {stack: {direction: .column, align-items: .stretch}},
-  corner-radius: l.radius.card,
-  corner-smoothing: 0.6,
-  padding: 4px,
-  children: [lens, opus, sonnet, haiku],
-
-  lens = frame : glass.compactPanel {
-    left: 0px,
-    top: 0px,
-    width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
+  overrides: [
+    insert(opus, after = choiceMenu.lens),
+    insert(sonnet, after = opus),
+    insert(haiku, after = sonnet)
+  ],
 
   opus = frame : choiceRow {
     width: 100%,
@@ -2056,18 +2257,13 @@ agentModelMenu = frame {
     }
   }
 
-  sonnet = frame : choiceRow {
+  sonnet = frame : choiceRowSelected {
     width: 100%,
     layout.grid.columns: [1fr, .auto],
 
     trail {
       note {
-        fill[0].color: c.ink.on-glass,
         contents: "Last used",
-        display: .visible
-      }
-
-      mark {
         display: .visible
       }
     }
@@ -2077,12 +2273,7 @@ agentModelMenu = frame {
     }
 
     lbl {
-      contents: "Sonnet",
-      font-style: "Medium"
-    }
-
-    highlight {
-      display: .visible
+      contents: "Sonnet"
     }
   }
 
@@ -2414,17 +2605,8 @@ export launchPanel = frame {
     }
   }
 
-  divider = frame {
-    width: 100%,
-    height: 4px,
-    layout: {stack: {align-items: .center}},
-    children: line,
-
-    line = frame {
-      width: 100%,
-      height: l.size.hairline,
-      fill: c.border.strong
-    }
+  divider = frame : menus.panelRule {
+    width: 100%
   }
 
   targetSeg = frame : agentType {
@@ -2484,34 +2666,11 @@ export launchSingleMode = frame : launchWorktree {
   settings {
     config {
       modeRow {
+        @with-variant(segmentPairSecond)
         modeSeg {
           first {
-            ico {
-              fill[0].color: c.ink.secondary
-            }
-
             txt {
-              fill[0].color: c.ink.disabled,
-              font-style: "Regular"
-            }
-
-            thumb {
-              display: .none
-            }
-          }
-
-          second {
-            ico {
-              fill[0].color: c.ink.primary
-            }
-
-            txt {
-              fill[0].color: c.ink.primary,
-              font-style: "Medium"
-            }
-
-            thumb {
-              display: .visible
+              fill[0].color: c.ink.disabled
             }
           }
 
@@ -2579,16 +2738,8 @@ export launchModels = frame : launchWorktree {
   settings {
     config {
       modelRow {
-        field {
-          surface {
-            border[0].color: c.border.drop-slot,
-            border[0].width: l.size.rule
-          }
-
-          chev {
-            transform: [-1, 0, 0, 0, -1, 0]
-          }
-        }
+        @with-variant(selectFieldOpen)
+        field {}
       }
     }
   }
@@ -2655,26 +2806,19 @@ export launchProjectWorktrees = frame : launchProject {
     }
   }
 
-  worktreeMenu = frame {
+  worktreeMenu = frame : choiceMenu {
     left: 12px,
     top: 84px,
     width: 264px,
     ignore-stack: .true,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    corner-radius: l.radius.card,
-    corner-smoothing: 0.6,
-    padding: 4px,
-    children: [lens, main, notch, rule1, create],
+    overrides: [
+      insert(main, after = choiceMenu.lens),
+      insert(notch, after = main),
+      insert(rule1, after = notch),
+      insert(create, after = rule1)
+    ],
 
-    lens = frame : glass.compactPanel {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true
-    }
-
-    main = frame : choiceRow {
+    main = frame : choiceRowSelected {
       width: 100%,
 
       ico {
@@ -2684,12 +2828,7 @@ export launchProjectWorktrees = frame : launchProject {
 
       trail {
         note {
-          fill[0].color: c.ink.on-glass,
           contents: "Local",
-          display: .visible
-        }
-
-        mark {
           display: .visible
         }
       }
@@ -2698,10 +2837,6 @@ export launchProjectWorktrees = frame : launchProject {
         contents: "main",
         font-family: f.family.mono,
         font-style: "Bold"
-      }
-
-      highlight {
-        display: .visible
       }
     }
 
@@ -2727,17 +2862,8 @@ export launchProjectWorktrees = frame : launchProject {
       }
     }
 
-    rule1 = frame {
-      width: 100%,
-      height: 4px,
-      layout: {stack: {align-items: .center}},
-      children: line,
-
-      line = frame {
-        width: 100%,
-        height: l.size.hairline,
-        fill: c.border.strong
-      }
+    rule1 = frame : menus.panelRule {
+      width: 100%
     }
 
     create = frame : choiceRow {
@@ -2778,37 +2904,8 @@ export launchNewWorktree = frame : launchProject {
   left: 1248px,
   top: 1144px,
 
-  sourceSeg {
-    first {
-      ico {
-        fill[0].color: c.ink.secondary
-      }
-
-      txt {
-        fill[0].color: c.ink.secondary,
-        font-style: "Regular"
-      }
-
-      thumb {
-        display: .none
-      }
-    }
-
-    second {
-      ico {
-        fill[0].color: c.ink.primary
-      }
-
-      txt {
-        fill[0].color: c.ink.primary,
-        font-style: "Medium"
-      }
-
-      thumb {
-        display: .visible
-      }
-    }
-  }
+  @with-variant(segmentPairSecond)
+  sourceSeg {}
 
   worktreeField {
     display: .none
@@ -2841,117 +2938,25 @@ export launchNewWorktreeHosts = frame : launchNewWorktree {
 
   worktreeForm {
     hostRow {
-      field {
-        surface {
-          border[0].color: c.border.drop-slot,
-          border[0].width: l.size.rule
-        }
-
-        chev {
-          transform: [-1, 0, 0, 0, -1, 0]
-        }
-      }
+      @with-variant(selectFieldOpen)
+      field {}
     }
 
     branchRow {
-      field {
-        surface {
-          border[0].color: c.border.strong,
-          border[0].width: l.size.hairline
-        }
-
-        caret {
-          display: .none
-        }
-      }
+      @with-variant(inputFieldRest)
+      field {}
     }
   }
 
-  hostMenu = frame {
+  hostMenu = frame : hostChoices {
     left: 68px,
     top: 84px,
-    width: 208px,
     ignore-stack: .true,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    corner-radius: l.radius.card,
-    corner-smoothing: 0.6,
-    padding: 4px,
-    children: [lens, local, lab, gpu],
 
-    lens = frame : glass.compactPanel {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true
-    }
-
-    local = frame : choiceRow {
-      width: 100%,
-
-      ico {
-        contents: laptopIcon
-      }
-
+    @with-variant(choiceRowSelected)
+    lab {
       lbl {
-        contents: "Local"
-      }
-
-      trail {
-        note {
-          display: .visible,
-          contents: "This Mac"
-        }
-      }
-    }
-
-    lab = frame : choiceRow {
-      width: 100%,
-
-      trail {
-        note {
-          fill[0].color: c.ink.on-glass,
-          contents: "Orca",
-          display: .visible
-        }
-
-        mark {
-          display: .visible
-        }
-      }
-
-      ico {
-        contents: serverIcon
-      }
-
-      lbl {
-        contents: "lab-1",
-        font-family: f.family.mono,
         font-style: "Bold"
-      }
-
-      highlight {
-        display: .visible
-      }
-    }
-
-    gpu = frame : choiceRow {
-      width: 100%,
-
-      ico {
-        contents: serverIcon
-      }
-
-      lbl {
-        contents: "gpu-01",
-        font-family: f.family.mono
-      }
-
-      trail {
-        note {
-          contents: "Orca",
-          display: .visible
-        }
       }
     }
   }
@@ -3009,52 +3014,28 @@ export launchBases = frame : launchNewWorktree {
 
   worktreeForm {
     baseRow {
-      field {
-        surface {
-          border[0].color: c.border.drop-slot,
-          border[0].width: l.size.rule
-        }
-
-        chev {
-          transform: [-1, 0, 0, 0, -1, 0]
-        }
-      }
+      @with-variant(selectFieldOpen)
+      field {}
     }
 
     branchRow {
-      field {
-        surface {
-          border[0].color: c.border.strong,
-          border[0].width: l.size.hairline
-        }
-
-        caret {
-          display: .none
-        }
-      }
+      @with-variant(inputFieldRest)
+      field {}
     }
   }
 
-  baseMenu = frame {
+  baseMenu = frame : choiceMenu {
     left: 68px,
     top: 148px,
     width: 208px,
     ignore-stack: .true,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    corner-radius: l.radius.card,
-    corner-smoothing: 0.6,
-    padding: 4px,
-    children: [lens, main, remote, custom],
+    overrides: [
+      insert(main, after = choiceMenu.lens),
+      insert(remote, after = main),
+      insert(custom, after = remote)
+    ],
 
-    lens = frame : glass.compactPanel {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true
-    }
-
-    main = frame : choiceRow {
+    main = frame : choiceRowSelected {
       width: 100%,
 
       ico {
@@ -3065,16 +3046,6 @@ export launchBases = frame : launchNewWorktree {
         contents: "main",
         font-family: f.family.mono,
         font-style: "Bold"
-      }
-
-      highlight {
-        display: .visible
-      }
-
-      trail {
-        mark {
-          display: .visible
-        }
       }
     }
 
@@ -3144,42 +3115,28 @@ export projectsAddPanel = frame {
     ignore-stack: .true
   }
 
-  projectsTabSeg = frame : segmentPair {
+  projectsTabSeg = frame : segmentPairSecond {
     width: 100%,
 
     first {
       ico {
-        fill[0].color: c.ink.secondary,
         contents: sparklesIcon,
         display: .visible
       }
 
       txt {
-        fill[0].color: c.ink.secondary,
-        contents: "New Task",
-        font-style: "Regular"
-      }
-
-      thumb {
-        display: .none
+        contents: "New Task"
       }
     }
 
     second {
       ico {
-        fill[0].color: c.ink.primary,
         contents: repoIcon,
         display: .visible
       }
 
       txt {
-        fill[0].color: c.ink.primary,
-        contents: "Add Project",
-        font-style: "Medium"
-      }
-
-      thumb {
-        display: .visible
+        contents: "Add Project"
       }
     }
   }
@@ -3297,11 +3254,12 @@ export projectsAddPanel = frame {
           vertical-align: .center
         }
 
+        // The compact field shows the end of a long address, beside the caret.
         field = frame : inputField {
           width: 100%,
 
           val {
-            contents: "https://git.example.com/fireside.git"
+            contents: "…example.com/fireside.git"
           }
         }
       }
@@ -3375,29 +3333,8 @@ export projectsAddClone = frame : projectsAddPanel {
   top: 1144px,
 
   form {
-    sourceSeg {
-      first {
-        txt {
-          fill[0].color: c.ink.secondary,
-          font-style: "Regular"
-        }
-
-        thumb {
-          display: .none
-        }
-      }
-
-      second {
-        txt {
-          fill[0].color: c.ink.primary,
-          font-style: "Medium"
-        }
-
-        thumb {
-          display: .visible
-        }
-      }
-    }
+    @with-variant(segmentPairSecond)
+    sourceSeg {}
 
     pathField {
       display: .none
@@ -3421,37 +3358,24 @@ export launchRailProjects = frame : launchRail {
   top: 1144px,
   overrides: [insert(projectMenu, after = launchPanel.startBtn)],
 
-  projectField {
-    surface {
-      border[0].color: c.border.drop-slot,
-      border[0].width: l.size.rule
-    }
+  @with-variant(selectFieldOpen)
+  projectField {}
 
-    chev {
-      transform: [-1, 0, 0, 0, -1, 0]
-    }
-  }
-
-  projectMenu = frame {
+  projectMenu = frame : choiceMenu {
     left: 12px,
     top: 44px,
     width: 264px,
     ignore-stack: .true,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    corner-radius: l.radius.card,
-    corner-smoothing: 0.6,
-    padding: 4px,
-    children: [lens, forcas, fireside, orca, charts, rule1, add],
+    overrides: [
+      insert(forcas, after = choiceMenu.lens),
+      insert(fireside, after = forcas),
+      insert(orca, after = fireside),
+      insert(charts, after = orca),
+      insert(rule1, after = charts),
+      insert(add, after = rule1)
+    ],
 
-    lens = frame : glass.compactPanel {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true
-    }
-
-    forcas = frame : choiceRow {
+    forcas = frame : choiceRowSelected {
       width: 100%,
 
       ico {
@@ -3459,18 +3383,7 @@ export launchRailProjects = frame : launchRail {
       }
 
       lbl {
-        contents: "Forcas",
-        font-style: "Medium"
-      }
-
-      highlight {
-        display: .visible
-      }
-
-      trail {
-        mark {
-          display: .visible
-        }
+        contents: "Forcas"
       }
     }
 
@@ -3510,17 +3423,8 @@ export launchRailProjects = frame : launchRail {
       }
     }
 
-    rule1 = frame {
-      width: 100%,
-      height: 4px,
-      layout: {stack: {align-items: .center}},
-      children: line,
-
-      line = frame {
-        width: 100%,
-        height: l.size.hairline,
-        fill: c.border.strong
-      }
+    rule1 = frame : menus.panelRule {
+      width: 100%
     }
 
     add = frame : choiceRow {
@@ -3582,17 +3486,8 @@ export botAddPopover = frame : launchPanel {
     children: [avatar, name, host],
 
     avatar = frame : badges.avatar {
-      avatarBg {
-        fill[0].color: opacity(c.avatar.indigo, 20%),
-
-        tileEdge {
-          border[0].color: opacity(c.avatar.indigo, 24%)
-        }
-
-        leadingIcon {
-          fill[0].color: c.avatar.indigo
-        }
-      }
+      @with-variant(badges.avatarTileIndigo)
+      avatarBg {}
     }
 
     name = text {
@@ -3661,37 +3556,8 @@ export botAddAgent = frame : botAddPopover {
   left: 644px,
   top: 1760px,
 
-  modeSeg {
-    first {
-      ico {
-        fill[0].color: c.ink.secondary
-      }
-
-      txt {
-        fill[0].color: c.ink.secondary,
-        font-style: "Regular"
-      }
-
-      thumb {
-        display: .none
-      }
-    }
-
-    second {
-      ico {
-        fill[0].color: c.ink.primary
-      }
-
-      txt {
-        fill[0].color: c.ink.primary,
-        font-style: "Medium"
-      }
-
-      thumb {
-        display: .visible
-      }
-    }
-  }
+  @with-variant(segmentTripleSecond)
+  modeSeg {}
 
   startBtn {
     label {
@@ -3709,37 +3575,8 @@ export botAddTerminal = frame : botAddPopover {
   left: 2484px,
   top: 1760px,
 
-  modeSeg {
-    first {
-      ico {
-        fill[0].color: c.ink.secondary
-      }
-
-      txt {
-        fill[0].color: c.ink.secondary,
-        font-style: "Regular"
-      }
-
-      thumb {
-        display: .none
-      }
-    }
-
-    third {
-      ico {
-        fill[0].color: c.ink.primary
-      }
-
-      txt {
-        fill[0].color: c.ink.primary,
-        font-style: "Medium"
-      }
-
-      thumb {
-        display: .visible
-      }
-    }
-  }
+  @with-variant(segmentTripleThird)
+  modeSeg {}
 
   startBtn {
     label {
@@ -3959,17 +3796,8 @@ botFields = frame {
     }
   }
 
-  divider = frame {
-    width: 100%,
-    height: 4px,
-    layout: {stack: {align-items: .center}},
-    children: line,
-
-    line = frame {
-      width: 100%,
-      height: l.size.hairline,
-      fill: c.border.strong
-    }
+  divider = frame : menus.panelRule {
+    width: 100%
   }
 
   settings = frame : botDefaults {
@@ -4099,119 +3927,45 @@ export createBotHosts = frame : createBotModal {
 
   form {
     hostField {
-      field {
-        surface {
-          border[0].color: c.border.drop-slot,
-          border[0].width: l.size.rule
-        }
-
-        chev {
-          transform: [-1, 0, 0, 0, -1, 0]
-        }
-      }
+      @with-variant(selectFieldOpen)
+      field {}
     }
 
     nameField {
-      field {
-        surface {
-          border[0].color: c.border.strong,
-          border[0].width: l.size.hairline
-        }
-
-        caret {
-          display: .none
-        }
-      }
+      @with-variant(inputFieldRest)
+      field {}
     }
   }
 
-  hostMenu = frame {
+  hostMenu = frame : hostChoices {
     left: 80px,
     top: 88px,
     width: 288px,
     ignore-stack: .true,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    corner-radius: l.radius.card,
-    corner-smoothing: 0.6,
-    padding: 4px,
-    children: [lens, local, lab, gpu],
 
-    lens = frame : glass.compactPanel {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true,
+    lens {
       fill[0].opacity: 0.72
     }
 
-    local = frame : choiceRow {
-      width: 100%,
-
-      trail {
-        note {
-          fill[0].color: c.ink.on-glass,
-          contents: "This Mac",
-          display: .visible
-        }
-
-        mark {
-          display: .visible
-        }
-      }
-
-      ico {
-        contents: laptopIcon
-      }
-
+    @with-variant(choiceRowSelected)
+    local {
       lbl {
-        contents: "Local",
         font-style: "Semibold"
       }
-
-      highlight {
-        display: .visible
-      }
     }
 
-    lab = frame : choiceRow {
-      width: 100%,
-
+    gpu {
       ico {
-        contents: serverIcon
+        opacity: 0.45
       }
 
       lbl {
-        contents: "lab-1",
-        font-family: f.family.mono
+        opacity: 0.45
       }
 
       trail {
         note {
-          contents: "Orca",
-          display: .visible
-        }
-      }
-    }
-
-    gpu = frame : choiceRow {
-      width: 100%,
-
-      ico {
-        opacity: 0.45,
-        contents: serverIcon
-      }
-
-      lbl {
-        opacity: 0.45,
-        contents: "gpu-01",
-        font-family: f.family.mono
-      }
-
-      trail {
-        note {
-          contents: "Offline",
-          display: .visible
+          contents: "Offline"
         }
       }
     }
@@ -4253,16 +4007,8 @@ export createBotRemote = frame : createBotNamed {
 
   form {
     nameField {
-      field {
-        surface {
-          border[0].color: c.border.strong,
-          border[0].width: l.size.hairline
-        }
-
-        caret {
-          display: .none
-        }
-      }
+      @with-variant(inputFieldRest)
+      field {}
     }
 
     hostField {
@@ -4288,7 +4034,8 @@ export createBotRemote = frame : createBotNamed {
   createBotCodex,
   createBotOther,
   createBotMedium,
-  createBotSonnet
+  createBotSonnet,
+  createBotDressed
 )
 export createBotAgent = frame : createBotNamed {
   doc: "Choosing an agent adds Model and Effort. Access appears only when the host provides permission options.",
@@ -4298,16 +4045,8 @@ export createBotAgent = frame : createBotNamed {
   @with-variant(botFieldsAgent)
   form {
     nameField {
-      field {
-        surface {
-          border[0].color: c.border.strong,
-          border[0].width: l.size.hairline
-        }
-
-        caret {
-          display: .none
-        }
-      }
+      @with-variant(inputFieldRest)
+      field {}
     }
   }
 }
@@ -4374,6 +4113,30 @@ export createBotMedium = frame : createBotAgent {
   }
 }
 
+export createBotDressed = frame : createBotAgent {
+  doc: "Use Avatar with an outfit changes only the picture. Name, host, agent, model and effort stay.",
+  left: 3440px,
+  top: 4240px,
+
+  form {
+    nameField {
+      avatarBtn {
+        mascot {
+          display: .visible,
+
+          image {
+            contents: dressedF1
+          }
+        }
+
+        picture {
+          display: .none
+        }
+      }
+    }
+  }
+}
+
 @variants(createBotModels)
 export createBotSonnet = frame : createBotAgent {
   left: 2080px,
@@ -4410,16 +4173,8 @@ export createBotModels = frame : createBotSonnet {
     settings {
       config {
         modelRow {
-          field {
-            surface {
-              border[0].color: c.border.drop-slot,
-              border[0].width: l.size.rule
-            }
-
-            chev {
-              transform: [-1, 0, 0, 0, -1, 0]
-            }
-          }
+          @with-variant(selectFieldOpen)
+          field {}
         }
       }
     }
@@ -4485,16 +4240,8 @@ export createBotBusy = frame : createBotNamed {
 
   form {
     nameField {
-      field {
-        surface {
-          border[0].color: c.border.strong,
-          border[0].width: l.size.hairline
-        }
-
-        caret {
-          display: .none
-        }
-      }
+      @with-variant(inputFieldRest)
+      field {}
 
       avatarBtn {
         opacity: 0.45
@@ -4759,119 +4506,24 @@ export addProjectHosts = frame : addProjectModal {
 
   form {
     hostField {
-      field {
-        surface {
-          border[0].color: c.border.drop-slot,
-          border[0].width: l.size.rule
-        }
-
-        chev {
-          transform: [-1, 0, 0, 0, -1, 0]
-        }
-      }
+      @with-variant(selectFieldOpen)
+      field {}
     }
 
     pathField {
-      field {
-        surface {
-          border[0].color: c.border.strong,
-          border[0].width: l.size.hairline
-        }
-
-        caret {
-          display: .none
-        }
-      }
+      @with-variant(inputFieldRest)
+      field {}
     }
   }
 
-  hostMenu = frame {
+  hostMenu = frame : hostChoices {
     left: 96px,
     top: 88px,
     width: 272px,
     ignore-stack: .true,
-    layout: {stack: {direction: .column, align-items: .stretch}},
-    corner-radius: l.radius.card,
-    corner-smoothing: 0.6,
-    padding: 4px,
-    children: [lens, local, lab, gpu],
 
-    lens = frame : glass.compactPanel {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true
-    }
-
-    local = frame : choiceRow {
-      width: 100%,
-
-      trail {
-        note {
-          fill[0].color: c.ink.on-glass,
-          contents: "This Mac",
-          display: .visible
-        }
-
-        mark {
-          display: .visible
-        }
-      }
-
-      ico {
-        contents: laptopIcon
-      }
-
-      lbl {
-        contents: "Local",
-        font-style: "Medium"
-      }
-
-      highlight {
-        display: .visible
-      }
-    }
-
-    lab = frame : choiceRow {
-      width: 100%,
-
-      ico {
-        contents: serverIcon
-      }
-
-      lbl {
-        contents: "lab-1",
-        font-family: f.family.mono
-      }
-
-      trail {
-        note {
-          contents: "Orca",
-          display: .visible
-        }
-      }
-    }
-
-    gpu = frame : choiceRow {
-      width: 100%,
-
-      ico {
-        contents: serverIcon
-      }
-
-      lbl {
-        contents: "gpu-01",
-        font-family: f.family.mono
-      }
-
-      trail {
-        note {
-          contents: "Orca",
-          display: .visible
-        }
-      }
-    }
+    @with-variant(choiceRowSelected)
+    local {}
   }
 }
 
@@ -4919,49 +4571,12 @@ export addProjectClone = frame : addProjectModal {
   top: 2720px,
 
   form {
-    sourceSeg {
-      first {
-        ico {
-          fill[0].color: c.ink.secondary
-        }
-
-        txt {
-          fill[0].color: c.ink.secondary,
-          font-style: "Regular"
-        }
-
-        thumb {
-          display: .none
-        }
-      }
-
-      second {
-        ico {
-          fill[0].color: c.ink.primary
-        }
-
-        txt {
-          fill[0].color: c.ink.primary,
-          font-style: "Medium"
-        }
-
-        thumb {
-          display: .visible
-        }
-      }
-    }
+    @with-variant(segmentPairSecond)
+    sourceSeg {}
 
     pathField {
-      field {
-        surface {
-          border[0].color: c.border.strong,
-          border[0].width: l.size.hairline
-        }
-
-        caret {
-          display: .none
-        }
-      }
+      @with-variant(inputFieldRest)
+      field {}
 
       lbl {
         contents: "Clone to"
@@ -5034,16 +4649,8 @@ export addProjectCloning = frame : addProjectCloneRemote {
 
   form {
     urlField {
-      field {
-        surface {
-          border[0].color: c.border.strong,
-          border[0].width: l.size.hairline
-        }
-
-        caret {
-          display: .none
-        }
-      }
+      @with-variant(inputFieldRest)
+      field {}
     }
 
     opacity: 0.72
@@ -5148,16 +4755,8 @@ export botCreatePanel = frame {
     layout.stack.item-gap: 4px,
 
     nameField {
-      field {
-        surface {
-          border[0].color: c.border.strong,
-          border[0].width: l.size.hairline
-        }
-
-        caret {
-          display: .none
-        }
-      }
+      @with-variant(inputFieldRest)
+      field {}
 
       layout.grid.columns: [48px, 44px, 1fr]
     }
@@ -5259,17 +4858,8 @@ export botCreatePanel = frame {
       }
 
       avatar = frame : badges.avatar {
-        avatarBg {
-          fill[0].color: opacity(c.avatar.indigo, 20%),
-
-          tileEdge {
-            border[0].color: opacity(c.avatar.indigo, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: c.avatar.indigo
-          }
-        }
+        @with-variant(badges.avatarTileIndigo)
+        avatarBg {}
       }
 
       name = text {
@@ -5321,17 +4911,8 @@ export botCreatePanel = frame {
       }
 
       avatar = frame : badges.avatar {
-        avatarBg {
-          fill[0].color: opacity(c.avatar.plum, 20%),
-
-          tileEdge {
-            border[0].color: opacity(c.avatar.plum, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: c.avatar.plum
-          }
-        }
+        @with-variant(badges.avatarTilePlum)
+        avatarBg {}
       }
 
       name = text {
@@ -5384,17 +4965,8 @@ export botCreatePanel = frame {
       }
 
       avatar = frame : badges.avatar {
-        avatarBg {
-          fill[0].color: opacity(c.avatar.teal, 20%),
-
-          tileEdge {
-            border[0].color: opacity(c.avatar.teal, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: c.avatar.teal
-          }
-        }
+        @with-variant(badges.avatarTileTeal)
+        avatarBg {}
       }
 
       name = text {
@@ -5473,34 +5045,17 @@ export botCreateChats = frame : botCreatePanel {
   left: 4296px,
   top: 1760px,
 
+  @with-variant(segmentPairSecond)
   kindSeg {
     first {
-      ico {
-        fill[0].color: c.ink.secondary
-      }
-
       txt {
-        fill[0].color: c.ink.secondary,
         font-style: "Medium"
-      }
-
-      thumb {
-        display: .none
       }
     }
 
     second {
-      ico {
-        fill[0].color: c.ink.primary
-      }
-
       txt {
-        fill[0].color: c.ink.primary,
         font-style: "Semibold"
-      }
-
-      thumb {
-        display: .visible
       }
     }
   }
@@ -5519,6 +5074,7 @@ export botCreateChats = frame : botCreatePanel {
 }
 
 // Unified Term + creation popover. Shares the exact 288 pt shell, 12 pt padding, and primary CTA with Bots and Projects.
+@variants(sshHostPickerRest)
 export sshHostPickerPopover = frame {
   doc: "Unified Term + popover. Return opens a terminal on the selected host or typed SSH target. Typing locks the panel open.",
   meta: {
@@ -5608,17 +5164,8 @@ export sshHostPickerPopover = frame {
     }
   }
 
-  divider1 = frame {
-    width: 100%,
-    height: 4px,
-    layout: {stack: {align-items: .center}},
-    children: line,
-
-    line = frame {
-      width: 100%,
-      height: l.size.hairline,
-      fill: c.border.strong
-    }
+  divider1 = frame : menus.panelRule {
+    width: 100%
   }
 
   searchBar = frame {
@@ -5783,17 +5330,8 @@ export sshHostPickerPopover = frame {
     }
   }
 
-  divider2 = frame {
-    width: 100%,
-    height: 4px,
-    layout: {stack: {align-items: .center}},
-    children: line,
-
-    line = frame {
-      width: 100%,
-      height: l.size.hairline,
-      fill: c.border.strong
-    }
+  divider2 = frame : menus.panelRule {
+    width: 100%
   }
 
   footerMeta = frame {
@@ -5849,6 +5387,25 @@ export sshHostPickerPopover = frame {
       font-style: "Regular",
       line-height: n.lineHeight.label,
       vertical-align: .center
+    }
+  }
+}
+
+export sshHostPickerRest = frame : sshHostPickerPopover {
+  doc: "Opened by hover. Nothing has focus yet, so leaving closes the panel.",
+  left: 5164px,
+  top: 1144px,
+
+  searchBar {
+    searchSurface {
+      border[0].color: c.border.strong,
+      border[0].width: l.size.hairline
+    }
+
+    queryCluster {
+      caret {
+        display: .none
+      }
     }
   }
 }

@@ -1,0 +1,26 @@
+import "screens/companion-command-k.elyx" as quickJumpScreens
+import "blocks/command-palette.elyx" as paletteBlocks
+
+file {
+  draw-connections: .true
+}
+
+// Quick Jump. One search over Bots, projects, terminals and ports of every host.
+// Search and open.
+quickJump = frame : quickJumpScreens.companionCommandK {
+  doc: "Start here with ⌘K or the search button.",
+  left: 320px,
+  top: 80px,
+  connections: [{target: hosts, label: "Search a host"}]
+}
+
+hosts = frame : paletteBlocks.commandPaletteHosts {
+  left: 1504px,
+  top: 80px,
+  connections: [{target: noMatch, label: "No match"}]
+}
+
+noMatch = frame : paletteBlocks.commandPaletteEmpty {
+  left: 2352px,
+  top: 80px
+}

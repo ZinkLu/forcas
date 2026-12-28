@@ -1,0 +1,180 @@
+import "screens/companion-files.elyx" as filesScreens
+import "blocks/file-drawer.elyx" as filePreviewBlocks
+import "blocks/right-drawer-tree.elyx" as fileTreeBlocks
+
+file {
+  draw-connections: .true
+}
+
+// Files. The right drawer, the editor and the previews.
+// Agent-made pages open in flow-preview-window, the Items tab is flow-bot-items.
+// Open and edit a project file.
+editor = frame : filesScreens.companionFileCodePreview {
+  doc: "Start here. The drawer toggle sits in the header of every chat and terminal.",
+  left: 320px,
+  top: 80px,
+
+  centerPreview {
+    previewHeader {
+      rightCluster {
+        filesToggleBtn {
+          connections: [
+            {
+              target: drawerClosed,
+              label: "Close drawer",
+              route: [{y: -209px}, {x: -130px}]
+            }
+          ]
+        }
+      }
+    }
+  }
+}
+
+drawerClosed = frame : filesScreens.companionFileDrawerClosed {
+  left: 1776px,
+  top: 80px
+}
+
+besideTerminal = frame : filesScreens.companionFileTerminalDrawer {
+  left: 3016px,
+  top: 80px
+}
+
+besideRail = frame : filesScreens.companionFileMinimalSearch {
+  left: 4472px,
+  top: 80px
+}
+
+// A Bot’s own directory.
+botDirectory = frame : filesScreens.companionBotDirectory {
+  left: 320px,
+  top: 952px,
+
+  drawer {
+    botBody {
+      soul {
+        connections: [
+          {target: botFile, label: "Open SOUL.md", route: [{x: -266px}]}
+        ]
+      }
+    }
+  }
+}
+
+botFile = frame : filesScreens.companionBotDirectoryFile {
+  left: 1776px,
+  top: 952px
+}
+
+// What opens in place.
+image = frame : filePreviewBlocks.centerImagePreview {
+  left: 320px,
+  top: 1824px
+}
+
+pdf = frame : filePreviewBlocks.centerMediaPreview {
+  left: 1252px,
+  top: 1824px
+}
+
+video = frame : filePreviewBlocks.centerVideoPreview {
+  left: 2184px,
+  top: 1824px
+}
+
+audio = frame : filePreviewBlocks.centerAudioPreview {
+  left: 3116px,
+  top: 1824px
+}
+
+otherApp = frame : filePreviewBlocks.centerDefaultAppPreview {
+  left: 4048px,
+  top: 1824px
+}
+
+tooLarge = frame : filePreviewBlocks.centerFileTooLarge {
+  left: 4980px,
+  top: 1824px
+}
+
+readOnly = frame : filePreviewBlocks.centerCodePreviewReadOnly {
+  left: 5912px,
+  top: 1824px
+}
+
+unwrapped = frame : filePreviewBlocks.centerCodePreviewUnwrapped {
+  left: 6844px,
+  top: 1824px
+}
+
+// The drawer on this Mac.
+search = frame : fileTreeBlocks.rightDrawerFilesSearch {
+  left: 320px,
+  top: 2696px
+}
+
+loadError = frame : fileTreeBlocks.rightDrawerFilesError {
+  left: 828px,
+  top: 2696px
+}
+
+fileMenu = frame : fileTreeBlocks.fileMenu {
+  doc: "Right-click a file.",
+  left: 1336px,
+  top: 2696px
+}
+
+folderMenu = frame : fileTreeBlocks.fileMenuFolder {
+  left: 1336px,
+  top: 2892px
+}
+
+dragOut = frame : fileTreeBlocks.rightDrawerFilesDragOut {
+  left: 1828px,
+  top: 2696px
+}
+
+// The drawer on another host.
+remote = frame : fileTreeBlocks.rightDrawerFilesRemote {
+  doc: "A right-click on remote files adds Download, on folders also Upload.",
+  left: 320px,
+  top: 3568px,
+  connections: [{target: remoteFileMenu, label: "Right-click"}]
+}
+
+remoteFileMenu = frame : fileTreeBlocks.fileMenuRemote {
+  left: 828px,
+  top: 3568px
+}
+
+remoteFolderMenu = frame : fileTreeBlocks.fileMenuRemoteFolder {
+  left: 828px,
+  top: 3796px
+}
+
+dropFolder = frame : fileTreeBlocks.rightDrawerFilesDrop {
+  left: 1320px,
+  top: 3568px
+}
+
+dropRoot = frame : fileTreeBlocks.rightDrawerFilesDropRoot {
+  left: 1828px,
+  top: 3568px,
+  connections: [{target: transfers, label: "Drop"}]
+}
+
+transfers = frame : fileTreeBlocks.rightDrawerFilesTransfers {
+  left: 2336px,
+  top: 3568px
+}
+
+downloaded = frame : fileTreeBlocks.rightDrawerFilesDownloaded {
+  left: 2844px,
+  top: 3568px
+}
+
+transferFailed = frame : fileTreeBlocks.rightDrawerFilesTransferFailed {
+  left: 3352px,
+  top: 3568px
+}

@@ -16,43 +16,18 @@ import "blocks/sheet-header.elyx" as headerBlock
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
 import "blocks/harness-menu.elyx" as harness
-import "blocks/terminal-follow.elyx" as termBlock
 import "blocks/decision-cards.elyx" as decisions
+import "blocks/window-shell.elyx" as shell
 
 @variants(projectNoSelection, projectChatUnavailable)
-export projectWorktreeAgent = frame {
+export projectWorktreeAgent = frame : shell.windowShell {
   doc: "Select an agent under a worktree. The branch rule aligns with the project avatar.",
   left: 320px,
   top: 80px,
-  width: lengthTokens.size.window-w,
-  height: lengthTokens.size.window-h,
-  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 16px
-      }
-    }
+  overrides: [
+    insert(leftSidebar, after = shell.windowShell.windowMaterial),
+    insert(sheetInsetWrapper, after = leftSidebar)
   ],
-  corner-radius: lengthTokens.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
 
   leftSidebar = frame : sidebarBlock.sidebarProjects {
     navScroll {
@@ -153,18 +128,6 @@ export projectWorktreeAgent = frame {
         }
       }
     }
-  }
-
-  windowMaterial = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: lengthTokens.size.sidebar-w,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].sides: [.top, .bottom, .left],
-    border[1].color: colorTokens.border.glass-edge,
-    border[1].sides: .right,
-    border[1].width: lengthTokens.size.hairline
   }
 }
 
@@ -437,106 +400,9 @@ export projectChatUnavailable = frame : projectWorktreeAgent {
   }
 }
 
-export projectWorktreeTerminal = frame {
-  doc: "Select swift test to switch the full right column to the terminal, including its toolbar.",
-  left: 1520px,
-  top: 80px,
-  width: lengthTokens.size.window-w,
-  height: lengthTokens.size.window-h,
-  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 16px
-      }
-    }
-  ],
-  corner-radius: lengthTokens.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
-
-  leftSidebar = frame : sidebarBlock.sidebarProjects {
-    navScroll {
-      projForcas {
-        wtGroupMain {
-          rowsCol {
-            @with-variant(subrows.projectSessionRowSelectedTermActive)
-            sessSwiftTest {}
-
-            @with-variant(subrows.projectSessionRowRunning)
-            sessClaude {}
-          }
-        }
-      }
-    }
-  }
-
-  sheetInsetWrapper = frame {
-    width: 100%,
-    height: 100%,
-    layout: {grid: {columns: 1fr, rows: 1fr}},
-    children: insetPaperSheet,
-
-    insetPaperSheet = frame {
-      width: 100%,
-      height: 100%,
-      layout: {grid: {columns: 1fr, rows: [.auto, 1fr]}},
-      fill: colorTokens.terminal.bg,
-      children: [sheetTopBar, termBodyWrap],
-
-      sheetTopBar = frame : headerBlock.sheetHeaderWorktreeTerminal {
-        doc: .nil,
-        width: 100%
-      }
-
-      termBodyWrap = frame {
-        width: 100%,
-        height: 100%,
-        layout: {grid: {columns: 1fr, rows: 1fr}},
-        children: worktreeTerm,
-
-        worktreeTerm = frame : termBlock.liveWorktreeTerminalPanel {
-          width: 100%,
-          height: 100%,
-          corner-radius: 0px,
-          border[0].visible: .false
-        }
-      }
-    }
-  }
-
-  windowMaterial = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: lengthTokens.size.sidebar-w,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].sides: [.top, .bottom, .left],
-    border[1].color: colorTokens.border.glass-edge,
-    border[1].sides: .right,
-    border[1].width: lengthTokens.size.hairline
-  }
-}
-
 export projectWorktreeHierarchy = frame : projectWorktreeAgent {
   doc: "Worktree hierarchy with nested child, PR chip, folded rollup, idle disclosure, host disambiguation, and grouped session switcher.",
-  left: 2720px,
+  left: 1520px,
   top: 80px,
   overrides: [insert(switcher, after = projectWorktreeAgent.sheetInsetWrapper)],
 
@@ -547,6 +413,22 @@ export projectWorktreeHierarchy = frame : projectWorktreeAgent {
     doc: .nil,
     left: 364px,
     top: 40px,
+    ignore-stack: .true
+  }
+}
+
+// The row menu has no order commands, because order comes from dragging.
+export companionWorktreeMenu = frame : projectWorktreeAgent {
+  doc: "Right-click a worktree to start a session or branch off. Order comes from dragging, so the menu has nothing else.",
+  left: 2720px,
+  top: 80px,
+  overrides: [
+    insert(worktreeMenu, after = projectWorktreeAgent.sheetInsetWrapper)
+  ],
+
+  worktreeMenu = frame : sidebarBlock.worktreeContext {
+    left: 160px,
+    top: 268px,
     ignore-stack: .true
   }
 }

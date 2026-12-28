@@ -29,7 +29,6 @@ import "resources/mascots/mascot-p3.webp" as mP3
 import "resources/mascots/mascot-q1.webp" as mQ1
 import "resources/mascots/mascot-r3.webp" as mR3
 import "resources/mascots/mascot-t1.png" as mT1
-import "blocks/bot-avatar-picker.elyx" as wardrobe
 import "resources/mascots/outfit-tie.png" as outfitTie
 import "resources/mascots/outfit-detective.png" as outfitDetective
 import "resources/mascots/outfit-hard-hat.png" as outfitHardHat
@@ -47,6 +46,9 @@ import "resources/mascots/f1-artist.png" as f1Artist
 import "resources/mascots/f1-scientist.png" as f1Scientist
 import "resources/mascots/f1-party.png" as f1Party
 import "resources/mascots/f1-security.png" as f1Security
+import "resources/assets/hanger.svg" as hangerIcon
+import "resources/assets/plus.svg" as plusIcon
+import "controls/glass.elyx" as glass
 
 // BotAvatarDialog.swift#mascots. OrcaBotMascot.choices in product order, with 40 pt hit areas.
 mascotCell = frame {
@@ -128,6 +130,345 @@ avatarFiles = frame {
   }
 }
 
+// The hanger sits on the preview corner and opens Outfit.
+hangerBadge = frame {
+  meta: {help: "Outfit"},
+  left: 584px,
+  top: 40px,
+  width: 24px,
+  height: 24px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: c.surface.popover,
+  border: {color: c.border.strong, width: l.size.hairline},
+  shadow: {
+    drop-shadow: {
+      color: c.chrome.shadow-sheet,
+      offset: point(0px, 1px),
+      blur-radius: 4px
+    }
+  },
+  corner-radius: l.radius.pill,
+  children: ico,
+
+  ico = asset {
+    width: 14px,
+    height: 14px,
+    fill: c.ink.secondary,
+    contents: hangerIcon
+  }
+}
+
+// Background colors in product order. A custom color replaces sCustomAdd with sCustomDot.
+colorSwatches = frame {
+  meta: {help: "Background color"},
+  left: 760px,
+  top: 44px,
+  width: 240px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 4px}
+  },
+  padding: [2px, 0px],
+  children: [
+    sSky,
+    sWhite,
+    sLavender,
+    sPink,
+    sPeach,
+    sButter,
+    sSage,
+    sMint,
+    sSlate,
+    sGraphite,
+    sInk,
+    sCustomDot,
+    sCustomAdd
+  ],
+
+  sSky = frame {
+    width: 20px,
+    height: 20px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    border: {color: c.ink.primary, width: 0px},
+    corner-radius: l.radius.pill,
+    children: dot,
+
+    dot = shape {
+      width: 14px,
+      height: 14px,
+      fill: rgb(70.1961%, 85.8824%, 95.6863%),
+      border: {color: c.border.strong, width: l.size.hairline},
+      type: .ellipse
+    }
+  }
+
+  sWhite = shape {
+    width: 16px,
+    height: 16px,
+    fill: .white,
+    border: {color: c.border.strong, width: l.size.hairline},
+    type: .ellipse
+  }
+
+  sLavender = shape {
+    width: 16px,
+    height: 16px,
+    fill: rgb(78.8235%, 72.1569%, 90.9804%),
+    border: {color: c.border.subtle, width: l.size.hairline},
+    type: .ellipse
+  }
+
+  sPink = shape {
+    width: 16px,
+    height: 16px,
+    fill: rgb(95.6863%, 76.8627%, 81.1765%),
+    border: {color: c.border.subtle, width: l.size.hairline},
+    type: .ellipse
+  }
+
+  sPeach = shape {
+    width: 16px,
+    height: 16px,
+    fill: rgb(97.2549%, 81.1765%, 65.8824%),
+    border: {color: c.border.subtle, width: l.size.hairline},
+    type: .ellipse
+  }
+
+  sButter = shape {
+    width: 16px,
+    height: 16px,
+    fill: rgb(96.4706%, 89.0196%, 63.1373%),
+    border: {color: c.border.subtle, width: l.size.hairline},
+    type: .ellipse
+  }
+
+  sSage = shape {
+    width: 16px,
+    height: 16px,
+    fill: rgb(77.2549%, 87.451%, 70.9804%),
+    border: {color: c.border.subtle, width: l.size.hairline},
+    type: .ellipse
+  }
+
+  sMint = shape {
+    width: 16px,
+    height: 16px,
+    fill: rgb(70.9804%, 89.0196%, 84.7059%),
+    border: {color: c.border.subtle, width: l.size.hairline},
+    type: .ellipse
+  }
+
+  sSlate = shape {
+    width: 16px,
+    height: 16px,
+    fill: rgb(56.0784%, 63.9216%, 72.1569%),
+    border: {color: c.border.subtle, width: l.size.hairline},
+    type: .ellipse
+  }
+
+  sGraphite = shape {
+    width: 16px,
+    height: 16px,
+    fill: rgb(22.7451%, 24.7059%, 29.4118%),
+    border: {color: c.border.subtle, width: l.size.hairline},
+    type: .ellipse
+  }
+
+  sInk = shape {
+    width: 16px,
+    height: 16px,
+    fill: rgb(12.1569%, 12.9412%, 14.902%),
+    border: {color: c.border.strong, width: l.size.hairline},
+    type: .ellipse
+  }
+
+  sCustomDot = frame {
+    width: 20px,
+    height: 20px,
+    display: .none,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    border: {color: c.ink.primary, width: 1.5px},
+    corner-radius: l.radius.pill,
+    children: dot,
+
+    dot = shape {
+      width: 14px,
+      height: 14px,
+      fill: rgb(35.6863%, 43.1373%, 88.2353%),
+      border: {color: c.border.strong, width: l.size.hairline},
+      type: .ellipse
+    }
+  }
+
+  sCustomAdd = frame {
+    meta: {help: "Custom color"},
+    width: 16px,
+    height: 16px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.surface.shell-hover,
+    border: {color: c.border.strong, width: l.size.hairline},
+    corner-radius: l.radius.pill,
+    children: ico,
+
+    ico = asset {
+      width: 10px,
+      height: 10px,
+      fill: c.ink.secondary,
+      contents: plusIcon
+    }
+  }
+}
+
+// Opens under the + swatch. Only Use Avatar saves the color.
+export avatarColorPopover = frame {
+  doc: "+ on the swatch row opens a custom background color. The tile updates live and the outfit stays. Dark colors add a light rim around dark mascots.",
+  left: 744px,
+  top: 2480px,
+  width: 224px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  corner-radius: l.radius.card,
+  corner-smoothing: 0.6,
+  padding: 10px,
+  children: [panel, spectrum, hueTrack, hexRow],
+
+  panel = frame : glass.compactPanel {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  spectrum = frame {
+    width: 100%,
+    height: 96px,
+    fill: [
+      {
+        linear-gradient: {
+          angle: 90deg,
+          stops: [
+            stop(0%, .white),
+            stop(100%, rgb(29.4118%, 38.0392%, 90.9804%))
+          ]
+        }
+      },
+      {
+        linear-gradient: {
+          angle: 180deg,
+          stops: [
+            stop(0%, .transparent),
+            stop(100%, rgb(5.098%, 6.2745%, 12.549%))
+          ]
+        }
+      }
+    ],
+    border: {color: c.border.subtle, width: l.size.hairline},
+    corner-radius: l.radius.sm,
+    overflow: .clip,
+    children: handle,
+
+    handle = shape {
+      left: 118px,
+      top: 24px,
+      width: 12px,
+      height: 12px,
+      fill: rgb(35.6863%, 43.1373%, 88.2353%),
+      border: {color: .white, width: 2px},
+      shadow: {
+        drop-shadow: {
+          color: c.chrome.shadow-pill,
+          offset: point(0px, 1px),
+          blur-radius: 3px
+        }
+      },
+      type: .ellipse
+    }
+  }
+
+  hueTrack = frame {
+    width: 100%,
+    height: 10px,
+    fill: {
+      linear-gradient: {
+        angle: 90deg,
+        stops: [
+          stop(0%, rgb(100%, 36.0784%, 36.0784%)),
+          stop(18%, rgb(96.0784%, 78.4314%, 25.8824%)),
+          stop(36%, rgb(29.8039%, 85.098%, 39.2157%)),
+          stop(56%, rgb(27.0588%, 78.0392%, 90.9804%)),
+          stop(74%, rgb(35.6863%, 43.1373%, 88.2353%)),
+          stop(90%, rgb(83.1373%, 35.6863%, 90.9804%)),
+          stop(100%, rgb(100%, 36.0784%, 36.0784%))
+        ]
+      }
+    },
+    corner-radius: l.radius.pill,
+    children: thumb,
+
+    thumb = shape {
+      left: 144px,
+      top: -1px,
+      width: 12px,
+      height: 12px,
+      fill: rgb(35.6863%, 43.1373%, 88.2353%),
+      border: {color: .white, width: 2px},
+      type: .ellipse
+    }
+  }
+
+  hexRow = frame {
+    width: 100%,
+    height: 24px,
+    layout: {
+      grid: {
+        columns: [16px, 1fr, .auto],
+        rows: 1fr,
+        column-gap: 8px,
+        align-items: .center
+      }
+    },
+    children: [previewDot, hexField, resetBtn],
+
+    previewDot = shape {
+      width: 16px,
+      height: 16px,
+      fill: rgb(35.6863%, 43.1373%, 88.2353%),
+      border: {color: c.border.strong, width: l.size.hairline},
+      type: .ellipse
+    }
+
+    hexField = frame {
+      width: 100%,
+      height: 24px,
+      layout: {stack: {align-items: .center}},
+      fill: c.surface.lens-raised,
+      border: {color: c.border.strong, width: l.size.hairline},
+      corner-radius: l.radius.xs,
+      padding: [0px, 6px],
+      children: val,
+
+      val = text {
+        fill: c.ink.primary,
+        contents: "#5B6EE1",
+        font-size: n.typeSize.micro,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
+      }
+    }
+
+    resetBtn = text {
+      fill: c.ink.secondary,
+      contents: "Reset",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Medium",
+      line-height: n.lineHeight.micro,
+      vertical-align: .center
+    }
+  }
+}
+
 // Orca BOT_AVATAR_OUTFITS order, with a single nullable selection per mascot.
 // F1 uses the local outfit sheets at their F1 coordinates, including Reviewer's alternate face.
 // The existing A1 tiles are the same outfits on the penguin. The tile color is independent.
@@ -138,13 +479,21 @@ outfitOption = frame {
   layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
   children: [tile, label],
 
-  tile = frame : wardrobe.botAvatarPicker.outfitGrid.oNone {
-    meta: {role: "preview"},
+  tile = frame {
     width: 56px,
     height: 56px,
-    fill[0].color: c.surface.shell-hover,
+    fill: c.surface.shell-hover,
+    border: {color: c.border.subtle, width: l.size.hairline},
+    corner-radius: l.radius.sm,
+    corner-smoothing: 0.6,
+    overflow: .clip,
+    children: art,
 
-    art {
+    art = asset {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
       contents: mF1
     }
   }
@@ -461,17 +810,11 @@ export chooseAvatar = frame : add.createBotModal {
       layout: {stack: {align-items: .center, item-gap: 12px}},
       children: [fallback, preview, info, outfitBadge],
 
-      outfitBadge = frame : wardrobe.botAvatarPicker.carousel.outfitBadge {
+      outfitBadge = frame : hangerBadge {
         left: 48px,
         top: 48px,
         display: .none,
-        ignore-stack: .true,
-        connections[0]: .nil,
-
-        ico {
-          width: 14px,
-          height: 14px
-        }
+        ignore-stack: .true
       }
 
       fallback = frame {
@@ -511,14 +854,8 @@ export chooseAvatar = frame : add.createBotModal {
         layout: {stack: {direction: .column, item-gap: 8px}},
         children: [nameRow, options, colors, worn],
 
-        colors = frame : wardrobe.botAvatarPicker.colorRow {
-          meta: {help: "Background color"},
-          width: 240px,
-          display: .none,
-
-          sSky {
-            border[0].width: 0px
-          }
+        colors = frame : colorSwatches {
+          display: .none
         }
 
         worn = text {
@@ -845,13 +1182,8 @@ export chooseAvatar = frame : add.createBotModal {
       },
       children: [prompt, generate, stop],
 
-      prompt = frame : add.inputField {
+      prompt = frame : add.inputFieldRest {
         width: 100%,
-
-        surface {
-          border[0].color: c.border.strong,
-          border[0].width: l.size.hairline
-        }
 
         val {
           fill[0].color: c.ink.secondary,
@@ -860,10 +1192,6 @@ export chooseAvatar = frame : add.createBotModal {
           font-family: f.family.ui,
           font-style: "Medium",
           line-height: n.lineHeight.label
-        }
-
-        caret {
-          display: .none
         }
       }
 
@@ -932,8 +1260,6 @@ export chooseAvatarSelected = frame : chooseAvatar {
 
     identity {
       outfitBadge {
-        connections[0].target: chooseOutfit,
-        connections[0].label: "Outfit",
         display: .visible
       }
 
@@ -980,19 +1306,11 @@ export chooseAvatarPrompt = frame : chooseAvatarCodex {
 
   avatarBody {
     generation {
+      @with-variant(add.inputField)
       prompt {
-        surface {
-          border[0].color: c.border.drop-slot,
-          border[0].width: l.size.rule
-        }
-
         val {
           fill[0].color: c.ink.primary,
           contents: "Penguin in a red beret"
-        }
-
-        caret {
-          display: .visible
         }
       }
 
@@ -1010,16 +1328,8 @@ export chooseAvatarGenerating = frame : chooseAvatarPrompt {
 
   avatarBody {
     generation {
+      @with-variant(add.inputFieldRest)
       prompt {
-        surface {
-          border[0].color: c.border.strong,
-          border[0].width: l.size.hairline
-        }
-
-        caret {
-          display: .none
-        }
-
         opacity: 0.45
       }
 
@@ -1061,16 +1371,8 @@ export chooseAvatarResult = frame : chooseAvatarPrompt {
 
   avatarBody {
     generation {
-      prompt {
-        surface {
-          border[0].color: c.border.strong,
-          border[0].width: l.size.hairline
-        }
-
-        caret {
-          display: .none
-        }
-      }
+      @with-variant(add.inputFieldRest)
+      prompt {}
     }
 
     identity {
@@ -1189,11 +1491,6 @@ export changeAvatarSelected = frame : chooseAvatarSelected {
     }
 
     identity {
-      outfitBadge {
-        connections[0].target: choosePenguinOutfit,
-        connections[0].label: "Outfit"
-      }
-
       preview {
         picture {
           contents: mA1
@@ -1229,8 +1526,7 @@ export chooseOutfit = frame : chooseAvatarSelected {
 
     identity {
       outfitBadge {
-        display: .none,
-        connections[0]: .nil
+        display: .none
       }
 
       info {
@@ -1335,11 +1631,6 @@ export chooseDressed = frame : chooseAvatarSelected {
 
   avatarBody {
     identity {
-      outfitBadge {
-        connections[0].target: tryScientist,
-        connections[0].label: "Outfit"
-      }
-
       preview {
         picture {
           contents: f1Scientist
@@ -1373,11 +1664,19 @@ export choosePenguinOutfit = frame : chooseOutfit {
           contents: mA1
         }
       }
+
+      info {
+        nameRow {
+          name {
+            contents: "forcass"
+          }
+        }
+      }
     }
   }
 }
 
-@variants(tryPenguinDetective)
+@variants(wornOutfit, tryPenguinDetective)
 export tryPenguinScientist = frame : tryScientist {
   left: 2856px,
   top: 1320px,
@@ -1392,21 +1691,32 @@ export tryPenguinScientist = frame : tryScientist {
           contents: outfitScientist
         }
       }
+
+      info {
+        nameRow {
+          name {
+            contents: "forcass"
+          }
+        }
+      }
     }
   }
 }
 
-@variants(changeDetective)
+@variants(changeWearing, changeDetective)
 export changeDressed = frame : chooseDressed {
-  doc: .nil,
+  doc: "The outfit is staged on the current mascot. Use Avatar saves it to this Bot.",
   left: 3560px,
   top: 1320px,
 
   avatarBody {
     identity {
-      outfitBadge {
-        connections[0].target: tryPenguinScientist,
-        connections[0].label: "Outfit"
+      info {
+        nameRow {
+          name {
+            contents: "forcass"
+          }
+        }
       }
 
       preview {
@@ -1449,8 +1759,7 @@ export chooseAvatarLegacyHost = frame : chooseAvatarSelected {
   avatarBody {
     identity {
       outfitBadge {
-        display: .none,
-        connections[0]: .nil
+        display: .none
       }
 
       info {
@@ -1519,10 +1828,6 @@ export changeDetective = frame : changeDressed {
 
   avatarBody {
     identity {
-      outfitBadge {
-        connections[0].target: tryPenguinDetective
-      }
-
       preview {
         picture {
           contents: outfitDetective
@@ -1539,5 +1844,28 @@ export changeDetective = frame : changeDressed {
         }
       }
     }
+  }
+}
+
+// Change Avatar on a Bot that already wears an outfit. Nothing has changed yet, so neither dialog can submit.
+export changeWearing = frame : changeDressed {
+  doc: "Reopened on the saved picture. Use Avatar waits for a change. The hanger opens the worn outfit.",
+  left: 3560px,
+  top: 1900px,
+
+  actions {
+    @with-variant(buttons.disabledButton)
+    createBtn {}
+  }
+}
+
+export wornOutfit = frame : tryPenguinScientist {
+  doc: "Opened on the worn outfit. Another outfit or No outfit enables Done. Cancel keeps the picture.",
+  left: 40px,
+  top: 2480px,
+
+  actions {
+    @with-variant(buttons.disabledButton)
+    createBtn {}
   }
 }

@@ -116,14 +116,7 @@ export companionHarnessOpen = frame : main.companionMain {
     doc: .nil,
     left: 372px,
     bottom: 100px,
-    ignore-stack: .true,
-
-    agentGrid {
-      claude {
-        connections[0].target: companionHarnessStaged,
-        connections[0].label: "Pick Claude"
-      }
-    }
+    ignore-stack: .true
   }
 }
 
@@ -146,13 +139,6 @@ export companionHarnessStaged = frame : companionHarnessOpen {
         draft {
           inputBox {
             toolbarRow {
-              rightTools {
-                sendBtn {
-                  connections[0].target: companionHarnessSwitched,
-                  connections[0].label: "Send"
-                }
-              }
-
               leftTools {
                 @with-variant(harness.harnessControlStaged)
                 harnessBtn {}

@@ -1,0 +1,133 @@
+import "screens/companion-terminal.elyx" as terminalScreens
+import "blocks/terminal-follow.elyx" as terminalBlocks
+
+file {
+  draw-connections: .true
+}
+
+// Term. Terminals on this Mac and on paired hosts.
+// Worktree terminals start in flow-projects, Ports continues in flow-port-forward.
+// Open a terminal and run something.
+terminal = frame : terminalScreens.companionTerminal {
+  doc: "Start here. Hosts hold terminals. The row + opens another one on that host.",
+  left: 320px,
+  top: 80px,
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections: [
+          {target: connectHost, label: "+ Host ⌘T", route: [{y: -209px}]}
+        ]
+      }
+    }
+  }
+}
+
+connectHost = frame : terminalScreens.companionTerminalConnectHost {
+  left: 1560px,
+  top: 80px,
+
+  hostPicker {
+    openBtn {
+      connections: [
+        {
+          target: hostIdle,
+          label: "Connect",
+          route: [{x: -1032px}, {y: 360px}, {x: -20px}]
+        }
+      ]
+    }
+  }
+}
+
+hostIdle = frame : terminalScreens.terminalHostIdle {
+  doc: "Row and title show the remote directory.",
+  left: 2800px,
+  top: 80px,
+  connections: [{target: hostRunning, label: "Run a command"}]
+}
+
+hostRunning = frame : terminalScreens.terminalHostRunning {
+  left: 4040px,
+  top: 80px,
+  connections: [
+    {target: hostReturned, label: "Command ends"},
+    {
+      target: reconnecting,
+      label: "Host drops",
+      route: [{y: -20px}, {x: -2528px}]
+    }
+  ]
+}
+
+hostReturned = frame : terminalScreens.terminalHostReturned {
+  left: 5280px,
+  top: 80px
+}
+
+// Lose the connection and get it back.
+reconnecting = frame : terminalScreens.terminalHostReconnecting {
+  doc: "The last screen stays, typing waits.",
+  left: 320px,
+  top: 952px,
+  connections: [
+    {target: resumed, label: "Same shell"},
+    {
+      target: snapshotSync,
+      label: "Resume refused",
+      route: [{y: -356px}, {x: 572px}]
+    },
+    {target: retryRequired, label: "Retries used up", route: [{y: -9px}]}
+  ]
+}
+
+resumed = frame : terminalScreens.terminalHostResumed {
+  left: 1560px,
+  top: 952px
+}
+
+snapshotSync = frame : terminalScreens.terminalHostSnapshotSync {
+  left: 2800px,
+  top: 952px
+}
+
+// The shell cannot continue. Each panel fills the content column.
+retryRequired = frame : terminalBlocks.terminalRetryRequired {
+  left: 320px,
+  top: 1824px
+}
+
+readOnly = frame : terminalBlocks.terminalReadOnly {
+  left: 1320px,
+  top: 1824px
+}
+
+sessionChanged = frame : terminalBlocks.terminalSessionChanged {
+  left: 2320px,
+  top: 1824px
+}
+
+processExited = frame : terminalBlocks.terminalProcessExited {
+  left: 3320px,
+  top: 1824px
+}
+
+// Find text and open links.
+findMatches = frame : terminalScreens.terminalSearchMatches {
+  doc: "⌘F. Every match is marked, the active one stands out.",
+  left: 320px,
+  top: 2652px
+}
+
+linkPlain = frame : terminalScreens.terminalLinkPlain {
+  left: 1560px,
+  top: 2652px,
+  connections: [{target: linkOpen, label: "Hold ⌘"}]
+}
+
+linkOpen = frame : terminalScreens.terminalLinkOSC8 {
+  doc: "Holding ⌘ shows the target and opens it.",
+  left: 2800px,
+  top: 2652px
+}

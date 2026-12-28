@@ -1,0 +1,198 @@
+import "screens/chat-agent-detail.elyx" as agentDetailScreens
+import "screens/companion-needs-you.elyx" as needsYouScreens
+import "screens/companion-workers.elyx" as workersScreens
+
+file {
+  draw-connections: .true
+}
+
+// Workers. Follow them, open them, and answer what they ask.
+// Open a worker from the header.
+parentChat = frame : workersScreens.companionWorkers {
+  doc: "Start here. The header counts running workers only.",
+  left: 320px,
+  top: 80px,
+
+  workerSheet {
+    sheetTopBar {
+      actionCluster {
+        workersTrigger {
+          connections: [
+            {
+              target: workerList,
+              label: "Workers",
+              route: [{y: -209px}, {x: -197px}]
+            }
+          ]
+        }
+      }
+    }
+  }
+}
+
+workerList = frame : workersScreens.companionWorkersOpen {
+  left: 1560px,
+  top: 80px,
+
+  workersList {
+    atlas {
+      connections: [{target: workerLive, label: "Atlas", route: [{x: -196px}]}]
+    }
+  }
+}
+
+workerLive = frame : workersScreens.companionWorkerView {
+  doc: "The worker opens in place of the chat. Back returns to the same line.",
+  left: 2800px,
+  top: 80px,
+  connections: [{target: workerDone, label: "Finishes"}]
+}
+
+workerDone = frame : workersScreens.companionWorkerViewDone {
+  left: 4040px,
+  top: 80px
+}
+
+workerTerminal = frame : workersScreens.companionWorkerTerminal {
+  doc: "A worker that runs in a terminal.",
+  left: 5280px,
+  top: 80px
+}
+
+// Answer above the composer.
+approval = frame : needsYouScreens.companionWorkerApprovals {
+  doc: "One request at a time, for the worker named on it.",
+  left: 320px,
+  top: 952px,
+  connections: [
+    {
+      target: approvalSending,
+      label: "Allow for session",
+      route: [{y: 356px}, {x: 572px}]
+    }
+  ],
+
+  workerSheet {
+    composerDock {
+      approvals {
+        queued {
+          heading {
+            connections: [
+              {
+                target: approvalNext,
+                label: "Select Atlas",
+                route: [{x: -108px}]
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
+
+approvalNext = frame : needsYouScreens.companionWorkerSwitch {
+  left: 1560px,
+  top: 952px
+}
+
+approvalSending = frame : needsYouScreens.companionWorkerSubmitting {
+  left: 2800px,
+  top: 952px,
+  connections: [{target: approvalReceipt, label: "Host confirms"}]
+}
+
+approvalReceipt = frame : needsYouScreens.companionWorkerReceipt {
+  left: 4040px,
+  top: 952px
+}
+
+approvalMixed = frame : needsYouScreens.companionMixedApprovals {
+  left: 5280px,
+  top: 952px
+}
+
+approvalMany = frame : needsYouScreens.companionWorkerOverflow {
+  left: 6520px,
+  top: 952px
+}
+
+// Answer in the worker’s own chat.
+waiting = frame : workersScreens.companionBotOwnStatus {
+  doc: "Workers never change the Bot’s own mark.",
+  left: 320px,
+  top: 1824px,
+
+  workerSheet {
+    conversationStream {
+      mira {
+        card {
+          connections: [
+            {target: workerPermission, label: "Open Mira", route: [{x: -109px}]}
+          ]
+        }
+      }
+    }
+  }
+}
+
+workerPermission = frame : workersScreens.companionMiraApproval {
+  left: 1560px,
+  top: 1824px
+}
+
+workerQuestion = frame : workersScreens.companionIrisQuestion {
+  doc: "A free-text question from Iris.",
+  left: 2800px,
+  top: 1824px
+}
+
+attention = frame : workersScreens.companionWorkersAttention {
+  doc: "The same wait with one worker still running.",
+  left: 4040px,
+  top: 1824px
+}
+
+// After the work.
+cleared = frame : workersScreens.companionWorkersCleared {
+  left: 320px,
+  top: 2696px
+}
+
+failed = frame : workersScreens.companionWorkerFailed {
+  left: 1560px,
+  top: 2696px
+}
+
+savedRecord = frame : workersScreens.companionWorkerViewReadOnly {
+  doc: "The terminal is gone, the record stays readable.",
+  left: 2800px,
+  top: 2696px
+}
+
+subagent = frame : workersScreens.companionProviderOnly {
+  doc: "A subagent of the provider is not a worker.",
+  left: 4040px,
+  top: 2696px,
+
+  workerSheet {
+    conversationStream {
+      provider {
+        connections: [
+          {target: subagentDetail, label: "Open details", route: [{x: -101px}]}
+        ]
+      }
+    }
+  }
+}
+
+subagentDetail = frame : agentDetailScreens.chatAgentDetail {
+  left: 5280px,
+  top: 2696px
+}
+
+notchSummary = frame : workersScreens.stickyWorkerSummary {
+  doc: "The notch panel only counts requests and opens the window.",
+  left: 6520px,
+  top: 2696px
+}

@@ -1,26 +1,26 @@
-import "tokens/colors.elyx" as c
-import "screens/companion-bot-add.elyx" as companion
 import "blocks/command-palette.elyx" as paletteBlock
+import "screens/companion-main.elyx" as main
+import "blocks/window-shell.elyx" as shell
 
-export companionCommandK = frame : companion.companionOverlayBase {
+export companionCommandK = frame : main.companionMain {
   doc: "Quick Jump searches across hosts. Esc dismisses the palette without changing the active chat.",
   left: 320px,
   top: 80px,
   overrides: [
-    insert(dimScrim, after = companion.companionOverlayBase.contentCanvas),
-    insert(centeredPalette, after = dimScrim)
+    insert(scrim, after = main.companionMain.sheetInsetWrapper),
+    insert(palette, after = scrim)
   ],
 
-  dimScrim = frame {
+  scrim = frame : shell.windowScrim {
     left: 0px,
     top: 0px,
-    width: 100%,
-    height: 100%,
-    fill: c.surface.scrim
+    ignore-stack: .true
   }
 
-  centeredPalette = frame : paletteBlock.commandPalette {
+  palette = frame : paletteBlock.commandPalette {
+    doc: .nil,
     left: 168px,
-    top: 96px
+    top: 96px,
+    ignore-stack: .true
   }
 }

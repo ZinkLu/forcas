@@ -219,6 +219,93 @@ export knockoutUnread = shape : knockoutCutout {
   height: lengthTokens.size.knockout-unread
 }
 
+// The tile behind every avatar glyph. Its color tells Bots and projects apart and never changes with the mark.
+// 0.999 opens one offscreen group, the counterpart of compositingGroup().
+@variants(avatarTileIndigo, avatarTilePlum, avatarTileTeal)
+export avatarTile = frame {
+  meta: {fallback: "bot.svg", source: "row.icon"},
+  left: 40px,
+  top: 840px,
+  width: lengthTokens.size.avatar,
+  height: lengthTokens.size.avatar,
+  opacity: 0.999,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  fill: colorTokens.surface.shell-hover,
+  corner-radius: lengthTokens.radius.avatar,
+  corner-smoothing: 0.6,
+  children: [tileEdge, leadingIcon, cutout],
+
+  // Keep the edge below the cutout. A border on the group itself would cross the hole.
+  tileEdge = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true,
+    border: {
+      color: colorTokens.border.subtle,
+      width: lengthTokens.size.hairline
+    },
+    corner-radius: lengthTokens.radius.avatar,
+    corner-smoothing: 0.6
+  }
+
+  leadingIcon = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.secondary,
+    contents: botIcon
+  }
+
+  cutout = shape : knockoutCutout {
+    left: 12px,
+    top: 12px,
+    display: .none
+  }
+}
+
+export avatarTileIndigo = frame : avatarTile {
+  left: 400px,
+  top: 840px,
+  fill[0].color: opacity(colorTokens.avatar.indigo, 20%),
+
+  tileEdge {
+    border[0].color: opacity(colorTokens.avatar.indigo, 24%)
+  }
+
+  leadingIcon {
+    fill[0].color: colorTokens.avatar.indigo
+  }
+}
+
+export avatarTilePlum = frame : avatarTile {
+  left: 584px,
+  top: 840px,
+  fill[0].color: opacity(colorTokens.avatar.plum, 20%),
+
+  tileEdge {
+    border[0].color: opacity(colorTokens.avatar.plum, 24%)
+  }
+
+  leadingIcon {
+    fill[0].color: colorTokens.avatar.plum
+  }
+}
+
+export avatarTileTeal = frame : avatarTile {
+  left: 768px,
+  top: 840px,
+  fill[0].color: opacity(colorTokens.avatar.teal, 20%),
+
+  tileEdge {
+    border[0].color: opacity(colorTokens.avatar.teal, 24%)
+  }
+
+  leadingIcon {
+    fill[0].color: colorTokens.avatar.teal
+  }
+}
+
 // One avatar for Bots, projects and hosts in every density. Swap the whole variant so the
 // mark and its cutout always change together. The mark describes the item's own conversation.
 @variants(avatarWorking, avatarNeedsYou, avatarUnread, avatarRail, avatarNotch)
@@ -234,47 +321,11 @@ export avatar = frame {
   height: lengthTokens.size.avatar,
   children: [avatarBg, statusPip],
 
-  // 0.999 opens one offscreen group, the counterpart of compositingGroup().
-  avatarBg = frame {
-    meta: {fallback: "bot.svg", source: "row.icon"},
+  avatarBg = frame : avatarTile {
     left: 0px,
     top: 0px,
     width: 100%,
-    height: 100%,
-    opacity: 0.999,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    fill: colorTokens.surface.shell-hover,
-    corner-radius: lengthTokens.radius.avatar,
-    corner-smoothing: 0.6,
-    children: [tileEdge, leadingIcon, cutout],
-
-    // Keep the edge below the cutout. A border on the group itself would cross the hole.
-    tileEdge = frame {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true,
-      border: {
-        color: colorTokens.border.subtle,
-        width: lengthTokens.size.hairline
-      },
-      corner-radius: lengthTokens.radius.avatar,
-      corner-smoothing: 0.6
-    }
-
-    leadingIcon = asset {
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      fill: colorTokens.ink.secondary,
-      contents: botIcon
-    }
-
-    cutout = shape : knockoutCutout {
-      left: 12px,
-      top: 12px,
-      display: .none
-    }
+    height: 100%
   }
 
   statusPip = frame : railBadge {
@@ -529,17 +580,8 @@ avatarCutouts = frame {
       neutral = frame : avatarWorking {}
 
       tinted = frame : avatarWorking {
-        avatarBg {
-          fill[0].color: opacity(colorTokens.avatar.indigo, 20%),
-
-          tileEdge {
-            border[0].color: opacity(colorTokens.avatar.indigo, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: colorTokens.avatar.indigo
-          }
-        }
+        @with-variant(avatarTileIndigo)
+        avatarBg {}
       }
 
       deep = frame : avatarNeedsYou {
@@ -553,17 +595,8 @@ avatarCutouts = frame {
       }
 
       plum = frame : avatarNeedsYou {
-        avatarBg {
-          fill[0].color: opacity(colorTokens.avatar.plum, 20%),
-
-          tileEdge {
-            border[0].color: opacity(colorTokens.avatar.plum, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: colorTokens.avatar.plum
-          }
-        }
+        @with-variant(avatarTilePlum)
+        avatarBg {}
       }
 
       pale = frame : avatarUnread {
@@ -577,17 +610,8 @@ avatarCutouts = frame {
       }
 
       teal = frame : avatarUnread {
-        avatarBg {
-          fill[0].color: opacity(colorTokens.avatar.teal, 20%),
-
-          tileEdge {
-            border[0].color: opacity(colorTokens.avatar.teal, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: colorTokens.avatar.teal
-          }
-        }
+        @with-variant(avatarTileTeal)
+        avatarBg {}
       }
     }
 
@@ -599,17 +623,8 @@ avatarCutouts = frame {
       neutral = frame : avatarRailWorking {}
 
       tinted = frame : avatarRailWorking {
-        avatarBg {
-          fill[0].color: opacity(colorTokens.avatar.indigo, 20%),
-
-          tileEdge {
-            border[0].color: opacity(colorTokens.avatar.indigo, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: colorTokens.avatar.indigo
-          }
-        }
+        @with-variant(avatarTileIndigo)
+        avatarBg {}
       }
 
       deep = frame : avatarRailNeedsYou {
@@ -623,17 +638,8 @@ avatarCutouts = frame {
       }
 
       plum = frame : avatarRailNeedsYou {
-        avatarBg {
-          fill[0].color: opacity(colorTokens.avatar.plum, 20%),
-
-          tileEdge {
-            border[0].color: opacity(colorTokens.avatar.plum, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: colorTokens.avatar.plum
-          }
-        }
+        @with-variant(avatarTilePlum)
+        avatarBg {}
       }
 
       pale = frame : avatarRailUnread {
@@ -647,17 +653,8 @@ avatarCutouts = frame {
       }
 
       teal = frame : avatarRailUnread {
-        avatarBg {
-          fill[0].color: opacity(colorTokens.avatar.teal, 20%),
-
-          tileEdge {
-            border[0].color: opacity(colorTokens.avatar.teal, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: colorTokens.avatar.teal
-          }
-        }
+        @with-variant(avatarTileTeal)
+        avatarBg {}
       }
     }
 
@@ -669,17 +666,8 @@ avatarCutouts = frame {
       neutral = frame : avatarNotchWorking {}
 
       tinted = frame : avatarNotchWorking {
-        avatarBg {
-          fill[0].color: opacity(colorTokens.avatar.indigo, 20%),
-
-          tileEdge {
-            border[0].color: opacity(colorTokens.avatar.indigo, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: colorTokens.avatar.indigo
-          }
-        }
+        @with-variant(avatarTileIndigo)
+        avatarBg {}
       }
 
       deep = frame : avatarNotchNeedsYou {
@@ -693,17 +681,8 @@ avatarCutouts = frame {
       }
 
       plum = frame : avatarNotchNeedsYou {
-        avatarBg {
-          fill[0].color: opacity(colorTokens.avatar.plum, 20%),
-
-          tileEdge {
-            border[0].color: opacity(colorTokens.avatar.plum, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: colorTokens.avatar.plum
-          }
-        }
+        @with-variant(avatarTilePlum)
+        avatarBg {}
       }
 
       pale = frame : avatarNotchUnread {
@@ -717,17 +696,8 @@ avatarCutouts = frame {
       }
 
       teal = frame : avatarNotchUnread {
-        avatarBg {
-          fill[0].color: opacity(colorTokens.avatar.teal, 20%),
-
-          tileEdge {
-            border[0].color: opacity(colorTokens.avatar.teal, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: colorTokens.avatar.teal
-          }
-        }
+        @with-variant(avatarTileTeal)
+        avatarBg {}
       }
     }
   }

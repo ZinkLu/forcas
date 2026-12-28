@@ -12,29 +12,27 @@ import "blocks/activity-stack.elyx" as strips
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/x-close.svg" as xCloseIcon
 import "screens/companion-workers.elyx" as workers
+import "blocks/window-shell.elyx" as shell
 
-export chatAgentDetail = frame {
+export chatAgentDetail = frame : workers.companionProviderOnly {
   doc: "Only rows from the selected agentId appear in the sheet. Close or Esc restores the parent head, scroll anchor and draft.",
   left: 320px,
   top: 80px,
-  width: l.size.window-w,
-  height: l.size.window-h,
-  children: [conversation, modal],
+  overrides: [
+    insert(scrim, after = workers.companionWorkers.workerSheet),
+    insert(sheet, after = scrim)
+  ],
 
-  conversation = frame : workers.companionProviderOnly {
-    left: 0px,
-    top: 0px
-  }
-
-  modal = frame {
+  scrim = frame : shell.windowScrim {
     left: 0px,
     top: 0px,
-    width: 100%,
-    height: 100%,
-    layout: {stack: {justify-content: .center, align-items: .center}},
-    fill: c.surface.scrim,
-    corner-radius: l.radius.window,
-    children: subagentSheet
+    ignore-stack: .true
+  }
+
+  sheet = frame : subagentSheet {
+    left: 152px,
+    top: 140px,
+    ignore-stack: .true
   }
 }
 
@@ -44,6 +42,8 @@ export subagentSheet = frame {
     countAsWorker: .false,
     source: "subagentRoster"
   },
+  left: 1520px,
+  top: 220px,
   width: 560px,
   layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
   padding: [16px, 20px, 20px],
@@ -132,8 +132,6 @@ export subagentSheet = frame {
 
     close = frame : icons.iconButton {
       meta: {label: "Close"},
-      connections[0].label: "Close or Esc",
-      connections[0].target: workers.companionProviderOnly,
 
       glyph {
         contents: xCloseIcon

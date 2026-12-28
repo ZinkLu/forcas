@@ -1,0 +1,109 @@
+import "screens/companion-subscriptions.elyx" as usageScreens
+import "blocks/subscriptions-popover.elyx" as usageBlocks
+
+file {
+  draw-connections: .true
+}
+
+// Usage. Limits of every account, in the sidebar, the rail and the notch.
+// From the sidebar.
+usageHover = frame : usageScreens.companionUsageHover {
+  doc: "Start here at the bottom of the sidebar.",
+  left: 320px,
+  top: 80px,
+
+  leftSidebar {
+    footer {
+      bar {
+        usageViewport {
+          connections: [
+            {target: accounts, label: "Click", route: [{y: 209px}, {x: 85px}]}
+          ]
+        }
+      }
+    }
+  }
+}
+
+accounts = frame : usageScreens.companionSubscriptionsFull {
+  left: 1560px,
+  top: 80px,
+  connections: [{target: shownOnly, label: "Shown", route: [{y: 40px}]}]
+}
+
+manyAccounts = frame : usageScreens.companionUsageOverflow {
+  doc: "More accounts scroll inside the capsule.",
+  left: 2800px,
+  top: 80px
+}
+
+// Inside the list.
+shownOnly = frame : usageBlocks.subscriptionsWatched {
+  doc: "Shown lists what the sidebar and rail show.",
+  left: 320px,
+  top: 952px,
+  connections: [{target: noneShown, label: "Hide all"}]
+}
+
+noneShown = frame : usageBlocks.subscriptionsNoneWatched {
+  left: 1016px,
+  top: 952px
+}
+
+reorder = frame : usageBlocks.subscriptionsReorder {
+  left: 1712px,
+  top: 952px
+}
+
+refreshing = frame : usageBlocks.subscriptionsRefreshing {
+  left: 2408px,
+  top: 952px,
+  connections: [{target: refreshFailed, label: "No answer"}]
+}
+
+refreshFailed = frame : usageBlocks.subscriptionsRefreshFailed {
+  left: 3104px,
+  top: 952px
+}
+
+hostOffline = frame : usageBlocks.subscriptionsHostOffline {
+  doc: "One host is offline. Its last numbers stay, dimmed.",
+  left: 3800px,
+  top: 952px
+}
+
+// From the minimal rail.
+railHover = frame : usageScreens.companionUsageHoverMinimal {
+  left: 320px,
+  top: 1660px,
+
+  leftRail {
+    bottomActions {
+      usageViewport {
+        connections: [
+          {
+            target: railAccounts,
+            label: "Click",
+            route: [{x: -745px}, {y: 265.8px}, {x: 123px}]
+          }
+        ]
+      }
+    }
+  }
+}
+
+railAccounts = frame : usageScreens.companionSubscriptionsMinimal {
+  left: 1416px,
+  top: 1660px
+}
+
+railScroll = frame : usageScreens.minimalUsageOverflow {
+  left: 2512px,
+  top: 1660px,
+  connections: [{target: railMiddle, label: "Scroll"}]
+}
+
+railMiddle = frame : usageScreens.minimalUsageMidScroll {
+  left: 3608px,
+  top: 1660px
+}

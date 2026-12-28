@@ -1601,28 +1601,13 @@ export activityLinkedItemUpdate = frame {
   }
 }
 
-// State flow · 1: Collapsed pure icons -> 2: Collapsed + 3 whitelisted linked cards -> 3: Expanded merged in original order.
-export activityStackCollapsedState = frame {
-  doc: "1 · Collapsed (icons only). Tightly overlapped step glyphs with no header copy, trailing chevron or surfaced cards.",
-  left: 320px,
-  top: 1800px,
-  width: 564px,
-  layout: {stack: {direction: .column}},
-  connections: {target: activityStackLinked, label: "Whitelisted card surfaced"},
-  children: strip,
-
-  strip = frame : activityStack {
-    doc: .nil
-  }
-}
-
+// The closed stack is activityStack itself. With linked cards it is activityStackLinked, open it is activityStackOpen.
 export activityStackLinked = frame {
-  doc: "2 · Collapsed + whitelisted linked cards. Only worker dispatch, inline preview and compact item updated tether below via the x=14 spine; edits and failures stay folded inside.",
+  doc: "Collapsed with linked cards. Only worker dispatch, inline preview and compact item updated tether below via the x=14 spine; edits and failures stay folded inside.",
   left: 1240px,
   top: 1800px,
   width: 564px,
   layout: {stack: {direction: .column}},
-  connections: {target: activityStackOpen, label: "Click stack"},
   children: [strip, workerBranch, previewBranch, itemBranch],
 
   strip = frame : activityStack {
@@ -1663,31 +1648,7 @@ export activityStackLinked = frame {
     layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
     children: [connector, cardSlot],
 
-    connector = frame {
-      width: 32px,
-      height: 100%,
-      children: [spine, elbow],
-
-      spine = frame {
-        left: 14px,
-        top: 0px,
-        bottom: 0px,
-        width: l.size.rule,
-        fill: opacity(c.ink.tertiary, 36%)
-      }
-
-      elbow = frame {
-        left: 14px,
-        top: 0px,
-        width: 18px,
-        height: 22px,
-        border: {
-          color: opacity(c.ink.tertiary, 36%),
-          width: l.size.rule,
-          sides: [.bottom, .left]
-        }
-      }
-    }
+    connector = frame : stepConnector {}
 
     cardSlot = frame {
       width: 100%,
@@ -1707,31 +1668,7 @@ export activityStackLinked = frame {
     layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
     children: [connector, cardSlot],
 
-    connector = frame {
-      width: 32px,
-      height: 100%,
-      children: [spine, elbow],
-
-      spine = frame {
-        left: 14px,
-        top: 0px,
-        bottom: 0px,
-        width: l.size.rule,
-        fill: opacity(c.ink.tertiary, 36%)
-      }
-
-      elbow = frame {
-        left: 14px,
-        top: 0px,
-        width: 18px,
-        height: 22px,
-        border: {
-          color: opacity(c.ink.tertiary, 36%),
-          width: l.size.rule,
-          sides: [.bottom, .left]
-        }
-      }
-    }
+    connector = frame : stepConnector {}
 
     cardSlot = frame {
       width: 100%,
@@ -1750,23 +1687,7 @@ export activityStackLinked = frame {
     layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
     children: [connector, cardSlot],
 
-    connector = frame {
-      width: 32px,
-      height: 100%,
-      children: elbow,
-
-      elbow = frame {
-        left: 14px,
-        top: 0px,
-        width: 18px,
-        height: 22px,
-        border: {
-          color: opacity(c.ink.tertiary, 36%),
-          width: l.size.rule,
-          sides: [.bottom, .left]
-        }
-      }
-    }
+    connector = frame : stepConnectorLast {}
 
     cardSlot = frame {
       width: 100%,
@@ -2101,10 +2022,6 @@ export activityStackLinkedMulti = frame {
   top: 2320px,
   width: 564px,
   layout: {stack: {direction: .column}},
-  connections: {
-    target: activityStackFailedOpen,
-    label: "Click stack to inspect failure"
-  },
   children: [strip, workerBranch],
 
   strip = frame : activityStackFailed {
@@ -2127,23 +2044,7 @@ export activityStackLinkedMulti = frame {
     layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
     children: [connector, cardSlot],
 
-    connector = frame {
-      width: 32px,
-      height: 100%,
-      children: elbow,
-
-      elbow = frame {
-        left: 14px,
-        top: 0px,
-        width: 18px,
-        height: 22px,
-        border: {
-          color: opacity(c.ink.tertiary, 36%),
-          width: l.size.rule,
-          sides: [.bottom, .left]
-        }
-      }
-    }
+    connector = frame : stepConnectorLast {}
 
     cardSlot = frame {
       width: 100%,
@@ -2280,5 +2181,74 @@ export activityStackFailedOpen = frame : activityStackOpen {
   output = frame : activityOutputFailed {
     doc: .nil,
     width: 100%
+  }
+}
+
+// Ties a card to the strip above it. The spine runs on to the next card. The last card keeps only its elbow.
+@variants(stepConnectorLast, stepConnectorStream, stepConnectorStreamLast)
+export stepConnector = frame {
+  left: 1480px,
+  top: 40px,
+  width: 32px,
+  height: 100%,
+  children: [spine, elbow],
+
+  spine = frame {
+    left: 14px,
+    top: 0px,
+    bottom: 0px,
+    width: l.size.rule,
+    fill: opacity(c.ink.tertiary, 36%)
+  }
+
+  elbow = frame {
+    left: 14px,
+    top: 0px,
+    width: 18px,
+    height: 22px,
+    border: {
+      color: opacity(c.ink.tertiary, 36%),
+      width: l.size.rule,
+      sides: [.bottom, .left]
+    }
+  }
+}
+
+export stepConnectorLast = frame : stepConnector {
+  left: 1560px,
+  top: 40px,
+
+  spine {
+    display: .none
+  }
+}
+
+// Between history rows the connector also crosses the 12 pt gap above the card.
+export stepConnectorStream = frame : stepConnector {
+  left: 1640px,
+  top: 40px,
+
+  elbow {
+    top: -12px,
+    height: 26px
+  }
+
+  spine {
+    top: -12px,
+    bottom: -12px
+  }
+}
+
+export stepConnectorStreamLast = frame : stepConnector {
+  left: 1720px,
+  top: 40px,
+
+  elbow {
+    top: -12px,
+    height: 26px
+  }
+
+  spine {
+    display: .none
   }
 }

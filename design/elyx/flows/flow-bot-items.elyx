@@ -1,0 +1,130 @@
+import "screens/companion-needs-you.elyx" as needsYouScreens
+import "blocks/bot-item-detail.elyx" as itemDetailBlocks
+import "blocks/bot-items-drawer.elyx" as itemListBlocks
+
+file {
+  draw-connections: .true
+}
+
+// Bot Items. A question in the chat and the list in the right drawer are the same item.
+// Answer in the chat.
+question = frame : needsYouScreens.companionTaskItem {
+  doc: "Start here. The Bot asks and keeps working on the rest.",
+  left: 320px,
+  top: 80px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        item {
+          options {
+            o2 {
+              connections: [
+                {target: chosen, label: "Pick an answer", route: [{x: -108px}]}
+              ]
+            }
+          }
+        }
+      }
+
+      sheetTopBar {
+        actionCluster {
+          filesToggleBtn {
+            connections: [
+              {
+                target: itemList,
+                label: "Drawer · Items",
+                label-position: 0.6,
+                route: [{y: -645px}, {x: 252px}, {y: 127px}]
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
+
+chosen = frame : needsYouScreens.companionTaskItemChosen {
+  left: 1560px,
+  top: 80px,
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      conversationStream {
+        item {
+          footer {
+            actions {
+              submit {
+                connections: [
+                  {target: answered, label: "Submit", route: [{x: -228px}]}
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+answered = frame : needsYouScreens.companionTaskItemAnswered {
+  left: 2800px,
+  top: 80px
+}
+
+// Answer from the right drawer.
+itemList = frame : needsYouScreens.companionDrawerBotItems {
+  left: 320px,
+  top: 952px,
+
+  itemList {
+    list {
+      needsYouGroup {
+        i1 {
+          connections: [
+            {target: itemNeedsYou, label: "Open item", route: [{x: -86px}]}
+          ]
+        }
+      }
+
+      progressGroup {
+        i3 {
+          connections: [
+            {
+              target: itemProgress,
+              label: "Open item",
+              route: [{x: -364px}, {y: 371px}, {x: 168px}]
+            }
+          ]
+        }
+      }
+    }
+  }
+}
+
+itemNeedsYou = frame : itemDetailBlocks.rightDrawerItemNeedsYou {
+  left: 1700px,
+  top: 952px
+}
+
+itemProgress = frame : itemDetailBlocks.rightDrawerItemProgress {
+  left: 2208px,
+  top: 952px
+}
+
+allItems = frame : itemListBlocks.rightDrawerItemsAll {
+  doc: "All adds done and cancelled items.",
+  left: 2716px,
+  top: 952px
+}
+
+searchItems = frame : itemListBlocks.rightDrawerItemsSearch {
+  left: 3224px,
+  top: 952px
+}
+
+noItems = frame : itemListBlocks.rightDrawerItemsEmpty {
+  left: 3732px,
+  top: 952px
+}

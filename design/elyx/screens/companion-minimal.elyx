@@ -2,9 +2,7 @@ import "tokens/colors.elyx" as colorTokens
 import "tokens/lengths.elyx" as lengthTokens
 import "blocks/sheet-header.elyx" as headerBlock
 import "controls/badge.elyx" as badges
-import "resources/assets/claude.svg" as claudeIcon
 import "controls/glass.elyx" as glass
-import "controls/sidebar-subrow.elyx" as subrows
 import "resources/assets/activity.svg" as watch
 import "blocks/message-cards.elyx" as messages
 import "blocks/activity-stack.elyx" as activity
@@ -12,44 +10,18 @@ import "blocks/composer.elyx" as composerBlock
 import "blocks/harness-menu.elyx" as harness
 import "blocks/new-task-panel.elyx" as add
 import "blocks/terminal-follow.elyx" as terminalBlock
-import "blocks/sidebar.elyx" as sidebarBlock
 import "blocks/icon-rail.elyx" as railBlock
-import "blocks/decision-cards.elyx" as cards
+import "blocks/window-shell.elyx" as shell
 
-@variants(companionBotOwnStatus, minimalCompanionHoverBot, minimalUsageOverflow)
-export minimalCompanionZen = frame {
+@variants(minimalCompanionHoverBot)
+export minimalCompanionZen = frame : shell.windowShellMinimal {
   doc: "Toggle the sidebar with Control–Command–S. The rail is 36 pt and the chat grows to 684 pt. The toggle keeps its place in the bottom-left corner.",
   left: 320px,
   top: 80px,
-  width: lengthTokens.size.window-minimal-w,
-  height: lengthTokens.size.window-h,
-  layout: {grid: {columns: [36px, 1fr], rows: 1fr}},
-  border: {
-    color: colorTokens.border.shell-outer,
-    width: 0.5px,
-    position: .outside
-  },
-  shadow: [
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: colorTokens.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 16px
-      }
-    }
+  overrides: [
+    insert(leftRail, after = shell.windowShell.windowMaterial),
+    insert(sheetInsetWrapper, after = leftRail)
   ],
-  corner-radius: lengthTokens.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, leftRail, sheetInsetWrapper],
 
   leftRail = frame : railBlock.iconRailBots {}
 
@@ -121,23 +93,11 @@ export minimalCompanionZen = frame {
       }
     }
   }
-
-  windowMaterial = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: lengthTokens.size.rail-w,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].sides: [.top, .bottom, .left],
-    border[1].color: colorTokens.border.glass-edge,
-    border[1].sides: .right,
-    border[1].width: lengthTokens.size.hairline
-  }
 }
 
 export minimalCompanionHoverBot = frame : minimalCompanionZen {
   doc: "Click a Bot to open its Main Chat. Hover or focus it to list its side chats. The Main Chat and Workers are not listed.",
-  left: 3500px,
+  left: 1380px,
   top: 80px,
   overrides: [
     insert(hoverPopupBot, after = minimalCompanionZen.sheetInsetWrapper)
@@ -154,8 +114,8 @@ export minimalCompanionHoverBot = frame : minimalCompanionZen {
 @variants(minimalCompanionCreateProject, minimalCompanionCreateLocked)
 export minimalCompanionHoverProjects = frame : minimalCompanionZen {
   doc: "Hover the project, then the plus beside feat/notch. The list and the launch panel float over the conversation without moving it.",
-  left: 1380px,
-  top: 80px,
+  left: 320px,
+  top: 896px,
   overrides: [
     insert(hoverPopupLevel1, after = minimalCompanionZen.sheetInsetWrapper),
     insert(hoverPopupLevel2, after = hoverPopupLevel1)
@@ -243,8 +203,8 @@ export minimalCompanionHoverProjects = frame : minimalCompanionZen {
 @variants(minimalCompanionCreateTerminal)
 export minimalCompanionHoverTerm = frame : minimalCompanionZen {
   doc: "Open lab-1 from the rail to switch terminals. Active terminals have no activity dot.",
-  left: 2440px,
-  top: 80px,
+  left: 320px,
+  top: 1712px,
   overrides: [
     insert(hoverPopupHost, after = minimalCompanionZen.sheetInsetWrapper)
   ],
@@ -302,22 +262,14 @@ export minimalCompanionCreateBot = frame : minimalCompanionZen {
     hoverPath: "diagonal safe triangle",
     lock: "input focused"
   },
-  left: 320px,
-  top: 896px,
+  left: 4560px,
+  top: 80px,
   overrides: [insert(create, after = minimalCompanionZen.sheetInsetWrapper)],
 
   leftRail {
     level1Stack {
-      addBtn {
-        fill[0].color: colorTokens.surface.lens-active,
-        border[0].color: colorTokens.accent.primary-border,
-
-        glyph {
-          fill[0].color: colorTokens.ink.primary
-        }
-
-        border[0].width: lengthTokens.size.hairline
-      }
+      @with-variant(railBlock.railAddButtonOpen)
+      addBtn {}
     }
   }
 
@@ -325,107 +277,7 @@ export minimalCompanionCreateBot = frame : minimalCompanionZen {
     doc: .nil,
     left: 40px,
     top: 294px,
-    ignore-stack: .true,
-
-    kindSeg {
-      second {
-        connections[0].target: minimalCompanionNewChat,
-        connections[0].label: "New Chat"
-      }
-    }
-
-    form {
-      settings {
-        choices {
-          agentGrid {
-            claude {
-              connections[0].target: minimalCompanionBotAgent,
-              connections[0].label: "Claude"
-            }
-
-            more {
-              connections[0].target: minimalCompanionAgents,
-              connections[0].label: "All Agents"
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-export minimalCompanionNewChat = frame : minimalCompanionCreateBot {
-  doc: "New Chat lists existing Bots. A click or Return starts a chat with the chosen Bot.",
-  left: 4560px,
-  top: 896px,
-
-  @with-variant(add.botCreateChats)
-  create {}
-}
-
-export minimalCompanionBotAgent = frame : minimalCompanionCreateBot {
-  doc: "The compact Bot form grows to fit the selected agent’s options. Return submits a valid name.",
-  left: 4560px,
-  top: 80px,
-
-  @with-variant(add.botCreateAgent)
-  create {
-    form {
-      settings {
-        choices {
-          agentGrid {
-            more {
-              connections[0].target: minimalCompanionAgentsClaude
-            }
-          }
-        }
-      }
-    }
-
-    top: 284px
-  }
-}
-
-export minimalCompanionAgents = frame : minimalCompanionCreateBot {
-  doc: "Use the New Bot catalog at the width of the rail popover. Escape returns to the compact draft.",
-  left: 5620px,
-  top: 896px,
-  overrides: [
-    insert(picker, after = minimalCompanionZen.sheetInsetWrapper),
-    remove(minimalCompanionCreateBot.create)
-  ],
-
-  picker = frame : add.newBotAgentPicker {
-    doc: .nil,
-    left: 40px,
-    top: 228px,
-    width: 288px,
-    ignore-stack: .true,
-    padding-top: 12px,
-    padding-left: 12px,
-    padding-bottom: 12px,
-    padding-right: 12px,
-
-    header {
-      backBtn {
-        connections[0].target: minimalCompanionCreateBot,
-        connections[0].label: "Back"
-      }
-    }
-  }
-}
-
-export minimalCompanionAgentsClaude = frame : minimalCompanionAgents {
-  left: 5620px,
-  top: 80px,
-
-  @with-variant(add.newBotPickerClaude)
-  picker {
-    header {
-      backBtn {
-        connections[0].target: minimalCompanionBotAgent
-      }
-    }
+    ignore-stack: .true
   }
 }
 
@@ -449,16 +301,8 @@ export minimalCompanionCreateProject = frame : minimalCompanionHoverProjects {
 
   leftRail {
     level1Stack {
-      addBtn {
-        border[0].color: colorTokens.accent.primary-border,
-        fill[0].color: colorTokens.surface.lens-active,
-
-        glyph {
-          fill[0].color: colorTokens.ink.primary
-        }
-
-        border[0].width: lengthTokens.size.hairline
-      }
+      @with-variant(railBlock.railAddButtonOpen)
+      addBtn {}
     }
   }
 
@@ -472,7 +316,7 @@ export minimalCompanionCreateProject = frame : minimalCompanionHoverProjects {
 export minimalCompanionCreateLocked = frame : minimalCompanionHoverProjects {
   doc: "Branch has focus, so the panel is locked. The pointer can leave without closing it. Esc or an outside click closes it.",
   meta: {dismiss: "Esc or outside click", locked: .true, scope: "project"},
-  left: 3500px,
+  left: 2440px,
   top: 896px,
   overrides: [
     insert(create, after = minimalCompanionZen.sheetInsetWrapper),
@@ -482,16 +326,8 @@ export minimalCompanionCreateLocked = frame : minimalCompanionHoverProjects {
 
   leftRail {
     level1Stack {
-      addBtn {
-        border[0].color: colorTokens.accent.primary-border,
-        fill[0].color: colorTokens.surface.lens-active,
-
-        glyph {
-          fill[0].color: colorTokens.ink.primary
-        }
-
-        border[0].width: lengthTokens.size.hairline
-      }
+      @with-variant(railBlock.railAddButtonOpen)
+      addBtn {}
     }
   }
 
@@ -515,8 +351,8 @@ export minimalCompanionCreateTerminal = frame : minimalCompanionHoverTerm {
     hoverPath: "diagonal safe triangle",
     lock: "input focused"
   },
-  left: 2440px,
-  top: 896px,
+  left: 1380px,
+  top: 1712px,
   overrides: [
     insert(create, after = minimalCompanionZen.sheetInsetWrapper),
     remove(minimalCompanionHoverTerm.hoverPopupHost)
@@ -524,526 +360,16 @@ export minimalCompanionCreateTerminal = frame : minimalCompanionHoverTerm {
 
   leftRail {
     level1Stack {
-      addBtn {
-        border[0].color: colorTokens.accent.primary-border,
-        fill[0].color: colorTokens.surface.lens-active,
-
-        glyph {
-          fill[0].color: colorTokens.ink.primary
-        }
-
-        border[0].width: lengthTokens.size.hairline
-      }
+      @with-variant(railBlock.railAddButtonOpen)
+      addBtn {}
     }
   }
 
-  create = frame : add.sshHostPickerPopover {
+  create = frame : add.sshHostPickerRest {
+    doc: .nil,
     left: 40px,
     top: 236px,
-    ignore-stack: .true,
-
-    searchBar {
-      searchSurface {
-        border[0].color: colorTokens.border.strong,
-        border[0].width: lengthTokens.size.hairline
-      }
-
-      queryCluster {
-        caret {
-          display: .none
-        }
-      }
-    }
-  }
-}
-
-// Workers never mark a Bot. They show in the header count, in the history and in their own views.
-@variants(companionMiraApproval, companionIrisQuestion, companionItemQuestion)
-export companionBotOwnStatus = frame : minimalCompanionZen {
-  doc: "Two workers wait and none runs, so the header shows no count. Their cards ask and open them. The sidebar stays unmarked, because workers never change a Bot’s own mark.",
-  meta: {needsYou: 2, running: 0, turnWorking: .false, workers: 2},
-  left: 320px,
-  top: 1712px,
-  width: lengthTokens.size.window-w,
-  layout.grid.columns: [240px, 1fr],
-  overrides: [
-    insert(leftSidebar, after = minimalCompanionZen.windowMaterial),
-    remove(minimalCompanionZen.leftRail)
-  ],
-
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        @with-variant(composerBlock.composerIdle)
-        activeComposer {}
-      }
-
-      conversationStream {
-        overrides: [
-          insert(
-            mira,
-            after = minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
-          ),
-          insert(iris, after = mira)
-        ],
-
-        liquidStream {
-          activeRevealLine {
-            display: .none
-          }
-
-          settledLine {
-            contents: "The snapshots and the scroll check are waiting for your answers."
-          }
-        }
-
-        @with-variant(activity.activityStack)
-        trail {}
-
-        msgUser {
-          bubble {
-            msgText {
-              contents: "Check transcript scrolling and update the snapshots."
-            }
-          }
-        }
-      }
-
-      sheetTopBar {
-        actionCluster {
-          workersTrigger {
-            display: .none
-          }
-        }
-      }
-    }
-  }
-
-  windowMaterial {
-    width: lengthTokens.size.sidebar-w
-  }
-
-  leftSidebar = frame : sidebarBlock.sidebarBotsIdle {}
-
-  mira = frame : messages.dispatchQuestion {
-    doc: .nil,
-    meta: {
-      card: "agent-start",
-      dispatchId: "snapshots",
-      pendingQuestion: .true,
-      source: "sessionWorkers",
-      state: "working"
-    },
-    width: 100%,
-
-    header {
-      avatar {
-        glyph {
-          contents: claudeIcon
-        }
-      }
-
-      name {
-        contents: "Mira"
-      }
-    }
-
-    task {
-      contents: "Update the transcript snapshots."
-    }
-
-    progress {
-      contents: "Can I write the new snapshots?"
-    }
-  }
-
-  iris = frame : messages.dispatchQuestion {
-    doc: .nil,
-    meta: {
-      card: "agent-start",
-      dispatchId: "scrolling",
-      pendingQuestion: .true,
-      source: "sessionWorkers",
-      state: "working"
-    },
-    width: 100%,
-
-    header {
-      name {
-        contents: "Iris"
-      }
-    }
-
-    task {
-      contents: "Check transcript scrolling."
-    }
-
-    progress {
-      contents: "Which branch should I use?"
-    }
-  }
-}
-
-export companionMiraApproval = frame : companionBotOwnStatus {
-  doc: "Mira’s own chat, opened from its dispatch card. The permission is answered here. The sidebar keeps the parent chat selected and Back returns to it.",
-  left: 1520px,
-  top: 1712px,
-
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        @with-variant(composerBlock.composerWaiting)
-        activeComposer {
-          composerBlock.composerIdle.inputBox {
-            toolbarRow {
-              leftTools {
-                @with-variant(harness.harnessControlClaude)
-                harnessBtn {}
-              }
-            }
-          }
-        }
-      }
-
-      conversationStream {
-        overrides: [
-          insert(
-            request,
-            after = minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
-          )
-        ],
-
-        iris {
-          display: .none
-        }
-
-        mira {
-          display: .none
-        }
-
-        msgUser {
-          display: .none
-        }
-
-        liquidStream {
-          settledLine {
-            contents: "The new transcript image is ready to save."
-          }
-        }
-      }
-
-      @with-variant(headerBlock.sheetHeaderWorker)
-      sheetTopBar {
-        titleCluster {
-          headerBlock.sheetHeaderWorker.workerBadge {
-            glyph {
-              contents: claudeIcon
-            }
-
-            identity {
-              contents: "Mira · Claude"
-            }
-          }
-
-          sessionCluster {
-            sessionTitle {
-              contents: "Update snapshots"
-            }
-          }
-        }
-      }
-    }
-  }
-
-  request = frame : cards.approvalCard {
-    doc: .nil,
-    width: 100%,
-
-    footer {
-      actions {
-        always {
-          display: .none
-        }
-
-        never {
-          display: .none
-        }
-      }
-    }
-
-    command {
-      line1 {
-        contents: "Write Tests/ForcasTests/Snapshots/Transcript.png"
-      }
-
-      line2 {
-        contents: "Forcas · main"
-      }
-    }
-
-    heading {
-      prompt {
-        contents: "Replace the saved transcript image for the scroll test."
-      }
-
-      top {
-        name {
-          title {
-            contents: "Allow writing snapshots?"
-          }
-        }
-      }
-    }
-  }
-}
-
-export companionIrisQuestion = frame : companionBotOwnStatus {
-  doc: "Iris asks a free-text question in its own chat. The answer stays with this request and never enters the parent draft.",
-  left: 2720px,
-  top: 1712px,
-
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        @with-variant(composerBlock.composerWaiting)
-        activeComposer {}
-      }
-
-      conversationStream {
-        overrides: [
-          insert(
-            request,
-            after = minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
-          )
-        ],
-
-        iris {
-          display: .none
-        }
-
-        mira {
-          display: .none
-        }
-
-        msgUser {
-          display: .none
-        }
-
-        liquidStream {
-          settledLine {
-            contents: "Two branches change this file."
-          }
-        }
-      }
-
-      @with-variant(headerBlock.sheetHeaderWorker)
-      sheetTopBar {
-        titleCluster {
-          sessionCluster {
-            sessionTitle {
-              contents: "Check transcript scrolling"
-            }
-          }
-
-          headerBlock.sheetHeaderWorker.workerBadge {
-            identity {
-              contents: "Iris · Codex"
-            }
-          }
-        }
-      }
-    }
-  }
-
-  request = frame : cards.askQuestionFreeText {
-    doc: .nil,
-    width: 100%,
-
-    footer {
-      actions {
-        back {
-          display: .none
-        }
-
-        skip {
-          display: .none
-        }
-      }
-
-      hint {
-        words {
-          contents: ""
-        }
-      }
-    }
-
-    heading {
-      top {
-        name {
-          title {
-            contents: "Which branch should I use?"
-          }
-        }
-      }
-    }
-
-    options {
-      reply {
-        words {
-          answer {
-            contents: "feat/transcript"
-          }
-        }
-      }
-    }
-  }
-}
-
-export companionItemQuestion = frame : companionBotOwnStatus {
-  doc: "A task item belongs to the Bot itself, so its row and chat show Needs You. It is answered here without leaving Forcas.",
-  meta: {card: "bot-item-note", item: 42, needsYou: 1, turnWorking: .false},
-  left: 3920px,
-  top: 1712px,
-
-  sheetInsetWrapper {
-    insetPaperSheet {
-      composerDock {
-        @with-variant(composerBlock.composerWaiting)
-        activeComposer {}
-      }
-
-      conversationStream {
-        overrides: [
-          insert(
-            request,
-            after = minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
-          )
-        ],
-
-        liquidStream {
-          display: .none
-        }
-
-        iris {
-          display: .none
-        }
-
-        mira {
-          display: .none
-        }
-
-        msgUser {
-          bubble {
-            msgText {
-              contents: "Set up review access for the release."
-            }
-          }
-        }
-      }
-
-      @with-variant(headerBlock.sheetHeaderBotQuiet)
-      sheetTopBar {
-        titleCluster {
-          sessionCluster {
-            sessionTitle {
-              contents: "Review access"
-            }
-          }
-        }
-      }
-    }
-  }
-
-  @with-variant(sidebarBlock.sidebarBotsNeedsYou)
-  leftSidebar {
-    navScroll {
-      botsList {
-        botForcass {
-          chatsRailWrap {
-            chatsRail {
-              overrides: [
-                insert(
-                  itemChat,
-                  after = sidebarBlock.sidebarBots.navScroll.botsList.botForcass.chatsRailWrap.chatsRail.chat1
-                )
-              ],
-
-              @with-variant(subrows.botChatRow)
-              chat1 {}
-            }
-          }
-        }
-      }
-    }
-  }
-
-  itemChat = frame : subrows.botChatRowSelectedNeedsYou {
-    width: 100%,
-
-    chatTitle {
-      contents: "Review access"
-    }
-  }
-
-  request = frame : cards.taskItemCard {
-    doc: .nil,
-    width: 100%,
-
-    heading {
-      prompt {
-        contents: "Who can approve a release?"
-      }
-
-      top {
-        name {
-          number {
-            contents: "#42"
-          }
-
-          title {
-            contents: "Review access"
-          }
-        }
-      }
-    }
-
-    options {
-      o1 {
-        words {
-          detail {
-            contents: "Three people"
-          }
-
-          label {
-            contents: "Release team"
-          }
-        }
-      }
-
-      o2 {
-        words {
-          detail {
-            contents: "Eleven people"
-          }
-
-          label {
-            contents: "Everyone on the project"
-          }
-        }
-      }
-
-      o3 {
-        words {
-          detail {
-            contents: "Ask each time"
-          }
-
-          label {
-            contents: "Only me"
-          }
-        }
-      }
-    }
+    ignore-stack: .true
   }
 }
 
@@ -1051,8 +377,8 @@ export companionItemQuestion = frame : companionBotOwnStatus {
 export minimalCompanionMainChat = frame : minimalCompanionZen {
   doc: "Click the avatar, or the popup header, to open the Main Chat. The header carries the selection and only side chats follow it.",
   meta: {chat: "main", click: "Bot avatar or popup header", sideChats: 3},
-  left: 320px,
-  top: 2528px,
+  left: 2440px,
+  top: 80px,
   overrides: [insert(chats, after = minimalCompanionZen.sheetInsetWrapper)],
 
   sheetInsetWrapper {
@@ -1117,8 +443,8 @@ export minimalCompanionMainChat = frame : minimalCompanionZen {
 export minimalCompanionMainOnly = frame : minimalCompanionZen {
   doc: "infra-watch has no side chats, so its popup is only the Bot’s name and +.",
   meta: {chat: "main", click: "Bot avatar or popup header", sideChats: 0},
-  left: 1380px,
-  top: 2528px,
+  left: 3500px,
+  top: 80px,
   overrides: [insert(chats, after = minimalCompanionZen.sheetInsetWrapper)],
 
   sheetInsetWrapper {
@@ -1156,16 +482,10 @@ export minimalCompanionMainOnly = frame : minimalCompanionZen {
         titleCluster {
           botBadge {
             bIco {
+              @with-variant(badges.avatarTile)
               avatarBg {
-                fill[0].color: colorTokens.surface.shell-hover,
-
                 leadingIcon {
-                  fill[0].color: colorTokens.ink.secondary,
                   contents: watch
-                }
-
-                tileEdge {
-                  border[0].color: colorTokens.border.subtle
                 }
               }
             }
@@ -1220,72 +540,6 @@ export minimalCompanionMainOnly = frame : minimalCompanionZen {
     popHeader {
       selection {
         display: .visible
-      }
-    }
-  }
-}
-
-@variants(minimalUsageMidScroll)
-export minimalUsageOverflow = frame : minimalCompanionZen {
-  doc: "Scroll down for more accounts. Fade the top edge once earlier readings move out of view.",
-  left: 2440px,
-  top: 2528px,
-
-  leftRail {
-    bottomActions {
-      usageViewport {
-        maskGroup {
-          usageStack {
-            third {
-              percent {
-                fill[0].color: colorTokens.accent.error,
-                contents: "100"
-              }
-
-              meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
-            }
-
-            fourth {
-              display: .visible
-            }
-
-            fifth {
-              display: .visible
-            }
-
-            sixth {
-              display: .visible
-            }
-          }
-
-          edgeFade {
-            display: .visible
-          }
-        }
-      }
-    }
-  }
-}
-
-minimalUsageMidScroll = frame : minimalUsageOverflow {
-  doc: "Mid-scroll with accounts above and below the viewport.",
-  left: 3500px,
-  top: 2528px,
-
-  leftRail {
-    bottomActions {
-      usageViewport {
-        maskGroup {
-          usageStack {
-            layout.stack.justify-content: .center,
-            padding-top: 28px,
-            padding-bottom: 0px
-          }
-
-          topFade {
-            display: .visible
-          }
-        }
       }
     }
   }

@@ -464,7 +464,7 @@ export commandPalette = frame {
   }
 }
 
-commandPaletteHosts = frame : commandPalette {
+export commandPaletteHosts = frame : commandPalette {
   doc: "Omit empty groups. A terminal has no activity mark.",
   left: 1168px,
   top: 56px,
@@ -512,7 +512,7 @@ commandPaletteHosts = frame : commandPalette {
   }
 }
 
-commandPaletteEmpty = frame : commandPalette {
+export commandPaletteEmpty = frame : commandPalette {
   doc: "No matching destinations. Hide host details when no hosts are connected.",
   left: 304px,
   top: 536px,

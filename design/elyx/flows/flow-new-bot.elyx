@@ -1,0 +1,193 @@
+import "screens/companion-bot-add.elyx" as newBotScreens
+import "screens/companion-main.elyx" as mainScreens
+import "screens/companion-minimal.elyx" as minimalScreens
+import "blocks/new-task-panel.elyx" as panelBlocks
+
+file {
+  draw-connections: .true
+}
+
+// New Bot. One dialog from the toolbar, the same fields in the minimal rail.
+// Pictures continue in flow-bot-avatar.
+// Name it and create it.
+bots = frame : mainScreens.companionMain {
+  doc: "Start here with + Bot.",
+  left: 320px,
+  top: 80px,
+
+  leftSidebar {
+    topChrome {
+      addTopPill {
+        connections: [
+          {target: newBot, label: "+ Bot", route: [{y: -209px}, {x: 71px}]}
+        ]
+      }
+    }
+  }
+}
+
+newBot = frame : newBotScreens.companionCreateBot {
+  left: 1560px,
+  top: 80px,
+  connections: [{target: named, label: "Type a name"}]
+}
+
+named = frame : panelBlocks.createBotNamed {
+  doc: "The picture beside Name continues in flow-bot-avatar.",
+  left: 2800px,
+  top: 80px,
+
+  actions {
+    createBtn {
+      connections: [
+        {target: creating, label: "Create Bot", route: [{x: -111px}]}
+      ]
+    }
+  }
+
+  form {
+    hostField {
+      connections: [
+        {target: hosts, label: "Host", route: [{x: 1040px}, {y: 203px}]}
+      ]
+    }
+  }
+}
+
+creating = frame : panelBlocks.createBotBusy {
+  left: 3560px,
+  top: 80px,
+  connections: [
+    {target: created, label: "Host accepts"},
+    {target: failed, label: "Host refuses"}
+  ]
+}
+
+failed = frame : panelBlocks.createBotFailed {
+  doc: "Nothing in the draft is lost.",
+  left: 3560px,
+  top: 464px
+}
+
+created = frame : newBotScreens.companionBotCreated {
+  left: 4320px,
+  top: 80px
+}
+
+// Choose the host.
+hosts = frame : panelBlocks.createBotHosts {
+  left: 320px,
+  top: 1000px,
+  connections: [{target: remote, label: "Pick lab-1"}]
+}
+
+remote = frame : panelBlocks.createBotRemote {
+  left: 1024px,
+  top: 1000px,
+
+  form {
+    settings {
+      connections: [
+        {target: remoteAgents, label: "All Agents", route: [{x: -76px}]}
+      ]
+    }
+  }
+}
+
+remoteAgents = frame : panelBlocks.newBotPickerRemote {
+  doc: "Agents come from the chosen host.",
+  left: 1728px,
+  top: 1000px
+}
+
+// Choose the agent. Model and effort follow in place.
+claude = frame : panelBlocks.createBotSonnet {
+  doc: "Claude opens with its last model.",
+  left: 320px,
+  top: 1596px,
+
+  form {
+    settings {
+      config {
+        modelRow {
+          connections: [{target: models, label: "Model", route: [{x: -76px}]}]
+        }
+      }
+    }
+  }
+}
+
+models = frame : panelBlocks.createBotModels {
+  left: 1024px,
+  top: 1596px,
+  connections: [
+    {target: opusMedium, label: "Pick Opus"},
+    {target: haiku, label: "Pick Haiku", route: [{x: -76px}]}
+  ]
+}
+
+opusMedium = frame : panelBlocks.createBotMedium {
+  left: 1728px,
+  top: 1596px,
+  connections: [{target: opusHigh, label: "High"}]
+}
+
+haiku = frame : panelBlocks.createBotNoEffort {
+  left: 1728px,
+  top: 2088px
+}
+
+opusHigh = frame : panelBlocks.createBotAgent {
+  left: 2432px,
+  top: 1596px
+}
+
+codex = frame : panelBlocks.createBotCodex {
+  left: 3136px,
+  top: 1596px
+}
+
+// All agents.
+allAgents = frame : panelBlocks.newBotAgentPicker {
+  left: 320px,
+  top: 2664px,
+
+  searchBar {
+    connections: [{target: searchAgents, label: "Search", route: [{x: -76px}]}]
+  }
+}
+
+searchAgents = frame : panelBlocks.newBotPickerSearch {
+  left: 1024px,
+  top: 2664px,
+  connections: [{target: otherAgent, label: "Pick OpenCode"}]
+}
+
+otherAgent = frame : panelBlocks.createBotOther {
+  doc: "An agent outside the two shortcuts takes the All Agents place.",
+  left: 1728px,
+  top: 2664px
+}
+
+currentAgent = frame : panelBlocks.newBotPickerClaude {
+  doc: "Opened again, the list marks the current agent.",
+  left: 2432px,
+  top: 2664px
+}
+
+// From the minimal rail.
+railNew = frame : minimalScreens.minimalCompanionCreateBot {
+  left: 320px,
+  top: 3300px,
+  connections: [{target: railAgent, label: "Pick an agent"}]
+}
+
+railAgent = frame : panelBlocks.botCreateAgent {
+  left: 1360px,
+  top: 3300px
+}
+
+railChats = frame : panelBlocks.botCreateChats {
+  left: 1968px,
+  top: 3300px
+}

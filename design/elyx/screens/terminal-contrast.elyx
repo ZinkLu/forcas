@@ -1,6 +1,5 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "controls/badge.elyx" as badges
 import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "blocks/new-task-panel.elyx" as add
@@ -11,71 +10,82 @@ import "blocks/sheet-header.elyx" as headers
 import "blocks/workers-popover.elyx" as workers
 import "blocks/ports-popover.elyx" as ports
 import "screens/companion-workers.elyx" as workerScreens
+import "screens/companion-minimal.elyx" as minimal
+import "blocks/icon-rail.elyx" as rail
+import "blocks/terminal-follow.elyx" as terminals
 
 // Acceptance boards for panels that float over the terminal, white Tango Light in the first row and the dark canvas
 // in the second. The panel fill is 94% opaque, so the terminal cannot shift the text. Each board names its own appearance.
 @with-context(appearance)
-export overTerminalLaunch = frame : terminal.terminalMinimalProjectRunning {
+export overTerminalLaunch = frame : overTerminalProjects {
   doc: "The launch panel opens from + in Projects, over the terminal beside the 36 pt rail.",
-  meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
   left: 320px,
   top: 80px,
   overrides: [
-    insert(create, after = terminal.terminalMinimalProjectRunning.popup)
+    insert(create, after = minimal.minimalCompanionZen.sheetInsetWrapper),
+    remove(minimal.minimalCompanionHoverProjects.hoverPopupLevel2),
+    remove(minimal.minimalCompanionHoverProjects.hoverPopupLevel1)
   ],
 
   leftRail {
     level1Stack {
-      addBtn {
-        border[0].color: c.accent.primary-border,
-        fill[0].color: c.surface.lens-active,
-
-        glyph {
-          fill[0].color: c.ink.primary
-        }
-
-        border[0].width: l.size.hairline
-      }
-
-      projOrca {
-        @with-variant(badges.avatarRailWorking)
-        avatarBox {}
-      }
-
-      projFireside {
-        @with-variant(badges.avatarRailUnread)
-        avatarBox {}
-      }
-
-      projForcasHover {
-        @with-variant(badges.avatarRailNeedsYou)
-        avatarBox {}
-      }
+      @with-variant(rail.railAddButtonOpen)
+      addBtn {}
     }
-  }
-
-  popup {
-    display: .none
   }
 
   create = frame : add.launchRail {
     left: 40px,
-    top: 236px,
+    top: 196px,
     ignore-stack: .true
   }
 }
 
 @with-context(appearance)
-export overTerminalProjects = frame : terminal.terminalMinimalProjectRunning {
+export overTerminalProjects = frame : minimal.minimalCompanionHoverProjects {
   doc: "The project list and the worktree launch panel both float over the terminal.",
   meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
   left: 1380px,
   top: 80px,
-  overrides: [
-    insert(create, after = terminal.terminalMinimalProjectRunning.popup)
-  ],
 
-  popup {
+  sheetInsetWrapper {
+    insetPaperSheet {
+      overrides: [
+        insert(pty, after = minimal.minimalCompanionHoverProjects.projectTopBar),
+        remove(
+          minimal.minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.composerDock
+        ),
+        remove(
+          minimal.minimalCompanionZen.sheetInsetWrapper.insetPaperSheet.conversationStream
+        )
+      ],
+      fill[0].color: c.terminal.bg,
+      layout.grid.rows: [44px, 1fr],
+
+      @with-variant(headers.sheetHeaderWorktreeTerminal)
+      projectTopBar {}
+    }
+  }
+
+  // The list selects the terminal shown behind it and keeps every status mark.
+  @with-variant(rail.railPopupProjectRunning)
+  hoverPopupLevel1 {
+    wtMainBlock {
+      col {
+        rowAgent {
+          statusWrap {
+            display: .visible
+          }
+        }
+
+        rowCodex {
+          statusWrap {
+            display: .visible
+          }
+        }
+      }
+    }
+
     wtNotchBlock {
       col {
         rowMotion {
@@ -85,94 +95,35 @@ export overTerminalProjects = frame : terminal.terminalMinimalProjectRunning {
         }
       }
     }
-
-    wtMainBlock {
-      col {
-        rowCodex {
-          statusWrap {
-            display: .visible
-          }
-        }
-
-        rowAgent {
-          statusWrap {
-            display: .visible
-          }
-        }
-      }
-    }
   }
 
-  leftRail {
-    level1Stack {
-      projOrca {
-        @with-variant(badges.avatarRailWorking)
-        avatarBox {}
-      }
-
-      projFireside {
-        @with-variant(badges.avatarRailUnread)
-        avatarBox {}
-      }
-
-      projForcasHover {
-        @with-variant(badges.avatarRailNeedsYou)
-        avatarBox {}
-      }
-    }
-  }
-
-  create = frame : add.launchWorktree {
-    left: 292px,
-    top: 316px,
-    ignore-stack: .true
+  pty = frame : terminals.terminalTest {
+    doc: .nil,
+    width: 100%,
+    height: 100%
   }
 }
 
 @with-context(appearance)
-export overTerminalHosts = frame : terminal.terminalMinimalHostRunning {
+export overTerminalHosts = frame : minimal.minimalCompanionCreateTerminal {
   doc: "The host picker opens from + in Term.",
   meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
   left: 2440px,
   top: 80px,
-  connections[0]: .nil,
-  overrides: [insert(create, after = terminal.terminalMinimalHostRunning.popup)],
 
-  leftRail {
-    level1Stack {
-      addBtn {
-        fill[0].color: c.surface.lens-active,
-        border[0].color: c.accent.primary-border,
-
-        glyph {
-          fill[0].color: c.ink.primary
-        }
-
-        border[0].width: l.size.hairline
-      }
-    }
-  }
-
-  popup {
-    display: .none
-  }
-
-  create = frame : add.sshHostPickerPopover {
-    left: 40px,
-    top: 236px,
-    ignore-stack: .true
-  }
+  @with-variant(add.sshHostPickerPopover)
+  create {}
 }
 
 @with-context(appearance)
-export overTerminalUsage = frame : terminal.terminalMinimalHostRunning {
+export overTerminalUsage = frame : minimal.minimalCompanionHoverTerm {
   doc: "The usage tooltip opens beside the usage capsule on the rail.",
   meta: {contrast: "4.5:1 or higher for every label", panelOpacity: 0.94},
   left: 3500px,
   top: 80px,
-  connections[0]: .nil,
   overrides: [
-    insert(tooltip, after = terminal.terminalMinimalHostRunning.popup)
+    insert(tooltip, after = minimal.minimalCompanionZen.sheetInsetWrapper),
+    remove(minimal.minimalCompanionHoverTerm.hoverPopupHost)
   ],
 
   leftRail {
@@ -182,10 +133,6 @@ export overTerminalUsage = frame : terminal.terminalMinimalHostRunning {
         border[0].color: c.accent.primary-border
       }
     }
-  }
-
-  popup {
-    display: .none
   }
 
   tooltip = frame : subs.usageTooltip {

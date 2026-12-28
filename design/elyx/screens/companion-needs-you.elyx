@@ -1,9 +1,5 @@
 import "screens/companion-workers.elyx" as workerScreens
 import "tokens/colors.elyx" as c
-import "tokens/lengths.elyx" as l
-import "tokens/numbers.elyx" as n
-import "tokens/fonts.elyx" as f
-import "controls/glass.elyx" as glass
 import "resources/assets/terminal.svg" as runIcon
 import "screens/companion-main.elyx" as main
 import "blocks/sidebar.elyx" as sidebarBlock
@@ -16,245 +12,161 @@ import "blocks/composer.elyx" as composerBlock
 import "blocks/worker-approvals.elyx" as decisions
 import "blocks/ports-popover.elyx" as portsBlock
 import "blocks/decision-cards.elyx" as cards
+import "blocks/bot-items-drawer.elyx" as items
+import "controls/badge.elyx" as badges
 
-// Keep the shared sheet override path. The wrapper is layout only and the canvas touches all three outer edges.
 @variants(companionNeedsYouPorts)
-export companionNeedsYou = frame {
+export companionNeedsYou = frame : main.companionMain {
   doc: "A worker reports the block, then firebuddy asks for its own permission. The report and the card each close the strip above them. The request stays in the history.",
+  meta: {needsYou: 1, turnWorking: .false, workers: 0},
   left: 320px,
   top: 80px,
-  width: l.size.window-w,
-  height: l.size.window-h,
-  border: {
-    color: c.border.shell-outer,
-    width: l.size.hairline,
-    position: .outside
-  },
-  shadow: [
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 16px
+
+  leftSidebar {
+    navScroll {
+      botsList {
+        botFirebuddy {
+          chatsRailWrap {
+            chatsRail {
+              @with-variant(subrows.botChatRowSelectedNeedsYou)
+              chatNeeds {}
+            }
+          }
+        }
+
+        botForcass {
+          chatsRailWrap {
+            chatsRail {
+              chat1 {
+                selection {
+                  display: .none
+                }
+              }
+            }
+          }
+        }
       }
     }
-  ],
-  corner-radius: l.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, mainGrid, anchoredPortsPopover],
-
-  windowMaterial = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: l.size.sidebar-w,
-    height: 100%,
-    ignore-stack: .true
   }
 
-  mainGrid = frame {
-    width: 100%,
-    height: 100%,
-    layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-    children: [leftSidebar, sheetInsetWrapper],
+  sheetInsetWrapper {
+    insetPaperSheet {
+      composerDock {
+        @with-variant(composerBlock.composerWaiting)
+        activeComposer {}
 
-    leftSidebar = frame : sidebarBlock.sidebarBots {
-      navScroll {
-        botsList {
-          botFirebuddy {
-            chatsRailWrap {
-              chatsRail {
-                @with-variant(subrows.botChatRowSelectedNeedsYou)
-                chatNeeds {}
-              }
-            }
-          }
-
-          botForcass {
-            chatsRailWrap {
-              chatsRail {
-                chat1 {
-                  selection {
-                    display: .none
-                  }
-
-                  chatTitle {
-                    contents: "Transcript speed"
-                  }
-                }
-              }
-            }
-          }
+        personal {
+          display: .none
         }
       }
-    }
 
-    sheetInsetWrapper = frame {
-      width: 100%,
-      height: 100%,
-      layout: {stack: {direction: .column, align-items: .stretch}},
-      children: insetPaperSheet,
-
-      insetPaperSheet = frame {
-        width: 100%,
-        height: 100%,
-        layout: {grid: {columns: 1fr, rows: [44px, 1fr, .auto]}},
-        fill: c.surface.sheet,
-        border: {color: c.border.strong, width: l.size.hairline, sides: .left},
-        children: [sheetTopBar, conversationStream, composerDock],
-
-        sheetTopBar = frame : headerBlock.sheetHeaderBotQuiet {
-          doc: .nil,
-          width: 100%,
-
-          titleCluster {
-            botBadge {
-              bIco {
-                avatarBg {
-                  fill[0].color: opacity(c.avatar.plum, 20%),
-
-                  leadingIcon {
-                    fill[0].color: c.avatar.plum
-                  }
-
-                  tileEdge {
-                    border[0].color: opacity(c.avatar.plum, 24%)
-                  }
-                }
-              }
-
-              bName {
-                contents: "firebuddy"
-              }
-            }
-
-            sessionCluster {
-              sessionTitle {
-                contents: "Story Table merge"
-              }
-            }
-          }
-        }
-
-        conversationStream = frame {
-          meta: {earlierThreshold: 600, followThreshold: 4, latestThreshold: 48},
-          width: 100%,
-          height: 100%,
-          layout: {
-            stack: {direction: .column, justify-content: .end, item-gap: 12px}
-          },
-          overflow: .clip,
-          padding: [12px, 16px, 8px],
-          children: [
-            msgUser,
-            msgTool,
+      conversationStream {
+        overrides: [
+          insert(
             review,
-            workerResult,
+            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trail
+          ),
+          insert(
             scope,
-            approvalBlock
-          ],
+            after = main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workerResult
+          ),
+          insert(approvalBlock, after = scope),
+          remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.trailAfter
+          ),
+          remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.inlineVisualSlot
+          ),
+          remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.liquidStream
+          ),
+          remove(
+            main.companionMain.sheetInsetWrapper.insetPaperSheet.conversationStream.workingBar
+          )
+        ],
 
-          msgUser = frame : messages.userMessageRow {
-            doc: .nil,
-            width: 100%,
-
-            bubble {
-              pillMeta {
-                display: .none
-              }
-
-              msgText {
-                contents: "Merge the Story Table branch if all tests pass."
-              }
+        msgUser {
+          bubble {
+            msgText {
+              contents: "Merge the Story Table branch if all tests pass."
             }
-          }
-
-          msgTool = frame : activity.activityStack {
-            doc: .nil
-          }
-
-          review = frame : messages.pullRequestCard {
-            summary {
-              title {
-                contents: "Pull request #42"
-              }
-
-              result {
-                contents: "Open · feature/story-table",
-                font-features: []
-              }
-            }
-          }
-
-          workerResult = frame : messages.workerCallbackBlocked {
-            doc: .nil,
-            width: 100%,
-
-            bubble {
-              result {
-                subject {
-                  contents: "Merge paused"
-                }
-
-                summary {
-                  contents: "All checks passed. The merge command needs permission."
-                }
-              }
-
-              details {
-                report {
-                  contents: "The working tree is clean. No commits were created."
-                }
-              }
-            }
-          }
-
-          scope = text {
-            width: 564px,
-            fill: c.ink.primary,
-            contents: "The merge will create a commit on main.",
-            font-size: n.typeSize.body,
-            font-family: f.family.ui,
-            font-style: "Regular",
-            line-height: 1.5385,
-            vertical-align: .center
-          }
-
-          approvalBlock = frame : cards.approvalCard {
-            doc: .nil,
-            width: 564px
           }
         }
 
-        composerDock = frame {
-          width: 100%,
-          layout: {
-            stack: {direction: .column, align-items: .stretch, item-gap: 8px}
-          },
-          padding: [8px, 16px, 12px],
-          children: idleComposer,
+        @with-variant(messages.workerCallbackBlocked)
+        workerResult {
+          bubble {
+            details {
+              report {
+                contents: "The working tree is clean. No commits were created."
+              }
+            }
 
-          idleComposer = frame : composerBlock.composerWaiting {
-            width: 100%
+            result {
+              subject {
+                contents: "Merge paused"
+              }
+
+              summary {
+                contents: "All checks passed. The merge command needs permission."
+              }
+            }
+          }
+        }
+      }
+
+      @with-variant(headerBlock.sheetHeaderBotQuiet)
+      sheetTopBar {
+        titleCluster {
+          botBadge {
+            bIco {
+              @with-variant(badges.avatarTilePlum)
+              avatarBg {}
+            }
+
+            bName {
+              contents: "firebuddy"
+            }
+          }
+
+          sessionCluster {
+            sessionTitle {
+              contents: "Story Table merge"
+            }
           }
         }
       }
     }
   }
 
-  anchoredPortsPopover = frame : portsBlock.portsPopover {
+  review = frame : messages.pullRequestCard {
+    summary {
+      result {
+        contents: "Open · feature/story-table",
+        font-features: []
+      }
+
+      title {
+        contents: "Pull request #42"
+      }
+    }
+  }
+
+  scope = frame : messages.assistantMessageRow {
+    width: 564px,
+
+    detail {
+      display: .none
+    }
+
+    summary {
+      contents: "The merge will create a commit on main."
+    }
+  }
+
+  approvalBlock = frame : cards.approvalCard {
     doc: .nil,
-    top: 40px,
-    right: 16px,
-    display: .none
+    width: 564px
   }
 }
 
@@ -262,22 +174,24 @@ export companionNeedsYouPorts = frame : companionNeedsYou {
   doc: "The 344 pt Ports list drops from its segment, right edges aligned. Open, Copy and Close stay visible inline on each active row (Close is disabled for managed forwards). The pending decision stays available underneath.",
   left: 1520px,
   top: 80px,
+  overrides: [insert(ports, after = main.companionMain.sheetInsetWrapper)],
 
-  anchoredPortsPopover {
-    display: .visible
-  }
-
-  mainGrid {
-    sheetInsetWrapper {
-      insetPaperSheet {
-        sheetTopBar {
-          actionCluster {
-            @with-variant(capsule.headerCountOpen)
-            portsTrigger {}
-          }
+  sheetInsetWrapper {
+    insetPaperSheet {
+      sheetTopBar {
+        actionCluster {
+          @with-variant(capsule.headerCountOpen)
+          portsTrigger {}
         }
       }
     }
+  }
+
+  ports = frame : portsBlock.portsPopover {
+    doc: .nil,
+    top: 40px,
+    right: 16px,
+    ignore-stack: .true
   }
 }
 
@@ -363,21 +277,7 @@ export companionWorkerApprovals = frame : workerScreens.companionWorkersAttentio
   }
 
   approvals = frame : decisions.workerApprovalStack {
-    width: 100%,
-
-    queued {
-      connections[0].target: companionWorkerSwitch,
-      connections[0].label: "Review Atlas"
-    }
-
-    current {
-      actions {
-        session {
-          connections[0].target: companionWorkerSubmitting,
-          connections[0].label: "Allow for Session"
-        }
-      }
-    }
+    width: 100%
   }
 
   paired = frame : decisions.pairedServerAsk {
@@ -403,12 +303,7 @@ export companionWorkerSwitch = frame : companionWorkerApprovals {
   workerSheet {
     composerDock {
       @with-variant(decisions.workerApprovalSwitched)
-      approvals {
-        queued {
-          connections[0].target: companionWorkerApprovals,
-          connections[0].label: "Review Mira"
-        }
-      }
+      approvals {}
     }
   }
 }
@@ -422,10 +317,7 @@ export companionWorkerSubmitting = frame : companionWorkerApprovals {
     composerDock {
       approvals {
         @with-variant(decisions.workerApprovalSubmitting)
-        current {
-          connections[0].target: companionWorkerReceipt,
-          connections[0].label: "Acknowledged"
-        }
+        current {}
       }
     }
   }
@@ -447,14 +339,7 @@ export companionWorkerReceipt = frame : companionWorkerApprovals {
         }
 
         @with-variant(decisions.workerApprovalOnce)
-        current {
-          actions {
-            deny {
-              connections[0].target: workerScreens.companionWorkersCleared,
-              connections[0].label: "Deny and finish checks"
-            }
-          }
-        }
+        current {}
       }
     }
 
@@ -557,7 +442,6 @@ export companionWorkerOverflow = frame : companionWorkerApprovals {
 
         queued {
           min-height: 40px,
-          connections[0]: .nil,
 
           heading {
             status {
@@ -571,13 +455,7 @@ export companionWorkerOverflow = frame : companionWorkerApprovals {
         max-height: 168px,
 
         current {
-          min-height: 124px,
-
-          actions {
-            session {
-              connections[0]: .nil
-            }
-          }
+          min-height: 124px
         }
       }
     }
@@ -676,7 +554,12 @@ export companionWorkerOverflow = frame : companionWorkerApprovals {
 }
 
 // A Bot task item in the middle of a turn. forcass asks, keeps working on what it can and picks up the answer by itself.
-@variants(companionTaskItemChosen, companionTaskItemAnswered)
+// The item belongs to the Bot, so its row and chat both show Needs You until it is answered here.
+@variants(
+  companionTaskItemChosen,
+  companionTaskItemAnswered,
+  companionDrawerBotItems
+)
 export companionTaskItem = frame : main.companionMain {
   doc: "forcass asks through a task item and goes on with the notes. The card ends the first strip, and the next step starts a second one. The two never merge.",
   meta: {card: "bot-item-note", needsYou: 1, turnWorking: .true, workers: 0},
@@ -736,14 +619,7 @@ export companionTaskItem = frame : main.companionMain {
 
   item = frame : cards.taskItemCard {
     doc: .nil,
-    width: 100%,
-
-    options {
-      o2 {
-        connections[0].target: companionTaskItemChosen,
-        connections[0].label: "Choose"
-      }
-    }
+    width: 100%
   }
 }
 
@@ -787,15 +663,6 @@ export companionTaskItemChosen = frame : companionTaskItem {
 
         @with-variant(cards.taskItemChosen)
         item {
-          footer {
-            actions {
-              submit {
-                connections[0].target: companionTaskItemAnswered,
-                connections[0].label: "Submit"
-              }
-            }
-          }
-
           options {
             @with-variant(cards.decisionOptionSelected)
             o2 {}
@@ -901,5 +768,32 @@ export companionTaskItemAnswered = frame : companionTaskItem {
     summary {
       contents: "The notes are ready. I’ll ship once you choose."
     }
+  }
+}
+
+export companionDrawerBotItems = frame : companionTaskItem {
+  doc: "Items in the right drawer lists the Bot’s open work, Needs You first. The chat keeps its width and its card. Answering in either place settles both.",
+  left: 3920px,
+  top: 2480px,
+  width: 1080px,
+  layout.grid.columns: [240px, 1fr, 208px],
+  overrides: [insert(itemList, after = main.companionMain.sheetInsetWrapper)],
+
+  sheetInsetWrapper {
+    insetPaperSheet {
+      @with-variant(headerBlock.sheetHeaderBotFilesOpen)
+      sheetTopBar {
+        actionCluster {
+          workersTrigger {
+            display: .none
+          }
+        }
+      }
+    }
+  }
+
+  itemList = frame : items.rightDrawerItems {
+    width: 100%,
+    height: 100%
   }
 }

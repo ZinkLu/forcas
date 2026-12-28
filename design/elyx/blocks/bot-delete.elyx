@@ -1,0 +1,284 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "tokens/numbers.elyx" as n
+import "tokens/fonts.elyx" as f
+import "controls/glass.elyx" as glass
+import "controls/action-button.elyx" as buttons
+import "resources/assets/loader-circle.svg" as spinnerIcon
+import "resources/assets/alert-circle.svg" as alertIcon
+import "resources/assets/trash-2.svg" as trashIcon
+import "resources/assets/server.svg" as serverIcon
+import "resources/assets/bot.svg" as botIcon
+
+// Centered confirmation, 340 pt. The local folder stays on disk.
+@variants(deleteBotModalRemote, deleteBotModalDeleting)
+export deleteBotModal = frame {
+  doc: "Safe Bot deletion confirmation modal. Explicitly reassures that the Bot's local folder, soul, and memory remain on disk.",
+  meta: {
+    code: "Sources/Forcas/Workspace/DeleteBotDialog.swift#DeleteBotDialog",
+    defaultKey: "Esc cancels; destructive CTA never bound to Return"
+  },
+  left: 280px,
+  top: 40px,
+  width: 340px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 14px}},
+  corner-radius: l.radius.sheet,
+  corner-smoothing: 0.6,
+  padding: 16px,
+  children: [panel, identity, copyBlock, errorRow, actions],
+
+  panel = frame : glass.panelLens {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    ignore-stack: .true
+  }
+
+  identity = frame {
+    width: 100%,
+    layout: {
+      grid: {
+        columns: [36px, 1fr, .auto],
+        rows: .auto,
+        column-gap: 12px,
+        align-items: .center
+      }
+    },
+    children: [avatar, titleCol, hostChip],
+
+    avatar = frame {
+      width: 36px,
+      height: 36px,
+      fill: opacity(c.avatar.indigo, 20%),
+      border: {color: c.border.subtle, width: l.size.hairline},
+      corner-radius: 10px,
+      corner-smoothing: 0.6,
+      overflow: .clip,
+      children: art,
+
+      art = asset {
+        left: 7px,
+        top: 7px,
+        width: 22px,
+        height: 22px,
+        fill: c.avatar.indigo,
+        contents: botIcon
+      }
+    }
+
+    titleCol = frame {
+      width: 100%,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 2px}
+      },
+      children: [title, subtitle],
+
+      title = text {
+        meta: {lineLimit: 1, truncation: "tail"},
+        fill: c.ink.primary,
+        contents: "Delete forcass?",
+        font-size: n.typeSize.title,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: 1.3571
+      }
+
+      subtitle = text {
+        fill: c.ink.secondary,
+        contents: "Local files are preserved.",
+        font-size: n.typeSize.caption,
+        font-family: f.family.ui,
+        font-style: "Regular",
+        line-height: n.lineHeight.caption
+      }
+    }
+
+    hostChip = frame {
+      height: 18px,
+      display: .none,
+      layout: {stack: {align-items: .center, item-gap: 4px}},
+      fill: c.surface.shell-hover,
+      border: {color: c.border.subtle, width: l.size.hairline},
+      corner-radius: l.radius.pill,
+      padding: [0px, 6px],
+      children: [ico, lbl],
+
+      ico = asset {
+        width: 10px,
+        height: 10px,
+        fill: c.ink.secondary,
+        contents: serverIcon
+      }
+
+      lbl = text {
+        fill: c.ink.secondary,
+        contents: "lab-1",
+        font-size: n.typeSize.micro,
+        font-family: f.family.mono,
+        font-style: "Regular",
+        line-height: n.lineHeight.micro,
+        vertical-align: .center
+      }
+    }
+  }
+
+  copyBlock = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 6px}},
+    fill: c.surface.sheet-subtle,
+    border: {color: c.border.subtle, width: l.size.hairline},
+    corner-radius: l.radius.sm,
+    padding: [8px, 10px],
+    children: [pathLine, noteLine],
+
+    pathLine = text {
+      width: 100%,
+      fill: c.ink.primary,
+      contents: "~/.orca/bots/forcass",
+      font-size: n.typeSize.caption,
+      font-family: f.family.mono,
+      font-style: "Regular",
+      line-height: n.lineHeight.caption
+    }
+
+    noteLine = text {
+      width: 100%,
+      fill: c.ink.secondary,
+      contents: "Folder stays on disk with its soul and memory.",
+      font-size: n.typeSize.caption,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: 1.4
+    }
+  }
+
+  errorRow = frame {
+    width: 100%,
+    display: .none,
+    layout: {grid: {columns: [12px, 1fr], rows: .auto, column-gap: 6px}},
+    children: [ico, msg],
+
+    ico = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.accent.error,
+      contents: alertIcon
+    }
+
+    msg = text {
+      width: 100%,
+      fill: c.accent.error,
+      contents: "Host offline. Reconnect to delete this Bot.",
+      font-size: n.typeSize.micro,
+      font-family: f.family.ui,
+      font-style: "Regular",
+      line-height: 1.4
+    }
+  }
+
+  actions = frame {
+    width: 100%,
+    layout: {
+      stack: {justify-content: .end, align-items: .center, item-gap: 8px}
+    },
+    children: [cancelBtn, deleteBtn],
+
+    cancelBtn = frame : buttons.secondaryButton {
+      width: 76px,
+
+      label {
+        contents: "Cancel"
+      }
+    }
+
+    deleteBtn = frame {
+      height: l.size.action-h,
+      layout: {
+        stack: {justify-content: .center, align-items: .center, item-gap: 6px}
+      },
+      fill: c.accent.error,
+      corner-radius: l.radius.pill,
+      corner-smoothing: 0.6,
+      padding: [0px, 14px],
+      children: [ico, lbl],
+
+      ico = asset {
+        width: l.size.icon,
+        height: l.size.icon,
+        fill: c.ink.on-accent,
+        contents: trashIcon
+      }
+
+      lbl = text {
+        fill: c.ink.on-accent,
+        contents: "Delete Bot",
+        font-size: n.typeSize.label,
+        font-family: f.family.ui,
+        font-style: "Medium",
+        line-height: n.lineHeight.label,
+        vertical-align: .center
+      }
+    }
+  }
+}
+
+export deleteBotModalRemote = frame : deleteBotModal {
+  doc: "Paired-host deletion names the host explicitly so you never remove the wrong machine's Bot.",
+  left: 900px,
+  top: 40px,
+
+  identity {
+    avatar {
+      fill[0].color: opacity(c.avatar.plum, 20%),
+
+      art {
+        fill[0].color: c.avatar.plum
+      }
+    }
+
+    titleCol {
+      title {
+        contents: "Delete firebuddy?"
+      }
+
+      subtitle {
+        contents: "Remote files are preserved."
+      }
+    }
+
+    hostChip {
+      display: .visible
+    }
+  }
+
+  copyBlock {
+    pathLine {
+      contents: "lab-1:~/.orca/bots/firebuddy"
+    }
+  }
+}
+
+export deleteBotModalDeleting = frame : deleteBotModal {
+  doc: "In-flight deletion disables the CTA and surfaces host errors inline without dismissing.",
+  left: 1520px,
+  top: 40px,
+
+  actions {
+    deleteBtn {
+      opacity: 0.55,
+
+      ico {
+        contents: spinnerIcon
+      }
+
+      lbl {
+        contents: "Deleting…"
+      }
+    }
+  }
+
+  errorRow {
+    display: .visible
+  }
+}

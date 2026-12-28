@@ -1193,9 +1193,7 @@ export previewBesideChat = frame : pills.menuPreview {
   preview = frame : previewWindow {
     doc: .nil,
     left: 920px,
-    top: 80px,
-    connections[0].label: "Green button",
-    connections[0].target: previewFullScreen
+    top: 80px
   }
 }
 

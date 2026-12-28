@@ -1,0 +1,19 @@
+import "screens/companion-reorder.elyx" as reorderScreens
+
+file {
+  draw-connections: .true
+}
+
+// Reorder. Bots, projects, worktrees and hosts move with one gesture.
+// Accounts use the same lift: flow-usage.
+// Drag a row.
+dragBot = frame : reorderScreens.companionReorderBots {
+  doc: "Start here. Drag at least 5 pt, Esc puts the row back.",
+  left: 320px,
+  top: 80px
+}
+
+everyLevel = frame : reorderScreens.reorderLevels {
+  left: 1560px,
+  top: 80px
+}

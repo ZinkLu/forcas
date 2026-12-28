@@ -1,0 +1,160 @@
+import "screens/companion-new-task.elyx" as launchScreens
+import "blocks/new-task-panel.elyx" as panelBlocks
+
+file {
+  draw-connections: .true
+}
+
+// Launch. One panel starts a chat, an agent or a terminal from any row +.
+// New Bot is flow-new-bot, adding a project is in flow-projects.
+// The three rows with a +.
+fromBot = frame : launchScreens.companionBotAdd {
+  doc: "Bot row +. Starts in the Bot’s own directory.",
+  left: 320px,
+  top: 80px,
+  connections: [{target: rowStates, label: "Bot row +", route: [{y: -58px}]}]
+}
+
+fromProject = frame : launchScreens.projectNewFromProject {
+  doc: "Project row +. Adds a worktree choice on top.",
+  left: 1560px,
+  top: 80px,
+  connections: [{target: rowStates, label: "Project row +"}]
+}
+
+fromWorktree = frame : launchScreens.projectNewFromWorktree {
+  doc: "Worktree row +. The worktree is fixed.",
+  left: 2800px,
+  top: 80px,
+  connections: [
+    {target: rowStates, label: "Worktree row +", route: [{y: -58px}]}
+  ]
+}
+
+// All seven states of the one panel.
+rowStates = frame : panelBlocks.rowLaunchStates {
+  doc: "Bot has Bot Chat, Agent and Terminal. Project and worktree have Agent and Terminal. Switching keeps the draft.",
+  left: 1488px,
+  top: 952px,
+  connections: [
+    {target: worktrees, label: "Worktree field", route: [{y: 78px}]}
+  ]
+}
+
+// Choose or create the worktree.
+worktrees = frame : panelBlocks.launchProjectWorktrees {
+  left: 320px,
+  top: 1936px,
+
+  worktreeMenu {
+    create {
+      connections: [
+        {target: newWorktree, label: "New Worktree", route: [{x: -76px}]}
+      ]
+    }
+  }
+}
+
+newWorktree = frame : panelBlocks.launchNewWorktree {
+  left: 928px,
+  top: 1936px,
+
+  worktreeForm {
+    hostRow {
+      connections: [{target: worktreeHosts, label: "Host", route: [{x: -76px}]}]
+    }
+
+    baseRow {
+      connections: [
+        {
+          target: worktreeBases,
+          label: "From",
+          route: [{x: -434px}, {y: -209px}, {x: 228px}]
+        }
+      ]
+    }
+
+    branchRow {
+      connections: [
+        {
+          target: nameTaken,
+          label: "Name exists",
+          route: [{x: -1064px}, {y: 298px}, {x: 532px}]
+        }
+      ]
+    }
+  }
+}
+
+worktreeHosts = frame : panelBlocks.launchNewWorktreeHosts {
+  left: 1536px,
+  top: 1936px
+}
+
+worktreeBases = frame : panelBlocks.launchBases {
+  left: 2144px,
+  top: 1936px
+}
+
+nameTaken = frame : panelBlocks.launchBranchConflict {
+  left: 2752px,
+  top: 1936px
+}
+
+// The same choices for a terminal.
+terminalWorktrees = frame : panelBlocks.launchProjectWorktreesTerminal {
+  left: 320px,
+  top: 2612px,
+
+  worktreeMenu {
+    create {
+      connections: [
+        {
+          target: terminalNewWorktree,
+          label: "New Worktree",
+          route: [{x: -76px}]
+        }
+      ]
+    }
+  }
+}
+
+terminalNewWorktree = frame : panelBlocks.launchNewWorktreeTerminal {
+  left: 928px,
+  top: 2612px,
+
+  worktreeForm {
+    hostRow {
+      connections: [{target: terminalHosts, label: "Host", route: [{x: -76px}]}]
+    }
+  }
+}
+
+terminalHosts = frame : panelBlocks.launchNewWorktreeHostsTerminal {
+  left: 1536px,
+  top: 2612px
+}
+
+// Choose the agent.
+allAgents = frame : panelBlocks.agentPickerModal {
+  doc: "All Agents replaces the panel. Back returns to the same draft.",
+  left: 320px,
+  top: 3100px
+}
+
+botAgents = frame : panelBlocks.botAddAgentPicker {
+  doc: "From a Bot row the title names the Bot.",
+  left: 928px,
+  top: 3100px
+}
+
+models = frame : panelBlocks.launchModels {
+  left: 1536px,
+  top: 3100px
+}
+
+oneMode = frame : panelBlocks.launchSingleMode {
+  doc: "An agent with one mode or no effort dims those rows in place.",
+  left: 2144px,
+  top: 3100px
+}

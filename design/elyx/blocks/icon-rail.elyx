@@ -21,6 +21,7 @@ import "resources/assets/activity.svg" as activityIcon
 import "resources/assets/search.svg" as searchIcon
 import "resources/assets/sidebar-toggle.svg" as sidebarToggleIcon
 import "resources/assets/chart.svg" as chartIcon
+import "controls/menu.elyx" as menus
 
 // 36 pt minimal rail. Top floating Liquid Glass 3-mode capsule (28 × 84), scrolling avatars + `+`,
 // bottom floating 28 pt Usage Liquid Glass capsule above 28 × 28 circular Liquid Glass search & expand buttons.
@@ -187,17 +188,8 @@ export iconRailBots = frame {
       }
 
       avatarBox = frame : badges.avatarRailWorking {
-        avatarBg {
-          fill[0].color: opacity(colorTokens.avatar.indigo, 20%),
-
-          tileEdge {
-            border[0].color: opacity(colorTokens.avatar.indigo, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: colorTokens.avatar.indigo
-          }
-        }
+        @with-variant(badges.avatarTileIndigo)
+        avatarBg {}
       }
     }
 
@@ -215,17 +207,8 @@ export iconRailBots = frame {
       children: avatarBox,
 
       avatarBox = frame : badges.avatarRailNeedsYou {
-        avatarBg {
-          fill[0].color: opacity(colorTokens.avatar.plum, 20%),
-
-          tileEdge {
-            border[0].color: opacity(colorTokens.avatar.plum, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: colorTokens.avatar.plum
-          }
-        }
+        @with-variant(badges.avatarTilePlum)
+        avatarBg {}
       }
     }
 
@@ -243,17 +226,8 @@ export iconRailBots = frame {
       children: avatarBox,
 
       avatarBox = frame : badges.avatarRailUnread {
-        avatarBg {
-          fill[0].color: opacity(colorTokens.avatar.teal, 20%),
-
-          tileEdge {
-            border[0].color: opacity(colorTokens.avatar.teal, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: colorTokens.avatar.teal
-          }
-        }
+        @with-variant(badges.avatarTileTeal)
+        avatarBg {}
       }
     }
 
@@ -302,20 +276,8 @@ export iconRailBots = frame {
     }
 
     // Hover for 90 ms or click to open the create panel. Focusing an input holds it open.
-    addBtn = frame {
-      meta: {help: "New Bot"},
-      width: lengthTokens.size.icon-button,
-      height: lengthTokens.size.icon-button,
-      layout: {stack: {justify-content: .center, align-items: .center}},
-      corner-radius: lengthTokens.radius.sm,
-      children: glyph,
-
-      glyph = asset {
-        width: lengthTokens.size.icon,
-        height: lengthTokens.size.icon,
-        fill: colorTokens.ink.on-glass,
-        contents: plusIcon
-      }
+    addBtn = frame : railAddButton {
+      meta: {help: "New Bot"}
     }
   }
 
@@ -619,15 +581,9 @@ export iconRailProjects = frame : iconRailBots {
     }
 
     avatarBox = frame : badges.avatarRailNeedsYou {
+      @with-variant(badges.avatarTileIndigo)
       avatarBg {
-        fill[0].color: opacity(colorTokens.avatar.indigo, 20%),
-
-        tileEdge {
-          border[0].color: opacity(colorTokens.avatar.indigo, 24%)
-        }
-
         leadingIcon {
-          fill[0].color: colorTokens.avatar.indigo,
           contents: repoIcon
         }
       }
@@ -648,15 +604,9 @@ export iconRailProjects = frame : iconRailBots {
     children: avatarBox,
 
     avatarBox = frame : badges.avatarRailUnread {
+      @with-variant(badges.avatarTilePlum)
       avatarBg {
-        fill[0].color: opacity(colorTokens.avatar.plum, 20%),
-
-        tileEdge {
-          border[0].color: opacity(colorTokens.avatar.plum, 24%)
-        }
-
         leadingIcon {
-          fill[0].color: colorTokens.avatar.plum,
           contents: repoIcon
         }
       }
@@ -677,15 +627,9 @@ export iconRailProjects = frame : iconRailBots {
     children: avatarBox,
 
     avatarBox = frame : badges.avatarRailWorking {
+      @with-variant(badges.avatarTileTeal)
       avatarBg {
-        fill[0].color: opacity(colorTokens.avatar.teal, 20%),
-
-        tileEdge {
-          border[0].color: opacity(colorTokens.avatar.teal, 24%)
-        }
-
         leadingIcon {
-          fill[0].color: colorTokens.avatar.teal,
           contents: repoIcon
         }
       }
@@ -1020,17 +964,8 @@ export railPopupProjectForcas = frame {
     }
   }
 
-  sep = frame {
-    width: 100%,
-    height: 4px,
-    layout: {stack: {align-items: .center}},
-    children: rule,
-
-    rule = frame {
-      width: 100%,
-      height: lengthTokens.size.rule,
-      fill: colorTokens.border.strong
-    }
+  sep = frame : menus.panelRuleStrong {
+    width: 100%
   }
 
   wtMainBlock = frame {
@@ -1221,17 +1156,8 @@ export railPopupHostRemote = frame {
     }
   }
 
-  sep = frame {
-    width: 100%,
-    height: 4px,
-    layout: {stack: {align-items: .center}},
-    children: rule,
-
-    rule = frame {
-      width: 100%,
-      height: lengthTokens.size.rule,
-      fill: colorTokens.border.strong
-    }
+  sep = frame : menus.panelRuleStrong {
+    width: 100%
   }
 
   termList = frame {
@@ -1352,17 +1278,8 @@ export railPopupBotForcass = frame {
     }
   }
 
-  sep = frame {
-    width: 100%,
-    height: 4px,
-    layout: {stack: {align-items: .center}},
-    children: rule,
-
-    rule = frame {
-      width: 100%,
-      height: lengthTokens.size.rule,
-      fill: colorTokens.border.strong
-    }
+  sep = frame : menus.panelRuleStrong {
+    width: 100%
   }
 
   chatList = frame {
@@ -1455,7 +1372,7 @@ export railPopupBotMainOnly = frame : railPopupBotForcass {
   }
 }
 
-emptyHost = frame : railPopupHostRemote {
+export emptyHost = frame : railPopupHostRemote {
   left: 1440px,
   top: 640px,
 
@@ -1478,7 +1395,7 @@ emptyHost = frame : railPopupHostRemote {
   }
 }
 
-longProjectList = frame : railPopupProjectForcas {
+export longProjectList = frame : railPopupProjectForcas {
   doc: "When the list exceeds 480 pt, scroll within a 460 pt viewport. Keep the header and add button fixed.",
   left: 2560px,
   top: 40px,
@@ -1820,5 +1737,38 @@ export railPopupHostRunning = frame : railPopupHostIdle {
   termList {
     @with-variant(subrows.terminalRowRunning)
     focusedTerminal {}
+  }
+}
+
+@variants(railAddButtonOpen)
+export railAddButton = frame {
+  left: 880px,
+  top: 2240px,
+  width: lengthTokens.size.icon-button,
+  height: lengthTokens.size.icon-button,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  corner-radius: lengthTokens.radius.sm,
+  children: glyph,
+
+  glyph = asset {
+    width: lengthTokens.size.icon,
+    height: lengthTokens.size.icon,
+    fill: colorTokens.ink.on-glass,
+    contents: plusIcon
+  }
+}
+
+// The + keeps its lens for as long as its panel is open.
+export railAddButtonOpen = frame : railAddButton {
+  left: 960px,
+  top: 2240px,
+  fill: colorTokens.surface.lens-active,
+  border: {
+    color: colorTokens.accent.primary-border,
+    width: lengthTokens.size.hairline
+  },
+
+  glyph {
+    fill[0].color: colorTokens.ink.primary
   }
 }

@@ -29,6 +29,7 @@ import "resources/assets/chart.svg" as chartIcon
 import "resources/assets/vite.svg" as viteIcon
 import "resources/assets/edit.svg" as editIcon
 import "resources/assets/trash-2.svg" as trashIcon
+import "controls/menu.elyx" as menus
 
 @variants(sidebarTabsProjects, sidebarTabsTerminals)
 export sidebarTabs = frame {
@@ -673,17 +674,8 @@ export sidebarBots = frame {
           width: 100%,
 
           avatarBox {
-            avatarBg {
-              fill[0].color: opacity(colorTokens.avatar.indigo, 20%),
-
-              leadingIcon {
-                fill[0].color: colorTokens.avatar.indigo
-              }
-
-              tileEdge {
-                border[0].color: opacity(colorTokens.avatar.indigo, 24%)
-              }
-            }
+            @with-variant(badges.avatarTileIndigo)
+            avatarBg {}
           }
         }
 
@@ -695,18 +687,8 @@ export sidebarBots = frame {
           padding: [0px, 0px, 4px, 8px],
           children: [railCol, chatsRail],
 
-          railCol = frame {
-            width: 20px,
-            height: 100%,
-            layout: {stack: {justify-content: .center, align-items: .stretch}},
-            children: railBar,
-
-            railBar = frame {
-              width: lengthTokens.size.rule,
-              height: 100%,
-              fill: colorTokens.border.strong,
-              corner-radius: lengthTokens.radius.rail
-            }
+          railCol = frame : railLine {
+            height: 100%
           }
 
           chatsRail = frame {
@@ -746,17 +728,8 @@ export sidebarBots = frame {
           width: 100%,
 
           avatarBox {
-            avatarBg {
-              fill[0].color: opacity(colorTokens.avatar.plum, 20%),
-
-              leadingIcon {
-                fill[0].color: colorTokens.avatar.plum
-              }
-
-              tileEdge {
-                border[0].color: opacity(colorTokens.avatar.plum, 24%)
-              }
-            }
+            @with-variant(badges.avatarTilePlum)
+            avatarBg {}
           }
 
           titleText {
@@ -772,18 +745,8 @@ export sidebarBots = frame {
           padding: [0px, 0px, 4px, 8px],
           children: [railCol, chatsRail],
 
-          railCol = frame {
-            width: 20px,
-            height: 100%,
-            layout: {stack: {justify-content: .center, align-items: .stretch}},
-            children: railBar,
-
-            railBar = frame {
-              width: lengthTokens.size.rule,
-              height: 100%,
-              fill: colorTokens.border.strong,
-              corner-radius: lengthTokens.radius.rail
-            }
+          railCol = frame : railLine {
+            height: 100%
           }
 
           chatsRail = frame {
@@ -808,17 +771,8 @@ export sidebarBots = frame {
         width: 100%,
 
         avatarBox {
-          avatarBg {
-            fill[0].color: opacity(colorTokens.avatar.teal, 20%),
-
-            leadingIcon {
-              fill[0].color: colorTokens.avatar.teal
-            }
-
-            tileEdge {
-              border[0].color: opacity(colorTokens.avatar.teal, 24%)
-            }
-          }
+          @with-variant(badges.avatarTileTeal)
+          avatarBg {}
         }
 
         titleText {
@@ -909,17 +863,8 @@ export sidebarProjects = frame {
         width: 100%,
 
         avatarBox {
-          avatarBg {
-            fill[0].color: opacity(colorTokens.avatar.indigo, 20%),
-
-            tileEdge {
-              border[0].color: opacity(colorTokens.avatar.indigo, 24%)
-            }
-
-            leadingIcon {
-              fill[0].color: colorTokens.avatar.indigo
-            }
-          }
+          @with-variant(badges.avatarTileIndigo)
+          avatarBg {}
         }
 
         trailingSlot {
@@ -940,17 +885,12 @@ export sidebarProjects = frame {
         padding: [0px, 0px, 4px, 8px],
         children: [railCol, rowsCol],
 
-        railCol = frame {
-          width: 20px,
+        railCol = frame : railLine {
           height: 100%,
-          layout: {stack: {justify-content: .center, align-items: .stretch}},
-          children: railBar,
 
-          railBar = frame {
+          railBar {
             width: lengthTokens.size.wt-rail,
-            height: 100%,
-            fill: colorTokens.accent.wt-rail-1-line,
-            corner-radius: lengthTokens.radius.rail
+            fill[0].color: colorTokens.accent.wt-rail-1-line
           }
         }
 
@@ -989,17 +929,12 @@ export sidebarProjects = frame {
         padding: [0px, 0px, 4px, 8px],
         children: [railCol, rowsCol],
 
-        railCol = frame {
-          width: 20px,
+        railCol = frame : railLine {
           height: 100%,
-          layout: {stack: {justify-content: .center, align-items: .stretch}},
-          children: railBar,
 
-          railBar = frame {
+          railBar {
             width: lengthTokens.size.wt-rail,
-            height: 100%,
-            fill: colorTokens.accent.wt-rail-2-line,
-            corner-radius: lengthTokens.radius.rail
+            fill[0].color: colorTokens.accent.wt-rail-2-line
           }
         }
 
@@ -1063,17 +998,8 @@ export sidebarProjects = frame {
         width: 100%,
 
         avatarBox {
-          avatarBg {
-            fill[0].color: opacity(colorTokens.avatar.plum, 20%),
-
-            tileEdge {
-              border[0].color: opacity(colorTokens.avatar.plum, 24%)
-            }
-
-            leadingIcon {
-              fill[0].color: colorTokens.avatar.plum
-            }
-          }
+          @with-variant(badges.avatarTilePlum)
+          avatarBg {}
         }
 
         trailingSlot {
@@ -1094,17 +1020,12 @@ export sidebarProjects = frame {
         padding: [0px, 0px, 4px, 8px],
         children: [railCol, rowsCol],
 
-        railCol = frame {
-          width: 20px,
+        railCol = frame : railLine {
           height: 100%,
-          layout: {stack: {justify-content: .center, align-items: .stretch}},
-          children: railBar,
 
-          railBar = frame {
+          railBar {
             width: lengthTokens.size.wt-rail,
-            height: 100%,
-            fill: colorTokens.accent.wt-rail-3-line,
-            corner-radius: lengthTokens.radius.rail
+            fill[0].color: colorTokens.accent.wt-rail-3-line
           }
         }
 
@@ -1150,17 +1071,8 @@ export sidebarProjects = frame {
       width: 100%,
 
       avatarBox {
-        avatarBg {
-          fill[0].color: opacity(colorTokens.avatar.teal, 20%),
-
-          tileEdge {
-            border[0].color: opacity(colorTokens.avatar.teal, 24%)
-          }
-
-          leadingIcon {
-            fill[0].color: colorTokens.avatar.teal
-          }
-        }
+        @with-variant(badges.avatarTileTeal)
+        avatarBg {}
       }
 
       trailingSlot {
@@ -1364,17 +1276,12 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
     padding: [0px, 0px, 4px, 8px],
     children: [railCol, rowsCol],
 
-    railCol = frame {
-      width: 20px,
+    railCol = frame : railLine {
       height: 100%,
-      layout: {stack: {justify-content: .center, align-items: .stretch}},
-      children: railBar,
 
-      railBar = frame {
+      railBar {
         width: lengthTokens.size.wt-rail,
-        height: 100%,
-        fill: colorTokens.accent.wt-rail-3-line,
-        corner-radius: lengthTokens.radius.rail
+        fill[0].color: colorTokens.accent.wt-rail-3-line
       }
     }
 
@@ -1420,17 +1327,12 @@ export sidebarProjectsHierarchy = frame : sidebarProjects {
     padding: [0px, 0px, 4px, 8px],
     children: [railCol, rowsCol],
 
-    railCol = frame {
-      width: 20px,
+    railCol = frame : railLine {
       height: 100%,
-      layout: {stack: {justify-content: .center, align-items: .stretch}},
-      children: railBar,
 
-      railBar = frame {
+      railBar {
         width: lengthTokens.size.wt-rail,
-        height: 100%,
-        fill: colorTokens.accent.wt-rail-1-line,
-        corner-radius: lengthTokens.radius.rail
+        fill[0].color: colorTokens.accent.wt-rail-1-line
       }
     }
 
@@ -1513,18 +1415,8 @@ export sidebarTerminals = frame {
         padding: [0px, 0px, 4px, 8px],
         children: [railCol, termsRail],
 
-        railCol = frame {
-          width: 20px,
-          height: 100%,
-          layout: {stack: {justify-content: .center, align-items: .stretch}},
-          children: railBar,
-
-          railBar = frame {
-            width: lengthTokens.size.rule,
-            height: 100%,
-            fill: colorTokens.border.strong,
-            corner-radius: lengthTokens.radius.rail
-          }
+        railCol = frame : railLine {
+          height: 100%
         }
 
         termsRail = frame {
@@ -1590,18 +1482,8 @@ export sidebarTerminals = frame {
         padding: [0px, 0px, 4px, 8px],
         children: [railCol, termsRail],
 
-        railCol = frame {
-          width: 20px,
-          height: 100%,
-          layout: {stack: {justify-content: .center, align-items: .stretch}},
-          children: railBar,
-
-          railBar = frame {
-            width: lengthTokens.size.rule,
-            height: 100%,
-            fill: colorTokens.border.strong,
-            corner-radius: lengthTokens.radius.rail
-          }
+        railCol = frame : railLine {
+          height: 100%
         }
 
         termsRail = frame {
@@ -1643,18 +1525,8 @@ export sidebarTerminals = frame {
         padding: [0px, 0px, 4px, 8px],
         children: [railCol, termsRail],
 
-        railCol = frame {
-          width: 20px,
-          height: 100%,
-          layout: {stack: {justify-content: .center, align-items: .stretch}},
-          children: railBar,
-
-          railBar = frame {
-            width: lengthTokens.size.rule,
-            height: 100%,
-            fill: colorTokens.border.strong,
-            corner-radius: lengthTokens.radius.rail
-          }
+        railCol = frame : railLine {
+          height: 100%
         }
 
         termsRail = frame {
@@ -2090,17 +1962,8 @@ export sidebarBotsReorder = frame : sidebarBots {
 
     @with-variant(badges.avatarWorking)
     avatarBox {
-      avatarBg {
-        fill[0].color: opacity(colorTokens.avatar.indigo, 20%),
-
-        leadingIcon {
-          fill[0].color: colorTokens.avatar.indigo
-        }
-
-        tileEdge {
-          border[0].color: opacity(colorTokens.avatar.indigo, 24%)
-        }
-      }
+      @with-variant(badges.avatarTileIndigo)
+      avatarBg {}
     }
   }
 
@@ -2145,17 +2008,8 @@ export sidebarProjectsReorder = frame : sidebarProjects {
 
     @with-variant(badges.avatarNeedsYou)
     avatarBox {
-      avatarBg {
-        fill[0].color: opacity(colorTokens.avatar.indigo, 20%),
-
-        leadingIcon {
-          fill[0].color: colorTokens.avatar.indigo
-        }
-
-        tileEdge {
-          border[0].color: opacity(colorTokens.avatar.indigo, 24%)
-        }
-      }
+      @with-variant(badges.avatarTileIndigo)
+      avatarBg {}
     }
   }
 
@@ -2291,205 +2145,116 @@ export sidebarHostsReorder = frame : sidebarTerminals {
   }
 }
 
+// The line that ties chats and terminals to their open row.
+railLine = frame {
+  left: 2416px,
+  top: 40px,
+  width: 20px,
+  height: 64px,
+  layout: {stack: {justify-content: .center, align-items: .stretch}},
+  children: railBar,
+
+  railBar = frame {
+    width: lengthTokens.size.rule,
+    height: 100%,
+    fill: colorTokens.border.strong,
+    corner-radius: lengthTokens.radius.rail
+  }
+}
+
 // ContextActions resolves the selected leaf to its parent for creation. Order comes from dragging, so no menu changes it.
 @variants(botChatContext, projectContext, hostContext)
-export rowContextPopover = frame {
+export rowContextPopover = frame : menus.contextMenu {
   meta: {code: "Sources/Forcas/Workspace/ContextActions.swift#ContextActions"},
   left: 360px,
   top: 40px,
   width: 176px,
-  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 4px}},
-  corner-radius: lengthTokens.radius.card,
-  padding: 8px,
-  children: [
-    menuMaterial,
-    menuMainChat,
-    menuNewChat,
-    menuEditAvatar,
-    newWorktree,
-    separator,
-    closeSession,
-    deleteBot
+  overrides: [
+    insert(menuMainChat, after = menus.contextMenu.material),
+    insert(menuNewChat, after = menuMainChat),
+    insert(menuEditAvatar, after = menuNewChat),
+    insert(newWorktree, after = menuEditAvatar),
+    insert(separator, after = newWorktree),
+    insert(closeSession, after = separator),
+    insert(deleteBot, after = closeSession)
   ],
 
-  menuMaterial = frame : glass.compactPanel {
-    left: 0px,
-    top: 0px,
+  menuMainChat = frame : menus.menuRow {
     width: 100%,
-    height: 100%,
-    ignore-stack: .true
-  }
 
-  menuMainChat = frame {
-    height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    padding: [0px, 8px],
-    children: [glyph, label],
-
-    glyph = asset {
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      fill: colorTokens.ink.secondary,
+    glyph {
       contents: botMainChatIcon
     }
 
-    label = text {
-      meta: {lineLimit: 1, truncation: "tail"},
-      fill: colorTokens.ink.primary,
-      contents: "Main Chat",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.caption,
-      vertical-align: .center
+    label {
+      contents: "Main Chat"
     }
   }
 
-  menuNewChat = frame {
-    height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    padding: [0px, 8px],
-    children: [menuHighlight, pIco, newChatLabel],
+  menuNewChat = frame : menus.menuRowActive {
+    width: 100%,
 
-    menuHighlight = frame : glass.rowSelection {
-      left: 0px,
-      top: 0px,
-      width: 100%,
-      height: 100%,
-      ignore-stack: .true,
-      filter[0].visible: .false
-    }
-
-    pIco = asset {
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      fill: colorTokens.ink.primary,
+    glyph {
       contents: plusIcon
     }
 
-    newChatLabel = text {
-      meta: {lineLimit: 1, truncation: "tail"},
-      fill: colorTokens.ink.primary,
+    label {
       contents: "New Chat",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Medium",
-      line-height: numTokens.lineHeight.caption,
-      vertical-align: .center
+      font-style: "Medium"
     }
   }
 
-  menuEditAvatar = frame {
-    height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    padding: [0px, 8px],
-    children: [glyph, label],
+  menuEditAvatar = frame : menus.menuRow {
+    width: 100%,
 
-    glyph = asset {
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      fill: colorTokens.ink.secondary,
+    glyph {
       contents: editIcon
     }
 
-    label = text {
-      meta: {lineLimit: 1, truncation: "tail"},
-      fill: colorTokens.ink.primary,
-      contents: "Change Avatar…",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.caption,
-      vertical-align: .center
+    label {
+      contents: "Change Avatar…"
     }
   }
 
-  newWorktree = frame {
-    height: 28px,
+  newWorktree = frame : menus.menuRow {
+    width: 100%,
     display: .none,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    padding: [0px, 8px],
-    children: [glyph, label],
 
-    glyph = asset {
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      fill: colorTokens.ink.secondary,
+    glyph {
       contents: branchIcon
     }
 
-    label = text {
-      meta: {lineLimit: 1, truncation: "tail"},
-      fill: colorTokens.ink.primary,
-      contents: "New Worktree",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.caption,
-      vertical-align: .center
+    label {
+      contents: "New Worktree"
     }
   }
 
-  separator = frame {
-    height: 4px,
-    layout: {stack: {align-items: .center}},
-    children: rule,
-
-    rule = frame {
-      width: 100%,
-      height: 1px,
-      fill: colorTokens.border.strong
-    }
+  separator = frame : menus.panelRuleStrong {
+    width: 100%
   }
 
-  closeSession = frame {
-    height: 28px,
+  closeSession = frame : menus.menuRowDanger {
+    width: 100%,
     display: .none,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    padding: [0px, 8px],
-    children: [glyph, label],
 
-    glyph = asset {
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      fill: colorTokens.accent.error,
+    glyph {
       contents: closeIcon
     }
 
-    label = text {
-      meta: {lineLimit: 1, truncation: "tail"},
-      fill: colorTokens.accent.error,
-      contents: "Close Chat",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.caption,
-      vertical-align: .center
+    label {
+      contents: "Close Chat"
     }
   }
 
-  deleteBot = frame {
-    height: 28px,
-    layout: {stack: {align-items: .center, item-gap: 8px}},
-    padding: [0px, 8px],
-    children: [glyph, label],
+  deleteBot = frame : menus.menuRowDanger {
+    width: 100%,
 
-    glyph = asset {
-      width: lengthTokens.size.icon,
-      height: lengthTokens.size.icon,
-      fill: colorTokens.accent.error,
+    glyph {
       contents: trashIcon
     }
 
-    label = text {
-      meta: {lineLimit: 1, truncation: "tail"},
-      fill: colorTokens.accent.error,
-      contents: "Delete Bot…",
-      font-size: numTokens.typeSize.caption,
-      font-family: fontTokens.family.ui,
-      font-style: "Regular",
-      line-height: numTokens.lineHeight.caption,
-      vertical-align: .center
+    label {
+      contents: "Delete Bot…"
     }
   }
 }
@@ -2537,7 +2302,7 @@ projectContext = frame : rowContextPopover {
   }
 
   menuNewChat {
-    newChatLabel {
+    label {
       contents: "New Session"
     }
   }
@@ -2553,7 +2318,7 @@ export worktreeContext = frame : projectContext {
   top: 40px,
 
   menuNewChat {
-    menuHighlight {
+    lens {
       display: .none
     }
   }
@@ -2611,11 +2376,11 @@ hostContext = frame : rowContextPopover {
   }
 
   menuNewChat {
-    menuHighlight {
+    lens {
       display: .none
     }
 
-    newChatLabel {
+    label {
       contents: "New Terminal"
     }
   }

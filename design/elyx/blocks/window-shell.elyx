@@ -1,0 +1,79 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "controls/glass.elyx" as glass
+
+// The one window outline: size, edge, two shadows, 24 pt corners and the sidebar backing.
+// Screens insert their sidebar and content after windowMaterial. They never draw a second outline.
+@variants(windowShellDrawer, windowShellMinimal)
+export windowShell = frame {
+  doc: "Every whole-window screen starts here. The sidebar backing is the only shell lens.",
+  left: 40px,
+  top: 40px,
+  width: l.size.window-w,
+  height: l.size.window-h,
+  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
+  border: {
+    color: c.border.shell-outer,
+    width: l.size.hairline,
+    position: .outside
+  },
+  shadow: [
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window,
+        offset: point(0px, 20px),
+        blur-radius: 56px,
+        spread: -8px
+      }
+    },
+    {
+      drop-shadow: {
+        color: c.chrome.shadow-window-ambient,
+        offset: point(0px, 4px),
+        blur-radius: 16px
+      }
+    }
+  ],
+  corner-radius: l.radius.window,
+  corner-smoothing: 0.6,
+  overflow: .clip,
+  children: windowMaterial,
+
+  windowMaterial = frame : glass.sidebarLens {
+    left: 0px,
+    top: 0px,
+    width: l.size.sidebar-w,
+    height: 100%,
+    ignore-stack: .true
+  }
+}
+
+// The drawer adds 216 pt, so the content column keeps its width.
+export windowShellDrawer = frame : windowShell {
+  doc: "Standard window with the right drawer open.",
+  left: 1240px,
+  top: 40px,
+  width: 1080px,
+  layout.grid.columns: [240px, 1fr, 208px]
+}
+
+export windowShellMinimal = frame : windowShell {
+  doc: "36 pt rail in place of the sidebar.",
+  left: 40px,
+  top: 808px,
+  width: l.size.window-minimal-w,
+  layout.grid.columns: [36px, 1fr],
+
+  windowMaterial {
+    width: l.size.rail-w
+  }
+}
+
+// Behind a centered dialog. The window keeps its place and dims.
+export windowScrim = frame {
+  left: 1240px,
+  top: 808px,
+  width: l.size.window-w,
+  height: l.size.window-h,
+  fill: c.surface.scrim
+}

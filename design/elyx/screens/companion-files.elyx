@@ -1,98 +1,35 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
 import "blocks/sidebar.elyx" as sidebarBlock
-import "controls/glass.elyx" as glass
 import "blocks/file-drawer.elyx" as fileBlock
 import "controls/header-group.elyx" as capsule
 import "blocks/right-drawer-tree.elyx" as trees
-import "blocks/terminal-follow.elyx" as terminal
 import "blocks/sheet-header.elyx" as headers
 import "blocks/icon-rail.elyx" as rail
 import "blocks/bot-directory.elyx" as botFiles
 import "screens/companion-main.elyx" as main
+import "blocks/window-shell.elyx" as shell
+import "screens/companion-terminal.elyx" as terminals
 
 @variants(companionFileDrawerClosed)
-export companionFileCodePreview = frame {
+export companionFileCodePreview = frame : shell.windowShellDrawer {
   doc: "A project file with unsaved changes. The editor fills the content column under the shared header, with Back, the file name, wrap, the drawer toggle and More.",
   left: 320px,
   top: 80px,
-  width: 1080px,
-  height: l.size.window-h,
-  layout: {grid: {columns: [240px, 1fr, 208px], rows: 1fr}},
-  shadow: [
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 16px
-      }
-    }
+  overrides: [
+    insert(leftSidebar, after = shell.windowShell.windowMaterial),
+    insert(centerPreview, after = leftSidebar),
+    insert(rightFileTree, after = centerPreview)
   ],
-  corner-radius: l.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, leftSidebar, centerPreview, rightFileTree],
-
-  windowMaterial = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: l.size.sidebar-w,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].sides: [.top, .bottom, .left]
-  }
 
   leftSidebar = frame : sidebarBlock.sidebarProjects {
     border[0].color: c.border.strong,
     border[0].sides: .right,
-    border[0].width: l.size.hairline,
-
-    navScroll {
-      projForcas {
-        wtGroupMain {
-          rowsCol {
-            sessClaude {
-              sessionTitle {
-                contents: "Phase 0 architecture"
-              }
-            }
-          }
-        }
-
-        wtGroupNotch {
-          rowsCol {
-            sessNotch {
-              sessionTitle {
-                contents: "Island motion"
-              }
-            }
-          }
-        }
-      }
-
-      projFireside {
-        wtGroupGlass {
-          rowsCol {
-            sessGlass {
-              sessionTitle {
-                contents: "Glass rendering"
-              }
-            }
-          }
-        }
-      }
-    }
+    border[0].width: l.size.hairline
   }
 
   centerPreview = frame : fileBlock.centerCodePreview {
+    doc: .nil,
     width: 100%,
     height: 100%
   }
@@ -103,66 +40,11 @@ export companionFileCodePreview = frame {
   }
 }
 
-export companionFileMediaPreview = frame {
-  doc: "Remote PDF from the terminal working directory.",
-  left: 1720px,
-  top: 80px,
-  width: 1080px,
-  height: l.size.window-h,
-  layout: {grid: {columns: [240px, 1fr, 208px], rows: 1fr}},
-  shadow: [
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 16px
-      }
-    }
-  ],
-  corner-radius: l.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, leftSidebar, centerPreview, rightFileTree],
-
-  windowMaterial = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: l.size.sidebar-w,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].sides: [.top, .bottom, .left]
-  }
-
-  leftSidebar = frame : sidebarBlock.sidebarTerminals {
-    border[0].color: c.border.strong,
-    border[0].sides: .right,
-    border[0].width: l.size.hairline
-  }
-
-  centerPreview = frame : fileBlock.centerMediaPreview {
-    width: 100%,
-    height: 100%
-  }
-
-  rightFileTree = frame : trees.rightDrawerFilesRemote {
-    width: 100%,
-    height: 100%
-  }
-}
-
 // Collapsing the drawer preserves the file, edits, wrap setting and caret.
 export companionFileDrawerClosed = frame : companionFileCodePreview {
   doc: "The editor stays open after closing the drawer.",
-  left: 320px,
-  top: 856px,
+  left: 1720px,
+  top: 80px,
   width: l.size.window-w,
   layout.grid.columns: [240px, 1fr],
 
@@ -180,66 +62,42 @@ export companionFileDrawerClosed = frame : companionFileCodePreview {
   }
 }
 
-export companionFileTerminalDrawer = frame {
-  doc: "Terminal remains visible while a remote file loads.",
-  left: 1720px,
-  top: 856px,
+export companionFileTerminalDrawer = frame : terminals.companionTerminal {
+  doc: "The terminal keeps running while the drawer loads a remote folder.",
+  left: 320px,
+  top: 896px,
   width: 1080px,
-  height: l.size.window-h,
-  layout: {grid: {columns: [240px, 1fr, 208px], rows: 1fr}},
-  shadow: [
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 16px
-      }
-    }
+  layout.grid.columns: [240px, 1fr, 208px],
+  overrides: [
+    insert(rightFileTree, after = terminals.companionTerminal.terminalCanvas)
   ],
-  corner-radius: l.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, leftSidebar, centerPreview, rightFileTree],
 
-  windowMaterial = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: l.size.sidebar-w,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].sides: [.top, .bottom, .left]
+  // Every host and terminal, where the single-terminal window shows one of each.
+  leftSidebar {
+    navScroll {
+      hostRemote {
+        termsRailWrap {
+          termsRail {
+            termGpu {
+              display: .visible
+            }
+          }
+        }
+      }
+
+      hostLocal {
+        display: .visible
+      }
+
+      hostJump {
+        display: .visible
+      }
+    }
   }
 
-  leftSidebar = frame : sidebarBlock.sidebarTerminals {
-    border[0].color: c.border.strong,
-    border[0].sides: .right,
-    border[0].width: l.size.hairline
-  }
-
-  centerPreview = frame {
-    width: 100%,
-    height: 100%,
-    layout: {grid: {columns: 1fr, rows: [44px, 1fr]}},
-    fill: c.terminal.bg,
-    children: [sheetTopBar, wildTerm],
-
-    sheetTopBar = frame : headers.sheetHeaderWildTerminalFilesOpen {
-      doc: .nil,
-      width: 100%
-    }
-
-    wildTerm = frame : terminal.liveWildTerminalPanel {
-      width: 100%,
-      height: 100%
-    }
+  terminalCanvas {
+    @with-variant(headers.sheetHeaderWildTerminalFilesOpen)
+    sheetTopBar {}
   }
 
   rightFileTree = frame : trees.rightDrawerFilesLoading {
@@ -248,136 +106,19 @@ export companionFileTerminalDrawer = frame {
   }
 }
 
-export companionFileBinaryPreview = frame {
-  doc: "Open a binary file with its default application.",
-  left: 320px,
-  top: 1632px,
-  width: 1080px,
-  height: l.size.window-h,
-  layout: {grid: {columns: [240px, 1fr, 208px], rows: 1fr}},
-  shadow: [
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 16px
-      }
-    }
-  ],
-  corner-radius: l.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, leftSidebar, centerPreview, rightFileTree],
-
-  windowMaterial = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: l.size.sidebar-w,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].sides: [.top, .bottom, .left]
-  }
-
-  leftSidebar = frame : sidebarBlock.sidebarProjects {
-    border[0].color: c.border.strong,
-    border[0].sides: .right,
-    border[0].width: l.size.hairline,
-
-    navScroll {
-      projForcas {
-        wtGroupMain {
-          rowsCol {
-            sessClaude {
-              sessionTitle {
-                contents: "Phase 0 architecture"
-              }
-            }
-          }
-        }
-
-        wtGroupNotch {
-          rowsCol {
-            sessNotch {
-              sessionTitle {
-                contents: "Island motion"
-              }
-            }
-          }
-        }
-      }
-
-      projFireside {
-        wtGroupGlass {
-          rowsCol {
-            sessGlass {
-              sessionTitle {
-                contents: "Glass rendering"
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-
-  centerPreview = frame : fileBlock.centerDefaultAppPreview {
-    width: 100%,
-    height: 100%
-  }
-
-  rightFileTree = frame : trees.rightDrawerFilesBinary {
-    width: 100%,
-    height: 100%
-  }
-}
-
-export companionFileMinimalSearch = frame {
+export companionFileMinimalSearch = frame : shell.windowShellMinimal {
   doc: "Search files without closing the document. 36 pt rail, 692 pt document and 208 pt drawer. Opening the drawer widens either window by 216 pt.",
   left: 1720px,
-  top: 1632px,
+  top: 896px,
   width: 936px,
-  height: l.size.window-h,
-  layout: {grid: {columns: [36px, 1fr, 208px], rows: 1fr}},
-  shadow: [
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 16px
-      }
-    }
+  layout.grid.columns: [36px, 1fr, 208px],
+  overrides: [
+    insert(leftRail, after = shell.windowShell.windowMaterial),
+    insert(centerPreview, after = leftRail),
+    insert(rightFileTree, after = centerPreview)
   ],
-  corner-radius: l.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, leftSidebar, centerPreview, rightFileTree],
 
-  windowMaterial = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: l.size.rail-w,
-    height: 100%,
-    ignore-stack: .true,
-    border[0].sides: [.top, .bottom, .left]
-  }
-
-  leftSidebar = frame : rail.iconRailProjects {
+  leftRail = frame : rail.iconRailProjects {
     width: 100%,
     border[0].color: c.border.strong,
     border[0].sides: .right,
@@ -385,64 +126,15 @@ export companionFileMinimalSearch = frame {
   }
 
   centerPreview = frame : fileBlock.centerCodePreview {
+    doc: .nil,
     width: 100%,
     height: 100%,
 
-    statusFooter {
-      saveState {
-        saveBtn {
-          display: .none
-        }
-
-        feedback {
-          display: .visible,
-          contents: "Saved"
-        }
-      }
-    }
+    @with-variant(fileBlock.editorStatusSaved)
+    statusFooter {}
   }
 
   rightFileTree = frame : trees.rightDrawerFilesSearch {
-    width: 100%,
-    height: 100%
-  }
-}
-
-// The same drawer also hosts native playback in the document area.
-export companionFileVideoPreview = frame : companionFileMediaPreview {
-  doc: "Select a video in the remote file tree to show the native player.",
-  left: 320px,
-  top: 2408px,
-  overrides: [
-    insert(centerPreview, after = companionFileMediaPreview.leftSidebar),
-    remove(companionFileMediaPreview.centerPreview)
-  ],
-
-  rightFileTree {
-    treeBody {
-      fileVideo {
-        fill[0].color: c.surface.shell-selected,
-        border[0].color: c.border.subtle,
-
-        name {
-          fill[0].color: c.ink.primary
-        }
-
-        border[0].width: l.size.hairline
-      }
-
-      filePdf {
-        fill[0]: .nil,
-        border[0]: .nil,
-
-        name {
-          fill[0].color: c.ink.secondary
-        }
-      }
-    }
-  }
-
-  centerPreview = frame : fileBlock.centerVideoPreview {
     width: 100%,
     height: 100%
   }
@@ -458,7 +150,7 @@ export companionBotDirectory = frame : main.companionMain {
     root: "bot.folderKey"
   },
   left: 320px,
-  top: 3184px,
+  top: 1712px,
   width: 1080px,
   layout.grid.columns: [240px, 1fr, 208px],
   overrides: [insert(drawer, after = main.companionMain.sheetInsetWrapper)],
@@ -473,21 +165,14 @@ export companionBotDirectory = frame : main.companionMain {
   drawer = frame : trees.rightDrawerBotFiles {
     doc: .nil,
     width: 100%,
-    height: 100%,
-
-    botBody {
-      soul {
-        connections[0].target: companionBotDirectoryFile,
-        connections[0].label: "Open SOUL.md"
-      }
-    }
+    height: 100%
   }
 }
 
 export companionBotDirectoryFile = frame : companionBotDirectory {
   doc: "SOUL.md open from the drawer. The chat waits behind Back with its draft and scroll position. AGENTS.md, CLAUDE.md and bot.json open read-only, because Orca writes them.",
   left: 1720px,
-  top: 3184px,
+  top: 1712px,
   overrides: [
     insert(document, after = main.companionMain.leftSidebar),
     remove(main.companionMain.sheetInsetWrapper)

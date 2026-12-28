@@ -1,0 +1,65 @@
+import "screens/motion-streaming-kit.elyx" as motionScreens
+import "screens/preview-window.elyx" as previewScreens
+
+file {
+  draw-connections: .true
+}
+
+// Preview window. Pages an agent makes open beside the chat.
+// From the entry in the chat.
+entry = frame : motionScreens.companionVisualHover {
+  doc: "Start here. Hover shows a small picture first.",
+  left: 320px,
+  top: 80px,
+  connections: [{target: besideChat, label: "Click"}]
+}
+
+besideChat = frame : previewScreens.previewBesideChat {
+  left: 1560px,
+  top: 80px
+}
+
+// The window.
+pageWindow = frame : previewScreens.previewWindow {
+  left: 320px,
+  top: 1152px,
+
+  bar {
+    controls {
+      connections: [
+        {
+          target: fullScreen,
+          label: "Green light",
+          route: [{x: -1017px}, {y: -251px}, {x: 91px}]
+        }
+      ]
+    }
+  }
+}
+
+fullScreen = frame : previewScreens.previewFullScreen {
+  left: 1656px,
+  top: 1152px
+}
+
+// When there is no page to show.
+loading = frame : previewScreens.previewLoading {
+  left: 320px,
+  top: 2192px,
+  connections: [{target: failed, label: "Page fails"}]
+}
+
+failed = frame : previewScreens.previewFailed {
+  left: 1256px,
+  top: 2192px
+}
+
+missing = frame : previewScreens.previewMissing {
+  left: 2192px,
+  top: 2192px
+}
+
+tooLarge = frame : previewScreens.previewTooLarge {
+  left: 3128px,
+  top: 2192px
+}

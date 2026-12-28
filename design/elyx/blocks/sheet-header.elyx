@@ -76,17 +76,8 @@ export sheetHeaderBot = frame {
       children: [bIco, bName],
 
       bIco = frame : badges.avatarNotch {
-        avatarBg {
-          fill[0].color: opacity(c.avatar.indigo, 20%),
-
-          leadingIcon {
-            fill[0].color: c.avatar.indigo
-          }
-
-          tileEdge {
-            border[0].color: opacity(c.avatar.indigo, 24%)
-          }
-        }
+        @with-variant(badges.avatarTileIndigo)
+        avatarBg {}
       }
 
       bName = text {
@@ -883,17 +874,8 @@ export sessionListPopover = frame {
       children: avatar,
 
       avatar = frame : badges.avatarNotch {
-        avatarBg {
-          fill[0].color: opacity(c.avatar.indigo, 20%),
-
-          leadingIcon {
-            fill[0].color: c.avatar.indigo
-          }
-
-          tileEdge {
-            border[0].color: opacity(c.avatar.indigo, 24%)
-          }
-        }
+        @with-variant(badges.avatarTileIndigo)
+        avatarBg {}
       }
     }
 
@@ -1084,7 +1066,8 @@ export sessionListProjects = frame {
   }
 }
 
-menuRow = frame {
+// A 28 pt row with a shortcut, for the More menu and the terminal menu.
+export menuRow = frame {
   left: 1280px,
   top: 600px,
   width: 192px,

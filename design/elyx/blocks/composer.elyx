@@ -2549,7 +2549,7 @@ export permissionMenu = frame {
     }
   }
 
-  ask = frame : launch.choiceRow {
+  ask = frame : launch.choiceRowSelected {
     width: 100%,
 
     ico {
@@ -2558,18 +2558,7 @@ export permissionMenu = frame {
     }
 
     lbl {
-      contents: "Ask",
-      font-style: "Medium"
-    }
-
-    highlight {
-      display: .visible
-    }
-
-    trail {
-      mark {
-        display: .visible
-      }
+      contents: "Ask"
     }
   }
 
@@ -2909,7 +2898,7 @@ export composerSuggestions = frame {
     }
   }
 
-  plan = frame : launch.choiceRow {
+  plan = frame : launch.choiceRowSelected {
     width: 100%,
 
     ico {
@@ -2918,17 +2907,12 @@ export composerSuggestions = frame {
     }
 
     lbl {
-      contents: "/plan",
-      font-style: "Medium"
-    }
-
-    highlight {
-      display: .visible
+      contents: "/plan"
     }
 
     trail {
-      mark {
-        display: .visible
+      note {
+        fill[0].color: c.ink.secondary
       }
     }
   }

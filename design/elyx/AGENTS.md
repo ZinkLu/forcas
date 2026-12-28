@@ -1,6 +1,6 @@
-# Forcas — Elyx Design System & Multi-Flow Reference
+# Forcas — Elyx Design System & Flow Reference
 
-Forcas is a native macOS companion for Bot and Agent conversations and live terminals on local and paired Orca runtimes. Start in `flows/overview.elyx` (9-frame entrypoint) and follow its links into the 5 focused thematic flows, or open individual `screens/*.elyx` files for alternate states. Inspect Dark appearance with `--context appearance=dark` rather than duplicating `*Dark` boards (the sole intentional dark mirror set is `screens/terminal-contrast.elyx`).
+Forcas is a native macOS companion for Bot and Agent conversations and live terminals on local and paired Orca runtimes. Start in `flows/overview.elyx`, which shows the main entries and names the flow behind each one. Every area and every tool has its own flow (see Project structure). Open individual `screens/*.elyx` files for alternate states. Inspect Dark appearance with `--context appearance=dark` rather than duplicating `*Dark` boards (the sole intentional dark mirror set is `screens/terminal-contrast.elyx`).
 
 ## Layout, column resizing and materials
 
@@ -85,7 +85,7 @@ Follow `controls/status-dot.elyx`. Reserve a 12 pt optical slot where a status i
 
 ## ChatUI protocol and motion
 
-- **Three message categories & stack-breaking Dividers** (`blocks/message-cards.elyx`, `screens/chat-protocol-kit.elyx`): Human messages, Agent messages/activities, and Agent Mail / Worker callback reports, plus standalone stack-breaking Dividers (`Stopped/Cancelled`, `Compacting/Compacted`, `Compaction skipped`, `botContext`, `Context cleared`, `Harness switched`, `Forked from`).
+- **Three message categories & stack-breaking Dividers** (`blocks/message-cards.elyx`): Human messages, Agent messages/activities, and Agent Mail / Worker callback reports, plus standalone stack-breaking Dividers (`Stopped/Cancelled`, `Compacting/Compacted`, `Compaction skipped`, `botContext`, `Context cleared`, `Harness switched`, `Forked from`).
 - **28 px right avatar column & shared bubbles**:
   - `userMessageRow` carries a `20 × 20` right-side Human avatar (`user.svg`, `surface.lens`, `0.5 px` `accent.primary-border`, no permanent "Human" text).
   - `workerCallbackRow`, `workerCallbackBlocked` and `agentMailWaiting` share the same borderless grey bubble surface (`surface.sheet-hover`, `13 px` body, `mail-open` header glyph, `file-output` attachment glyph) with the worker's Agent avatar in the 28 px right column.
@@ -105,23 +105,58 @@ Follow `controls/status-dot.elyx`. Reserve a 12 pt optical slot where a status i
 ## Navigation, terminal and right drawer
 
 - **Sidebar & rail**. In Bots, clicking a Bot avatar always opens Main Chat without changing disclosure. Hovering only the avatar crossfades the artwork to a 12 pt chat bubble and shows `Open Main Chat`. Keep the status cutout and mark visible. On exit restore the picture. The Bot name, whitespace and chevron toggle its side chats without navigating. Omit disclosure when empty. Keep + and More independent. Main Chat highlights the Bot row, and only side chats appear underneath. Projects and Term retain row disclosure. Compare `blocks/sidebar.elyx#botMainChatStates`, `screens/companion-main.elyx#companionBotAvatarHover` and `#companionMainChatCollapsed`. On the 36 pt icon rail, clicking a Bot avatar still opens Main Chat directly while hovering lists side chats. Reorder by dragging (`5 pt` lift, `surface.lift`, dashed slot, `0.24 s` spring). `Subscriptions` merges accounts across Local & paired Orca hosts with drag reorder and independent Show in Notch.
-- **New Bot** follows `CreationDialogs.swift#CreateBotDialog` and `BotPanels.swift#BotFields`. The expanded Bots toolbar `+ Bot` opens `screens/companion-bot-add.elyx#companionCreateBot` at 384 × 220 pt, growing downwards for agent settings. Keep Host, Name with a 44 × 28 pt avatar picker, and Agent in order. The 288 pt New Bot / New Chat panel belongs to the minimal rail. Choose Avatar opens the separate `blocks/bot-create-avatar.elyx#chooseAvatar` dialog. The 288 pt tint, outfit and generation studies are independent.
-- **Row +** uses one `blocks/new-task-panel.elyx#launchPanel` family. Compare the seven examples at `#rowLaunchStates` or `screens/companion-new-task.elyx#launchScopes`. A Bot fixes its own directory and adds Bot Chat. A Project chooses or creates a worktree. A Worktree fixes its branch and host. Agent shares the picker, mode, model, and effort controls. Terminal and Bot Chat hide those rows and their spacing. Keep the 288 pt width, 12 pt insets, 8 pt gaps and row anchor during transitions.
+- **New Bot** follows `CreationDialogs.swift#CreateBotDialog` and `BotPanels.swift#BotFields`. The expanded Bots toolbar `+ Bot` opens `screens/companion-bot-add.elyx#companionCreateBot` at 384 × 220 pt, growing downwards for agent settings. Keep Host, Name with a 44 × 28 pt avatar picker, and Agent in order. The 288 pt New Bot / New Chat panel belongs to the minimal rail. Choose Avatar opens the separate `blocks/bot-create-avatar.elyx#chooseAvatar` dialog. Change Avatar on an existing Bot is the same dialog (`#changeAvatar`), with the same colors, outfits and generation.
+- **Row +** uses one `blocks/new-task-panel.elyx#launchPanel` family. Compare the seven examples at `#rowLaunchStates`. A Bot fixes its own directory and adds Bot Chat. A Project chooses or creates a worktree. A Worktree fixes its branch and host. Agent shares the picker, mode, model, and effort controls. Terminal and Bot Chat hide those rows and their spacing. Keep the 288 pt width, 12 pt insets, 8 pt gaps and row anchor during transitions.
 - **13 pt / 16 pt Geometric Ghostty Terminal (`blocks/terminal-follow.elyx`, `screens/companion-terminal.elyx`)**: renders PTY text at `13 pt` mono / `16 pt` row height (`~1.99:1` aspect ratio) for crisp Unicode Box Drawing (`┌─┬─┐ │ ├─┼─┤ └─┴─┘`) and block-element geometry. Follows appearance (Builtin Tango Light or `#07080B` dark canvas, overridden by matching `terminalTheme`), with `⌘F` find highlights, `⌘`-hover OSC 8 links, OSC 133 prompt jumps, `⌥⌘K` clear and frozen-grid reconnect overlays.
 - **Right drawer & CodeMirror preview (`blocks/right-drawer-tree.elyx`, `blocks/bot-items-drawer.elyx`, `blocks/bot-item-detail.elyx`, `blocks/file-drawer.elyx`)**: resizable `200–560 pt`; arrowless folder tree with `12 pt` depth indent and Material Icon Theme colors; Bot chats add a `Files | Items` switch with in-place Item detail; Finder actions on Local, upload/download + 44 pt transfer progress rows on paired servers; `AGENTS.md`, `CLAUDE.md` and `bot.json` open read-only; offline CodeMirror 6 + Lezer uses GitHub Light / Dark `syntax` tokens up to 8 MB alongside native PDF/image/media previews.
 
-## Project structure & multi-flow topology
+## Project structure & flows
 
-Keep tokens in `tokens/`, authentic SVGs in `resources/assets/`, primitives in `controls/`, composites in `blocks/`, screen groups in `screens/` and curated journeys in `flows/`. Every `screens/*.elyx` file belongs to at least one flow below:
+Keep tokens in `tokens/`, authentic SVGs in `resources/assets/`, primitives in `controls/`, composites in `blocks/`, whole windows in `screens/` and journeys in `flows/`. A flow covers one area or one tool. Each state is shown in one flow, and only the frame a flow starts from may repeat. Never collect several tools on one canvas.
 
-| Flow | Scope | Screens covered |
+| Flow | Covers | Starts from |
 | --- | --- | --- |
-| `flows/overview.elyx` | 9-frame product entrypoint indexing the 5 thematic flows | Entrypoints across Notch, Shell, Chat, Drawer, Ports & Terminal |
-| `flows/flow-companion-shell.elyx` | Main shell, green-button center, header menus, left/right drag-resize, 36 pt minimal rail, creation, Bot avatar customization & deletion, reorder, `⌘K` & Usage/Subscriptions | `companion-main`, `companion-window`, `companion-header`, `companion-projects`, `companion-minimal`, `companion-bot-add`, `companion-bot-avatar`, `companion-new-task`, `companion-reorder`, `companion-command-k`, `companion-subscriptions` |
-| `flows/flow-chat-protocol.elyx` | Activity Stack (3-card whitelist, folded errors, chronological expand), Needs You & Human reply receipt, Workers, Subagent detail, Harness switcher & Preview window | `companion-activity`, `companion-needs-you`, `companion-workers`, `chat-agent-detail`, `companion-harness`, `preview-window` |
-| `flows/flow-notch-dock.elyx` | Camera housing, 28 pt concave Menu Bar notch, screen edges, unified Minimal-mode StickyChat, `StickyDockMemory`, drag stages & magnet zones | `companion-notch-dock`, `companion-workers#stickyWorkerSummary` |
-| `flows/flow-workspace-tools.elyx` | Right drawer Files/Items, Finder & remote transfers, CodeMirror & media previews, 344 pt Port Forward, 13 pt Ghostty terminal & contrast acceptance | `companion-right-drawer`, `companion-files`, `companion-needs-you#companionNeedsYouPorts`, `companion-terminal`, `terminal-contrast` |
-| `flows/flow-design-kit.elyx` | macOS 26 Liquid Glass tiers & accessibility, ChatUI protocol kit & Lucide registry, 1.85 s bouncy motion & full-bleed scroll fades, file icon legend | `glass-states`, `chat-protocol-kit`, `motion-streaming-kit`, `controls/file-icon#fileIconLegend` |
+| `overview` | The notch, the window with its three tabs, and one door to each tool | — |
+| **Areas** | | |
+| `flow-bots` | Open, fold and manage a Bot and its chats, chat header, delete a Bot | Bots tab |
+| `flow-projects` | Worktrees, their chats and terminals, empty and offline states, add a project | Projects tab |
+| `flow-term` | Host terminals, find and links, reconnect, a shell that ended | Term tab |
+| **Parts of an area** | | |
+| `flow-launch` | The one launch panel in its seven states, choosing or creating a worktree | Row + |
+| `flow-new-bot` | Host, name, agent, model and effort, Bot created, the same fields on the rail | `+ Bot` |
+| `flow-bot-avatar` | Choose, color, dress and generate an avatar for a new or an existing Bot, undo | Picture beside Name, Change Avatar |
+| `flow-chat-protocol` | Activity Stack, a permission, agent mail | An open chat |
+| `flow-workers` | Follow and open workers, approvals, questions, subagents | Workers in the header |
+| `flow-bot-items` | Answer an item in the chat or in the right drawer | Items tab of the drawer |
+| `flow-files` | Right drawer, editor, previews, Finder and transfers | Files in the header |
+| **Tools** | | |
+| `flow-harness` | Agent, model and effort of the open chat | Composer |
+| `flow-preview-window` | Pages an agent made, full screen, beside the chat, failures | Preview row in a chat |
+| `flow-port-forward` | Open, copy, add and close a port | Ports in the header |
+| `flow-usage` | Usage list, subscriptions, order, rail and notch | Usage in the sidebar footer |
+| `flow-quick-jump` | Search everything | `⌘K` |
+| `flow-reorder` | Move Bots, projects, worktrees and hosts | Drag a row |
+| **Window** | | |
+| `flow-minimal` | The 36 pt rail with its lists and panels | Collapse the sidebar |
+| `flow-window` | Traffic lights, centered size, column drag-resize | Green light, column edges |
+| `flow-notch-dock` | Camera housing, Menu Bar notch, screen edges, quick chat, drag stages | Yellow light |
+| **Reference** | | |
+| `flow-design-kit` | Glass, motion, file icons, terminal contrast and palettes | — |
+
+- Every `screens/*.elyx` file is used by a flow. The full light and dark contrast set stays in `screens/terminal-contrast.elyx`.
+- A flow frame is an instance of a board. Draw a new state as a variant in `blocks/` or `screens/`, then place it.
+- Elyx links only frames of the same file. Where a journey continues elsewhere, the `doc` of the frame names that flow.
+
+Reuse these before drawing a new one:
+
+| Part | Component |
+| --- | --- |
+| Main window outline and scrim | `blocks/window-shell.elyx#windowShell`, `#windowShellDrawer`, `#windowShellMinimal`, `#windowScrim` |
+| Context menu | `controls/menu.elyx#contextMenu`, `#menuRow` and variants. Rows with a shortcut use `blocks/sheet-header.elyx#menuRow` |
+| Divider inside a panel | `controls/menu.elyx#panelRule`, `#panelRuleStrong` |
+| Choice list | `blocks/new-task-panel.elyx#choiceMenu`, `#choiceRow`, `#choiceRowSelected` |
+| Form field and segments | `blocks/new-task-panel.elyx#selectField`, `#selectFieldOpen`, `#inputField`, `#inputFieldRest`, `#segmentPair`, `#segmentTriple` and variants |
+| Avatar and its tint | `controls/badge.elyx#avatar` and variants, `#avatarTile`, `#avatarTileIndigo`, `#avatarTilePlum`, `#avatarTileTeal` |
 
 ## Contract & token generator redlines
 
@@ -139,5 +174,7 @@ Keep tokens in `tokens/`, authentic SVGs in `resources/assets/`, primitives in `
 - `docs/middle-pane-design-and-impl-spec.md`, `docs/notch-and-edge-dock-spec.md` and `docs/right-drawer-design-and-impl-spec.md` hold the full protocol and behavioral specifications.
 - Keep `doc` on the component and set `doc: .nil` on instances where you don't want repeated callouts. Elyx draws nested notes beside the board as well.
 - `elyx normalize` drops an override that equals the default of a swapped variant, even when the base board sets another value. Give component samples a different text from the boards that use them.
-- Below a swapped variant `connections[0]: .nil` has no effect; clear such links on the flow instance.
+- Write `connections` only in `flows/`. A link on a block or a screen is drawn in every flow that shows it.
+- `@with-context(appearance="dark")` on a board does not reach a flow that places it. Repeat it on the flow frame.
+- `@with-variant` changes instances only. On a plain frame Elyx ignores it without a warning.
 - Below a swapped variant Elyx ignores an override without a warning when its path does not exist in the base component. Write the qualified path and verify with `elyx tree` and `elyx render`.

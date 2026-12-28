@@ -231,7 +231,7 @@ liquid = frame {
       insert(railDetail, after = sidebarDetail)
     ],
 
-    menuStrip {
+    bar {
       display: .none
     }
 
@@ -251,13 +251,8 @@ liquid = frame {
       height: 68px,
       overrides: [insert(edge, after = desktop.menuPreview.notchAnchor)],
 
-      menuStrip {
-        menus {
-          menuItems {
-            display: .none
-          }
-        }
-      }
+      @with-variant(desktop.menuStripApp)
+      bar {}
 
       notchAnchor {
         display: .none
@@ -273,19 +268,14 @@ liquid = frame {
     sticky = frame : desktop.menuPreview {
       width: 100%,
       height: 448px,
-      overrides: [insert(chat, after = desktop.menuPreview.menuStrip)],
+      overrides: [insert(chat, after = desktop.menuPreview.bar)],
 
       notchAnchor {
         display: .none
       }
 
-      menuStrip {
-        menus {
-          menuItems {
-            display: .none
-          }
-        }
-      }
+      @with-variant(desktop.menuStripApp)
+      bar {}
 
       chat = frame : notch.stickyPanel {
         doc: .nil,
@@ -305,7 +295,7 @@ liquid = frame {
     layout.stack.justify-content: .center,
     overrides: [insert(resting, after = .nil), insert(focused, after = resting)],
 
-    menuStrip {
+    bar {
       display: .none
     }
 
@@ -342,7 +332,7 @@ liquid = frame {
       insert(compact, after = hover)
     ],
 
-    menuStrip {
+    bar {
       display: .none
     }
 
@@ -390,7 +380,7 @@ liquid = frame {
     layout.stack.justify-content: .center,
     overrides: [insert(mode, after = .nil), insert(capsules, after = mode)],
 
-    menuStrip {
+    bar {
       display: .none
     }
 
@@ -600,9 +590,11 @@ solid = frame : liquid {
     }
 
     sticky {
-      menuStrip {
-        fill[0].color: opacity(c.surface.menubar, 100%),
-        fill[0].opacity: 1
+      bar {
+        material {
+          fill[0].color: opacity(c.surface.menubar, 100%),
+          fill[0].opacity: 1
+        }
       }
 
       chat {
@@ -740,52 +732,50 @@ normal = frame : desktop.menuPreview {
     left: 48px,
     top: 68px,
 
-    mainGrid {
-      sheetInsetWrapper {
-        insetPaperSheet {
-          composerDock {
-            @with-variant(editor.composerFocused)
-            idleComposer {
-              inputBox {
-                inputRow {
-                  filePill {
-                    display: .none
-                  }
+    sheetInsetWrapper {
+      insetPaperSheet {
+        composerDock {
+          @with-variant(editor.composerFocused)
+          activeComposer {
+            editor.composerIdle.inputBox {
+              inputRow {
+                filePill {
+                  display: .none
+                }
 
-                  placeholderText {
-                    contents: "Wait for review before merging."
-                  }
+                placeholderText {
+                  contents: "Wait for review before merging."
                 }
               }
             }
           }
+        }
 
-          conversationStream {
-            approvalBlock {
-              footer {
-                actions {
-                  never {
-                    actionSurface {
-                      filter[0].visible: .false
-                    }
+        conversationStream {
+          approvalBlock {
+            footer {
+              actions {
+                never {
+                  actionSurface {
+                    filter[0].visible: .false
                   }
+                }
 
-                  deny {
-                    actionSurface {
-                      filter[0].visible: .false
-                    }
+                deny {
+                  actionSurface {
+                    filter[0].visible: .false
                   }
+                }
 
-                  always {
-                    actionSurface {
-                      filter[0].visible: .false
-                    }
+                always {
+                  actionSurface {
+                    filter[0].visible: .false
                   }
+                }
 
-                  submit {
-                    actionSurface {
-                      filter[0].visible: .false
-                    }
+                submit {
+                  actionSurface {
+                    filter[0].visible: .false
                   }
                 }
               }
@@ -793,17 +783,17 @@ normal = frame : desktop.menuPreview {
           }
         }
       }
+    }
 
-      leftSidebar {
-        navScroll {
-          botsList {
-            botFirebuddy {
-              chatsRailWrap {
-                chatsRail {
-                  chatNeeds {
-                    selection {
-                      filter[0].visible: .false
-                    }
+    leftSidebar {
+      navScroll {
+        botsList {
+          botFirebuddy {
+            chatsRailWrap {
+              chatsRail {
+                chatNeeds {
+                  selection {
+                    filter[0].visible: .false
                   }
                 }
               }
@@ -846,258 +836,256 @@ increaseContrast = frame : normal {
       border[0].width: l.size.rule
     }
 
-    mainGrid {
-      leftSidebar {
-        topChrome {
-          addTopPill {
-            lens {
-              border[0].color: c.ink.secondary,
-              border[0].width: l.size.rule
+    leftSidebar {
+      topChrome {
+        addTopPill {
+          lens {
+            border[0].color: c.ink.secondary,
+            border[0].width: l.size.rule
+          }
+        }
+      }
+
+      tabsWrap {
+        seg {
+          capsuleLens {
+            border[0].color: c.ink.secondary,
+            border[0].width: l.size.rule
+          }
+
+          tabProjects {
+            lbl {
+              fill[0].color: c.ink.primary
+            }
+          }
+
+          tabTerminals {
+            lbl {
+              fill[0].color: c.ink.primary
+            }
+          }
+
+          tabBots {
+            lbl {
+              font-style: "Semibold"
             }
           }
         }
+      }
 
-        tabsWrap {
-          seg {
-            capsuleLens {
-              border[0].color: c.ink.secondary,
-              border[0].width: l.size.rule
-            }
-
-            tabProjects {
-              lbl {
-                fill[0].color: c.ink.primary
-              }
-            }
-
-            tabTerminals {
-              lbl {
-                fill[0].color: c.ink.primary
-              }
-            }
-
-            tabBots {
-              lbl {
+      navScroll {
+        botsList {
+          botFirebuddy {
+            botRow {
+              titleText {
+                fill[0].color: c.ink.primary,
                 font-style: "Semibold"
               }
             }
-          }
-        }
 
-        navScroll {
-          botsList {
-            botFirebuddy {
-              botRow {
-                titleText {
-                  fill[0].color: c.ink.primary,
-                  font-style: "Semibold"
-                }
-              }
+            chatsRailWrap {
+              chatsRail {
+                chatNeeds {
+                  selection {
+                    fill[0].color: c.ink.primary,
+                    border[0].color: c.ink.primary,
+                    border[0].width: l.size.rule,
+                    shadow[1].inner-shadow.visible: .false
+                  }
 
-              chatsRailWrap {
-                chatsRail {
-                  chatNeeds {
-                    selection {
-                      fill[0].color: c.ink.primary,
-                      border[0].color: c.ink.primary,
-                      border[0].width: l.size.rule,
-                      shadow[1].inner-shadow.visible: .false
-                    }
+                  chatTitle {
+                    fill[0].color: c.ink.on-accent,
+                    font-style: "Semibold"
+                  }
 
-                    chatTitle {
-                      fill[0].color: c.ink.on-accent,
-                      font-style: "Semibold"
-                    }
-
-                    chatGlyph {
-                      fill[0].color: c.ink.on-accent
-                    }
+                  chatGlyph {
+                    fill[0].color: c.ink.on-accent
                   }
                 }
-              }
-            }
-          }
-        }
-
-        footer {
-          bar {
-            toggleBtn {
-              lens {
-                border[0].color: c.ink.secondary,
-                border[0].width: l.size.rule
-              }
-
-              glyph {
-                fill[0].color: c.ink.primary
-              }
-            }
-
-            usageViewport {
-              border[0].color: c.ink.secondary,
-
-              maskGroup {
-                usageStrip {
-                  second {
-                    percent {
-                      fill[0].color: c.ink.primary
-                    }
-                  }
-
-                  third {
-                    percent {
-                      fill[0].color: c.ink.primary
-                    }
-                  }
-
-                  fourth {
-                    percent {
-                      fill[0].color: c.ink.primary
-                    }
-                  }
-                }
-              }
-
-              border[0].width: l.size.rule
-            }
-
-            searchBtn {
-              lens {
-                border[0].color: c.ink.secondary,
-                border[0].width: l.size.rule
-              }
-
-              glyph {
-                fill[0].color: c.ink.primary
               }
             }
           }
         }
       }
 
-      sheetInsetWrapper {
-        insetPaperSheet {
-          border[0].color: c.ink.secondary,
-
-          sheetTopBar {
-            actionCluster {
-              lens {
-                border[0].color: c.ink.secondary,
-                border[0].width: l.size.rule
-              }
-
-              portsTrigger {
-                glyph {
-                  fill[0].color: c.ink.primary
-                }
-              }
-
-              filesToggleBtn {
-                glyph {
-                  fill[0].color: c.ink.primary
-                }
-              }
-
-              moreBtn {
-                glyph {
-                  fill[0].color: c.ink.primary
-                }
-              }
-            }
-
-            titleCluster {
-              lens {
-                border[0].color: c.ink.secondary,
-                border[0].width: l.size.rule
-              }
-
-              botBadge {
-                bName {
-                  fill[0].color: c.ink.primary
-                }
-              }
-
-              sessionCluster {
-                sessionTitle {
-                  font-style: "Semibold"
-                }
-              }
-            }
-          }
-
-          conversationStream {
-            approvalBlock {
+      footer {
+        bar {
+          toggleBtn {
+            lens {
               border[0].color: c.ink.secondary,
-
-              heading {
-                prompt {
-                  fill[0].color: c.ink.primary
-                }
-
-                top {
-                  name {
-                    title {
-                      font-style: "Semibold"
-                    }
-                  }
-                }
-              }
-
-              command {
-                line2 {
-                  fill[0].color: c.ink.primary
-                }
-              }
-
-              footer {
-                actions {
-                  always {
-                    actionSurface {
-                      border[0].color: c.ink.secondary,
-                      border[0].width: l.size.rule
-                    }
-                  }
-
-                  deny {
-                    actionSurface {
-                      border[0].color: c.ink.secondary,
-                      border[0].width: l.size.rule
-                    }
-                  }
-
-                  never {
-                    actionSurface {
-                      border[0].color: c.ink.secondary,
-                      border[0].width: l.size.rule
-                    }
-                  }
-                }
-              }
-
               border[0].width: l.size.rule
             }
+
+            glyph {
+              fill[0].color: c.ink.primary
+            }
           }
 
-          composerDock {
-            idleComposer {
-              inputBox {
-                inputMaterial {
-                  fill[0].color: opacity(c.surface.composer-focus, 94%),
-                  border[0].color: c.ink.primary,
-                  border[0].width: l.size.rule,
-                  shadow[1].inner-shadow.visible: .false
+          usageViewport {
+            border[0].color: c.ink.secondary,
+
+            maskGroup {
+              usageStrip {
+                second {
+                  percent {
+                    fill[0].color: c.ink.primary
+                  }
                 }
 
-                inputRow {
-                  placeholderText {
-                    font-style: "Medium"
+                third {
+                  percent {
+                    fill[0].color: c.ink.primary
+                  }
+                }
+
+                fourth {
+                  percent {
+                    fill[0].color: c.ink.primary
                   }
                 }
               }
             }
+
+            border[0].width: l.size.rule
           }
 
-          border[0].width: l.size.rule
+          searchBtn {
+            lens {
+              border[0].color: c.ink.secondary,
+              border[0].width: l.size.rule
+            }
+
+            glyph {
+              fill[0].color: c.ink.primary
+            }
+          }
         }
+      }
+    }
+
+    sheetInsetWrapper {
+      insetPaperSheet {
+        border[0].color: c.ink.secondary,
+
+        sheetTopBar {
+          actionCluster {
+            lens {
+              border[0].color: c.ink.secondary,
+              border[0].width: l.size.rule
+            }
+
+            portsTrigger {
+              glyph {
+                fill[0].color: c.ink.primary
+              }
+            }
+
+            filesToggleBtn {
+              glyph {
+                fill[0].color: c.ink.primary
+              }
+            }
+
+            moreBtn {
+              glyph {
+                fill[0].color: c.ink.primary
+              }
+            }
+          }
+
+          titleCluster {
+            lens {
+              border[0].color: c.ink.secondary,
+              border[0].width: l.size.rule
+            }
+
+            botBadge {
+              bName {
+                fill[0].color: c.ink.primary
+              }
+            }
+
+            sessionCluster {
+              sessionTitle {
+                font-style: "Semibold"
+              }
+            }
+          }
+        }
+
+        conversationStream {
+          approvalBlock {
+            border[0].color: c.ink.secondary,
+
+            heading {
+              prompt {
+                fill[0].color: c.ink.primary
+              }
+
+              top {
+                name {
+                  title {
+                    font-style: "Semibold"
+                  }
+                }
+              }
+            }
+
+            command {
+              line2 {
+                fill[0].color: c.ink.primary
+              }
+            }
+
+            footer {
+              actions {
+                always {
+                  actionSurface {
+                    border[0].color: c.ink.secondary,
+                    border[0].width: l.size.rule
+                  }
+                }
+
+                deny {
+                  actionSurface {
+                    border[0].color: c.ink.secondary,
+                    border[0].width: l.size.rule
+                  }
+                }
+
+                never {
+                  actionSurface {
+                    border[0].color: c.ink.secondary,
+                    border[0].width: l.size.rule
+                  }
+                }
+              }
+            }
+
+            border[0].width: l.size.rule
+          }
+        }
+
+        composerDock {
+          activeComposer {
+            editor.composerIdle.inputBox {
+              inputMaterial {
+                fill[0].color: opacity(c.surface.composer-focus, 94%),
+                border[0].color: c.ink.primary,
+                border[0].width: l.size.rule,
+                shadow[1].inner-shadow.visible: .false
+              }
+
+              inputRow {
+                placeholderText {
+                  font-style: "Medium"
+                }
+              }
+            }
+          }
+        }
+
+        border[0].width: l.size.rule
       }
     }
 
@@ -1109,9 +1097,11 @@ reduceTransparency = frame : normal {
   doc: "Reduce Transparency. Select solid, preserving the ordinary type hierarchy and focus edge. All surfaces remain independent of the wallpaper.",
   meta: {increaseContrast: .false, key: .true, reduceTransparency: .true},
 
-  menuStrip {
-    fill[0].color: opacity(c.surface.menubar, 100%),
-    fill[0].opacity: 1
+  bar {
+    material {
+      fill[0].color: opacity(c.surface.menubar, 100%),
+      fill[0].opacity: 1
+    }
   }
 
   companion {
@@ -1121,34 +1111,32 @@ reduceTransparency = frame : normal {
       filter[0].visible: .false
     }
 
-    mainGrid {
-      sheetInsetWrapper {
-        insetPaperSheet {
-          fill[0].color: opacity(c.surface.sheet, 100%),
+    sheetInsetWrapper {
+      insetPaperSheet {
+        fill[0].color: opacity(c.surface.sheet, 100%),
 
-          sheetTopBar {
-            actionCluster {
-              lens {
-                fill[0].color: c.surface.shell-elevated,
-                filter[0].visible: .false
-              }
-            }
-
-            titleCluster {
-              lens {
-                fill[0].color: c.surface.shell-elevated,
-                filter[0].visible: .false
-              }
+        sheetTopBar {
+          actionCluster {
+            lens {
+              fill[0].color: c.surface.shell-elevated,
+              filter[0].visible: .false
             }
           }
 
-          composerDock {
-            idleComposer {
-              inputBox {
-                inputMaterial {
-                  fill[0].color: opacity(c.surface.composer-focus, 100%),
-                  filter[0].visible: .false
-                }
+          titleCluster {
+            lens {
+              fill[0].color: c.surface.shell-elevated,
+              filter[0].visible: .false
+            }
+          }
+        }
+
+        composerDock {
+          activeComposer {
+            editor.composerIdle.inputBox {
+              inputMaterial {
+                fill[0].color: opacity(c.surface.composer-focus, 100%),
+                filter[0].visible: .false
               }
             }
           }
@@ -1180,9 +1168,11 @@ export glassHighContrastSolid = frame : increaseContrast {
   doc: "Both. Apply the stronger boundaries and selection to opaque surfaces. Solid takes priority over liquid and frost.",
   meta: {increaseContrast: .true, key: .true, reduceTransparency: .true},
 
-  menuStrip {
-    fill[0].color: opacity(c.surface.menubar, 100%),
-    fill[0].opacity: 1
+  bar {
+    material {
+      fill[0].color: opacity(c.surface.menubar, 100%),
+      fill[0].opacity: 1
+    }
   }
 
   companion {
@@ -1191,34 +1181,32 @@ export glassHighContrastSolid = frame : increaseContrast {
       filter[0].visible: .false
     }
 
-    mainGrid {
-      sheetInsetWrapper {
-        insetPaperSheet {
-          fill[0].color: opacity(c.surface.sheet, 100%),
+    sheetInsetWrapper {
+      insetPaperSheet {
+        fill[0].color: opacity(c.surface.sheet, 100%),
 
-          sheetTopBar {
-            actionCluster {
-              lens {
-                fill[0].color: c.surface.shell-elevated,
-                filter[0].visible: .false
-              }
-            }
-
-            titleCluster {
-              lens {
-                fill[0].color: c.surface.shell-elevated,
-                filter[0].visible: .false
-              }
+        sheetTopBar {
+          actionCluster {
+            lens {
+              fill[0].color: c.surface.shell-elevated,
+              filter[0].visible: .false
             }
           }
 
-          composerDock {
-            idleComposer {
-              inputBox {
-                inputMaterial {
-                  fill[0].color: opacity(c.surface.composer-focus, 100%),
-                  filter[0].visible: .false
-                }
+          titleCluster {
+            lens {
+              fill[0].color: c.surface.shell-elevated,
+              filter[0].visible: .false
+            }
+          }
+        }
+
+        composerDock {
+          activeComposer {
+            editor.composerIdle.inputBox {
+              inputMaterial {
+                fill[0].color: opacity(c.surface.composer-focus, 100%),
+                filter[0].visible: .false
               }
             }
           }
@@ -1273,115 +1261,113 @@ export glassUnfocused = frame : normal {
       border[0].color: c.border.glass-edge
     }
 
-    mainGrid {
-      leftSidebar {
-        topChrome {
-          lights {
-            closeButton {
-              closeDot {
-                fill[0].color: opacity(c.ink.secondary, 32%)
-              }
-            }
-
-            minimizeButton {
-              minimizeDot {
-                fill[0].color: opacity(c.ink.secondary, 32%)
-              }
-            }
-
-            centerButton {
-              centerDot {
-                fill[0].color: opacity(c.ink.secondary, 32%)
-              }
+    leftSidebar {
+      topChrome {
+        lights {
+          closeButton {
+            closeDot {
+              fill[0].color: opacity(c.ink.secondary, 32%)
             }
           }
 
-          addTopPill {
-            opacity: 0.72
+          minimizeButton {
+            minimizeDot {
+              fill[0].color: opacity(c.ink.secondary, 32%)
+            }
+          }
+
+          centerButton {
+            centerDot {
+              fill[0].color: opacity(c.ink.secondary, 32%)
+            }
           }
         }
 
-        navScroll {
-          botsList {
-            botFirebuddy {
-              chatsRailWrap {
-                chatsRail {
-                  chatNeeds {
-                    chatTitle {
-                      fill[0].color: c.ink.on-glass
-                    }
+        addTopPill {
+          opacity: 0.72
+        }
+      }
 
-                    selection {
-                      opacity: 0.52
-                    }
+      navScroll {
+        botsList {
+          botFirebuddy {
+            chatsRailWrap {
+              chatsRail {
+                chatNeeds {
+                  chatTitle {
+                    fill[0].color: c.ink.on-glass
+                  }
+
+                  selection {
+                    opacity: 0.52
                   }
                 }
               }
             }
           }
         }
+      }
 
-        tabsWrap {
-          seg {
-            tabBots {
-              botsLens {
-                opacity: 0.56
-              }
+      tabsWrap {
+        seg {
+          tabBots {
+            botsLens {
+              opacity: 0.56
             }
           }
         }
       }
+    }
 
-      sheetInsetWrapper {
-        insetPaperSheet {
-          sheetTopBar {
-            titleCluster {
-              lens {
-                filter[0]: .nil,
-                filter[0].type: .background-blur,
-                filter[0].radius: l.frost.control,
-                filter[0].saturation: 1.15
-              }
+    sheetInsetWrapper {
+      insetPaperSheet {
+        sheetTopBar {
+          titleCluster {
+            lens {
+              filter[0]: .nil,
+              filter[0].type: .background-blur,
+              filter[0].radius: l.frost.control,
+              filter[0].saturation: 1.15
+            }
 
-              sessionCluster {
-                sessionTitle {
-                  fill[0].color: c.ink.secondary
-                }
-              }
-
-              botBadge {
-                bName {
-                  fill[0].color: c.ink.secondary
-                }
+            sessionCluster {
+              sessionTitle {
+                fill[0].color: c.ink.secondary
               }
             }
 
-            actionCluster {
-              lens {
-                filter[0]: .nil,
-                filter[0].type: .background-blur,
-                filter[0].radius: l.frost.control,
-                filter[0].saturation: 1.15
+            botBadge {
+              bName {
+                fill[0].color: c.ink.secondary
               }
             }
           }
 
-          composerDock {
-            idleComposer {
-              meta: {state: "unfocused"},
+          actionCluster {
+            lens {
+              filter[0]: .nil,
+              filter[0].type: .background-blur,
+              filter[0].radius: l.frost.control,
+              filter[0].saturation: 1.15
+            }
+          }
+        }
 
-              inputBox {
-                inputMaterial {
-                  filter[0]: .nil,
-                  filter[0].type: .background-blur,
-                  fill[0].color: c.surface.composer,
-                  border[0].color: c.border.subtle,
-                  filter[0].radius: l.frost.input,
-                  shadow[0].drop-shadow.blur-radius: 8px,
-                  border[0].width: l.size.hairline,
-                  shadow[1].inner-shadow.visible: .false,
-                  filter[0].saturation: 1.15
-                }
+        composerDock {
+          activeComposer {
+            meta: {state: "unfocused"},
+
+            editor.composerIdle.inputBox {
+              inputMaterial {
+                filter[0]: .nil,
+                filter[0].type: .background-blur,
+                fill[0].color: c.surface.composer,
+                border[0].color: c.border.subtle,
+                filter[0].radius: l.frost.input,
+                shadow[0].drop-shadow.blur-radius: 8px,
+                border[0].width: l.size.hairline,
+                shadow[1].inner-shadow.visible: .false,
+                filter[0].saturation: 1.15
               }
             }
           }
@@ -1393,14 +1379,14 @@ export glassUnfocused = frame : normal {
     shadow[0].drop-shadow.blur-radius: 28px
   }
 
-  menuStrip {
+  bar {
     menus {
-      appMenu {
+      app {
         contents: "Finder"
       }
 
-      menuItems {
-        contents: "File    Edit    View    Go    Window    Help"
+      go {
+        display: .visible
       }
     }
   }

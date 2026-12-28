@@ -1,0 +1,460 @@
+import "screens/companion-bot-add.elyx" as newBotScreens
+import "screens/companion-bot-avatar.elyx" as botAvatarScreens
+import "blocks/bot-create-avatar.elyx" as avatarBlocks
+import "blocks/new-task-panel.elyx" as panelBlocks
+
+file {
+  draw-connections: .true
+}
+
+// Bot avatars. The same dialog for a new Bot and for Change Avatar.
+// Cancel, Close and Esc keep the earlier picture at every step.
+// New Bot. The draft waits behind the picture.
+draft = frame : panelBlocks.createBotAgent {
+  doc: "Start here from New Bot. Name, host and agent stay while a picture is chosen.",
+  left: 320px,
+  top: 80px,
+
+  form {
+    nameField {
+      avatarBtn {
+        connections: [
+          {
+            target: choose,
+            label: "Click picture",
+            route: [
+              {y: -22px, near: -387px},
+              {x: -497px},
+              {y: -186px},
+              {x: -41px}
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
+
+choose = frame : avatarBlocks.chooseAvatar {
+  left: 1004px,
+  top: 80px,
+
+  avatarBody {
+    grid {
+      pickF1 {
+        connections: [
+          {target: picked, label: "Pick a mascot", route: [{x: -134px}]}
+        ]
+      }
+    }
+  }
+}
+
+picked = frame : avatarBlocks.chooseAvatarSelected {
+  left: 1688px,
+  top: 80px,
+
+  avatarBody {
+    identity {
+      outfitBadge {
+        connections: [
+          {
+            target: outfits,
+            label: "Outfit",
+            route: [{x: -484px}, {y: -191px}, {x: -28px}]
+          }
+        ]
+      }
+
+      info {
+        colors {
+          sCustomAdd {
+            connections: [
+              {
+                target: colors,
+                label: "Custom",
+                label-position: 0.575,
+                route: [{x: 156px}]
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
+
+colors = frame : avatarBlocks.avatarColorPopover {
+  doc: "Any background color.",
+  left: 1768px,
+  top: 572px
+}
+
+outfits = frame : avatarBlocks.chooseOutfit {
+  doc: "Nine outfits and No outfit, drawn on the chosen mascot.",
+  left: 2372px,
+  top: 80px,
+
+  avatarBody {
+    outfits {
+      oScientist {
+        connections: [
+          {target: trying, label: "Scientist", route: [{y: 186px}, {x: -86px}]}
+        ]
+      }
+    }
+  }
+}
+
+trying = frame : avatarBlocks.tryScientist {
+  doc: "A preview only. Done keeps it, Cancel goes back to the bare mascot.",
+  left: 3056px,
+  top: 80px,
+
+  actions {
+    createBtn {
+      connections: [{target: dressed, label: "Done", route: [{x: -155px}]}]
+    }
+
+    cancelBtn {
+      connections: [{target: picked, label: "Cancel", route: [{y: 189px}]}]
+    }
+  }
+}
+
+dressed = frame : avatarBlocks.chooseDressed {
+  left: 3740px,
+  top: 80px,
+
+  actions {
+    createBtn {
+      connections: [
+        {target: draftDressed, label: "Use Avatar", route: [{x: -149px}]}
+      ]
+    }
+  }
+}
+
+draftDressed = frame : panelBlocks.createBotDressed {
+  doc: "Use Avatar returns to the same draft.",
+  left: 4424px,
+  top: 80px,
+
+  actions {
+    createBtn {
+      connections: [
+        {target: created, label: "Create Bot", route: [{x: -269px}]}
+      ]
+    }
+  }
+}
+
+draftPicked = frame : panelBlocks.createBotWithAvatar {
+  doc: "An outfit is optional.",
+  left: 4424px,
+  top: 572px
+}
+
+created = frame : newBotScreens.companionBotCreatedWithAvatar {
+  left: 5108px,
+  top: 80px
+}
+
+// An existing Bot. Use Avatar saves at once and offers Undo.
+menu = frame : botAvatarScreens.botRowContextEditDelete {
+  doc: "Start here from the row menu or More.",
+  left: 320px,
+  top: 1076px,
+
+  rowMenu {
+    menuEditAvatar {
+      connections: [
+        {
+          target: change,
+          label: "Change Avatar…",
+          route: [{y: -37px, near: -672px}, {x: -932px}, {y: -299px}, {x: 4px}]
+        }
+      ]
+    }
+  }
+}
+
+change = frame : botAvatarScreens.botChangeAvatar {
+  left: 1484px,
+  top: 1076px,
+
+  dialog {
+    avatarBody {
+      grid {
+        pickA1 {
+          connections: [
+            {
+              target: changePicked,
+              label: "Pick a mascot",
+              route: [{x: -830px}, {y: 411px}, {x: 106px}]
+            }
+          ]
+        }
+      }
+    }
+  }
+}
+
+changePicked = frame : avatarBlocks.changeAvatarSelected {
+  left: 2648px,
+  top: 1076px,
+
+  avatarBody {
+    identity {
+      outfitBadge {
+        connections: [
+          {
+            target: penguinOutfits,
+            label: "Outfit",
+            route: [{x: -484px}, {y: -191px}, {x: -28px}]
+          }
+        ]
+      }
+    }
+  }
+}
+
+penguinOutfits = frame : avatarBlocks.choosePenguinOutfit {
+  left: 3332px,
+  top: 1076px,
+
+  avatarBody {
+    outfits {
+      oScientist {
+        connections: [
+          {
+            target: penguinTrying,
+            label: "Scientist",
+            route: [{y: 186px}, {x: -86px}]
+          }
+        ]
+      }
+    }
+  }
+}
+
+penguinTrying = frame : avatarBlocks.tryPenguinScientist {
+  left: 4016px,
+  top: 1076px,
+
+  actions {
+    createBtn {
+      connections: [
+        {target: penguinDressed, label: "Done", route: [{x: -155px}]}
+      ]
+    }
+  }
+}
+
+penguinDressed = frame : avatarBlocks.changeDressed {
+  left: 4700px,
+  top: 1076px,
+
+  actions {
+    createBtn {
+      connections: [{target: saved, label: "Use Avatar", route: [{x: -269px}]}]
+    }
+  }
+}
+
+saved = frame : botAvatarScreens.botAvatarSaved {
+  left: 5384px,
+  top: 1076px
+}
+
+// A Bot that already wears something. Swap it or take it off.
+wearing = frame : botAvatarScreens.botWearingChat {
+  left: 320px,
+  top: 1948px,
+  connections: [{target: wearingDialog, label: "Change Avatar…"}]
+}
+
+wearingDialog = frame : avatarBlocks.changeWearing {
+  doc: "Use Avatar stays off until something changes.",
+  left: 1484px,
+  top: 1948px,
+
+  avatarBody {
+    identity {
+      outfitBadge {
+        connections: [
+          {
+            target: wornOutfit,
+            label: "Outfit",
+            route: [{x: -484px}, {y: -191px}, {x: -28px}]
+          }
+        ]
+      }
+    }
+  }
+}
+
+wornOutfit = frame : avatarBlocks.wornOutfit {
+  doc: "The current outfit is marked. No outfit takes it off.",
+  left: 2168px,
+  top: 1948px,
+
+  avatarBody {
+    outfits {
+      oDetective {
+        connections: [
+          {
+            target: swapTrying,
+            label: "Detective",
+            route: [{y: -220px}, {x: -86px}]
+          }
+        ]
+      }
+
+      oNone {
+        connections: [
+          {
+            target: bareOutfit,
+            label: "No outfit",
+            route: [{x: -470px}, {y: -14px}, {x: -14px}]
+          }
+        ]
+      }
+    }
+  }
+}
+
+swapTrying = frame : avatarBlocks.tryPenguinDetective {
+  left: 2852px,
+  top: 1948px,
+
+  actions {
+    createBtn {
+      connections: [{target: swapDressed, label: "Done", route: [{x: -155px}]}]
+    }
+  }
+}
+
+bareOutfit = frame : avatarBlocks.choosePenguinOutfit {
+  doc: "No outfit is chosen. Cancel keeps the old one.",
+  left: 2852px,
+  top: 2440px,
+
+  actions {
+    createBtn {
+      connections: [{target: bare, label: "Done", route: [{x: -155px}]}]
+    }
+  }
+}
+
+swapDressed = frame : avatarBlocks.changeDetective {
+  left: 3536px,
+  top: 1948px,
+
+  actions {
+    createBtn {
+      connections: [
+        {target: saved, label: "Use Avatar", route: [{x: -879px}, {y: 48px}]}
+      ]
+    }
+  }
+}
+
+bare = frame : avatarBlocks.changeAvatarSelected {
+  left: 3536px,
+  top: 2440px,
+
+  actions {
+    createBtn {
+      connections: [
+        {target: removed, label: "Use Avatar", route: [{x: -269px}]}
+      ]
+    }
+  }
+}
+
+removed = frame : botAvatarScreens.botOutfitRemoved {
+  left: 4220px,
+  top: 1948px
+}
+
+// Generate a picture with the host’s Codex.
+generate = frame : avatarBlocks.chooseAvatarCodex {
+  left: 320px,
+  top: 3052px,
+
+  avatarBody {
+    generation {
+      prompt {
+        connections: [
+          {
+            target: prompt,
+            label: "Describe it",
+            route: [{x: -503px}, {y: -238px}, {x: -47px}]
+          }
+        ]
+      }
+    }
+  }
+}
+
+prompt = frame : avatarBlocks.chooseAvatarPrompt {
+  left: 1004px,
+  top: 3052px,
+
+  avatarBody {
+    generation {
+      generate {
+        connections: [
+          {target: generating, label: "Generate", route: [{x: -137px}]}
+        ]
+      }
+    }
+  }
+}
+
+generating = frame : avatarBlocks.chooseAvatarGenerating {
+  left: 1688px,
+  top: 3052px,
+  connections: [
+    {target: generated, label: "Picture arrives"},
+    {
+      target: generateFailed,
+      label: "Codex fails",
+      route: [{y: -16px}, {x: -86px}]
+    }
+  ],
+
+  avatarBody {
+    generation {
+      stop {
+        connections: [{target: prompt, label: "Stop", route: [{y: -238px}]}]
+      }
+    }
+  }
+}
+
+generated = frame : avatarBlocks.chooseAvatarResult {
+  left: 2372px,
+  top: 3052px
+}
+
+generateFailed = frame : avatarBlocks.chooseAvatarFailed {
+  left: 2372px,
+  top: 3588px
+}
+
+codexSignedOut = frame : avatarBlocks.chooseAvatarSignedOut {
+  left: 3056px,
+  top: 3052px
+}
+
+codexMissing = frame : avatarBlocks.chooseAvatarUnavailable {
+  left: 3740px,
+  top: 3052px
+}
+
+olderHost = frame : avatarBlocks.chooseAvatarLegacyHost {
+  left: 4424px,
+  top: 3052px
+}

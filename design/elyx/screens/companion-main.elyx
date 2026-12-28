@@ -1,6 +1,6 @@
 import "tokens/colors.elyx" as c
 import "tokens/lengths.elyx" as l
-import "controls/glass.elyx" as glass
+import "blocks/window-shell.elyx" as shell
 import "blocks/sidebar.elyx" as sidebarBlock
 import "resources/assets/terminal.svg" as run
 import "resources/assets/activity.svg" as watch
@@ -9,56 +9,23 @@ import "blocks/activity-stack.elyx" as activity
 import "blocks/message-cards.elyx" as messages
 import "blocks/composer.elyx" as composerBlock
 import "blocks/worker-approvals.elyx" as decisions
+import "controls/badge.elyx" as badges
 
-// The compatibility wrappers have no insets, second radius or sheet shadow. The sidebar owns the only shell lens.
+// The compatibility wrappers have no insets, second radius or sheet shadow.
 @variants(
-  companionUsageOverflow,
   companionBotAvatarHover,
   companionBotCollapsed,
   companionBotAvatarHoverCollapsed
 )
-export companionMain = frame {
+export companionMain = frame : shell.windowShell {
   doc: "The answer is streaming while three workers run. The right-aligned worker report breaks the first Activity Stack; the inline preview tethers below the second stack via the x=14 connector. A 28 px right gutter aligns all agent rows with bubble right edges.",
   meta: {turnWorking: .true, workers: 3},
   left: 320px,
   top: 80px,
-  width: l.size.window-w,
-  height: l.size.window-h,
-  layout: {grid: {columns: [240px, 1fr], rows: 1fr}},
-  border: {
-    color: c.border.shell-outer,
-    width: l.size.hairline,
-    position: .outside
-  },
-  shadow: [
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window,
-        offset: point(0px, 20px),
-        blur-radius: 56px,
-        spread: -8px
-      }
-    },
-    {
-      drop-shadow: {
-        color: c.chrome.shadow-window-ambient,
-        offset: point(0px, 4px),
-        blur-radius: 16px
-      }
-    }
+  overrides: [
+    insert(leftSidebar, after = shell.windowShell.windowMaterial),
+    insert(sheetInsetWrapper, after = leftSidebar)
   ],
-  corner-radius: l.radius.window,
-  corner-smoothing: 0.6,
-  overflow: .clip,
-  children: [windowMaterial, leftSidebar, sheetInsetWrapper],
-
-  windowMaterial = frame : glass.sidebarLens {
-    left: 0px,
-    top: 0px,
-    width: l.size.sidebar-w,
-    height: 100%,
-    ignore-stack: .true
-  }
 
   leftSidebar = frame : sidebarBlock.sidebarBots {
     navScroll {
@@ -170,23 +137,7 @@ export companionMain = frame {
           layout: {grid: {columns: [32px, 1fr], rows: 1fr}},
           children: [connector, cardSlot],
 
-          connector = frame {
-            width: 32px,
-            height: 100%,
-            children: elbow,
-
-            elbow = frame {
-              left: 14px,
-              top: -12px,
-              width: 18px,
-              height: 26px,
-              border: {
-                color: opacity(c.ink.tertiary, 36%),
-                width: l.size.rule,
-                sides: [.bottom, .left]
-              }
-            }
-          }
+          connector = frame : activity.stepConnectorStreamLast {}
 
           cardSlot = frame {
             width: 100%,
@@ -455,16 +406,10 @@ export companionMainChatOnly = frame : companionMainChat {
         titleCluster {
           botBadge {
             bIco {
+              @with-variant(badges.avatarTile)
               avatarBg {
-                fill[0].color: c.surface.shell-hover,
-
                 leadingIcon {
-                  fill[0].color: c.ink.secondary,
                   contents: watch
-                }
-
-                tileEdge {
-                  border[0].color: c.border.subtle
                 }
               }
             }
@@ -489,50 +434,5 @@ export companionMainChatOnly = frame : companionMainChat {
 
   nextDraft = frame : composerBlock.composerIdle {
     width: 100%
-  }
-}
-
-export companionUsageOverflow = frame : companionMain {
-  doc: "4–10 accounts cap the right-aligned 28 pt Usage Liquid Glass capsule at 144 pt with horizontal scroll and trailing fade. The bottom-left 28 × 28 toggle and search pair never shifts.",
-  left: 3920px,
-  top: 896px,
-
-  leftSidebar {
-    footer {
-      bar {
-        usageViewport {
-          maskGroup {
-            usageStrip {
-              third {
-                percent {
-                  fill[0].color: c.accent.error,
-                  contents: "100"
-                }
-
-                meta: {help: "Antigravity · 100% · Local, lab-1, gpu-01"}
-              }
-
-              layout.stack.justify-content: .start,
-
-              fourth {
-                display: .visible
-              }
-
-              fifth {
-                display: .visible
-              }
-
-              sixth {
-                display: .visible
-              }
-            }
-
-            edgeFade {
-              display: .visible
-            }
-          }
-        }
-      }
-    }
   }
 }

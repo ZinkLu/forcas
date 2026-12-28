@@ -13,6 +13,7 @@ import "tokens/numbers.elyx" as n
 import "tokens/fonts.elyx" as f
 import "controls/icon-button.elyx" as buttons
 import "controls/glass.elyx" as glass
+import "blocks/sheet-header.elyx" as headers
 
 // Colors come from `terminal` in tokens/colors.elyx, Tango Light or the dark canvas.
 // 13 pt monospace with 16 pt row height (~1.99:1 cell ratio for crisp half-block & box-drawing geometry).
@@ -1177,117 +1178,54 @@ export terminalContextMenu = frame {
     ignore-stack: .true
   }
 
-  copy = frame {
+  copy = frame : headers.menuRow {
     width: 100%,
-    height: 28px,
-    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-    fill: c.surface.shell-hover,
-    corner-radius: l.radius.row,
-    padding: [0px, 8px],
-    children: [label, keys],
+    fill[0].color: c.surface.shell-hover,
 
-    label = text {
-      fill: c.ink.primary,
-      contents: "Copy",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+    label {
+      contents: "Copy"
     }
 
-    keys = text {
-      fill: c.ink.secondary,
-      contents: "⌘C",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    keys {
+      contents: "⌘C"
     }
   }
 
-  paste = frame {
+  paste = frame : headers.menuRow {
     width: 100%,
-    height: 28px,
-    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-    padding: [0px, 8px],
-    children: [label, keys],
 
-    label = text {
-      fill: c.ink.disabled,
-      contents: "Paste",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+    label {
+      fill[0].color: c.ink.disabled,
+      contents: "Paste"
     }
 
-    keys = text {
-      fill: c.ink.disabled,
-      contents: "⌘V",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    keys {
+      fill[0].color: c.ink.disabled,
+      contents: "⌘V"
     }
   }
 
-  selectAll = frame {
+  selectAll = frame : headers.menuRow {
     width: 100%,
-    height: 28px,
-    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-    padding: [0px, 8px],
-    children: [label, keys],
 
-    label = text {
-      fill: c.ink.primary,
-      contents: "Select All",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+    label {
+      contents: "Select All"
     }
 
-    keys = text {
-      fill: c.ink.secondary,
-      contents: "⌘A",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    keys {
+      contents: "⌘A"
     }
   }
 
-  clear = frame {
+  clear = frame : headers.menuRow {
     width: 100%,
-    height: 28px,
-    layout: {grid: {columns: [1fr, .auto], rows: 1fr, align-items: .center}},
-    padding: [0px, 8px],
-    children: [label, keys],
 
-    label = text {
-      fill: c.ink.primary,
-      contents: "Clear",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.label,
-      vertical-align: .center
+    label {
+      contents: "Clear"
     }
 
-    keys = text {
-      fill: c.ink.secondary,
-      contents: "⌥⌘K",
-      font-size: n.typeSize.caption,
-      font-family: f.family.ui,
-      font-style: "Regular",
-      line-height: n.lineHeight.caption,
-      vertical-align: .center
+    keys {
+      contents: "⌥⌘K"
     }
   }
 }
@@ -2317,21 +2255,16 @@ terminalOutputMenu = frame : terminalContextMenu {
     fill[0].visible: .false
   }
 
-  selectOutput = frame {
+  selectOutput = frame : headers.menuRow {
     width: 100%,
-    height: 28px,
-    layout: {stack: {align-items: .center}},
-    fill: c.surface.shell-hover,
-    corner-radius: l.radius.row,
-    padding: [0px, 8px],
-    children: label,
+    fill[0].color: c.surface.shell-hover,
 
-    label = text {
-      fill: c.ink.primary,
-      contents: "Select Command Output",
-      font-size: n.typeSize.label,
-      font-family: f.family.ui,
-      line-height: n.lineHeight.label
+    label {
+      contents: "Select Command Output"
+    }
+
+    keys {
+      display: .none
     }
   }
 }
