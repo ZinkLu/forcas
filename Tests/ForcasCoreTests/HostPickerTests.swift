@@ -23,7 +23,7 @@ final class HostPickerTests: XCTestCase {
       let search = QuickDestination.hostPicker("rzbox", hosts: [mac] + hosts)
       XCTAssertEqual(search.total, 2)
       XCTAssertEqual(search.rows.map(\.id), [.start(paired.id)])
-      XCTAssertEqual(search.rows.first?.hostChoices, [paired, alias, target])
+      XCTAssertEqual(search.rows.first?.hostChoices, [paired])
       XCTAssertEqual(results(hosts, "RZB").map(\.id), [.start(paired.id)])
     }
   }
@@ -47,14 +47,22 @@ final class HostPickerTests: XCTestCase {
     XCTAssertTrue(results([offline, paired], "ssh").isEmpty)
   }
 
-  func testDistinctSourcesWithTheSameNameKeepTheirOwnRoutesExactlyOnce() {
+  func testOfflinePairingDoesNotHideSSHChoices() {
+    let offline = CompanionHost(id: paired.id, source: paired.source, title: paired.title, connected: false)
+    XCTAssertEqual(results([offline]).map(\.hostChoices), [[offline]])
+    XCTAssertEqual(results([offline, target, alias]).map(\.hostChoices), [[alias, target]])
+  }
+
+  func testSameNamePairingsOpenTheFirstLiveSourceAndSSHOnlyRoutesStayDistinct() {
     let another = CompanionHost(
       id: "paired:other", source: "paired:other", title: "rzbox", connected: true)
     let remote = CompanionHost(
       id: "paired:other|ssh:box", source: another.id, title: "rzbox", connected: true,
       executionHost: target.executionHost)
     let rows = results([target, paired, paired, another, alias, remote])
-    XCTAssertEqual(rows.map(\.hostChoices), [[paired, another, alias, target, remote]])
+    XCTAssertEqual(rows.map(\.id), [.start(paired.id)])
+    XCTAssertEqual(rows.map(\.hostChoices), [[paired]])
+    XCTAssertEqual(results([target, target, alias, remote]).map(\.hostChoices), [[alias, target, remote]])
   }
 
   func testKnownSSHDestinationsKeepTheirUsersAndDoNotGetAnotherDirectRow() {

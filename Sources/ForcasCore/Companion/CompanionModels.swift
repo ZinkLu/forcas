@@ -196,6 +196,8 @@ public struct CompanionHost: Identifiable, Equatable, Sendable {
   public var isSSH: Bool { sshAlias != nil || executionHost.hasPrefix("ssh:") }
   /// A local SSH alias is available even before its first terminal connects.
   public var isOffline: Bool { !connected && sshAlias == nil }
+  /// A paired Orca opens its own shell, without an SSH alias or a downstream execution host.
+  var isLivePairing: Bool { connected && !local && sshAlias == nil && executionHost == "local" }
   public let local: Bool
 
   public init(

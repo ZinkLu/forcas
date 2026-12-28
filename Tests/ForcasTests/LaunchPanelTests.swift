@@ -300,27 +300,31 @@ final class LaunchPanelTests: XCTestCase {
     XCTAssertEqual(SSHHostPicker.height(rows: 20), 372)
   }
 
-  func testHostPickerConnectionMenuOpensTheChosenRoute() throws {
+  func testHostPickerOffersSSHChoicesUntilOrcaConnects() throws {
     let hosts: [CompanionHost] = [
       .init(id: "mac", source: "mac", title: "Local", connected: true, local: true),
       .init(id: "mac|ssh:a", source: "mac", title: "box", connected: true, executionHost: "ssh:a"),
       .init(id: "mac|ssh:b", source: "mac", title: "box", connected: true, executionHost: "ssh:b"),
-      .init(id: "box", source: "box", title: "box", connected: true),
       .init(
         id: "alias:box", source: "mac", title: "box", connected: false, sshAlias: "box", hostname: "box.lan")
     ]
+    let paired = CompanionHost(id: "box", source: "box", title: "box", connected: true)
+    let merged = try XCTUnwrap(QuickDestination.hostPicker("box", hosts: hosts + [paired]).rows.first)
+    XCTAssertEqual(merged.id, .start(paired.id))
+    XCTAssertTrue(SSHHostPicker.connections(for: merged, in: hosts + [paired]) { _ in XCTFail() }.isEmpty)
+
     let row = try XCTUnwrap(QuickDestination.hostPicker("box", hosts: hosts).rows.first)
     let choices = InlineChoices()
     var opened: String?
     choices.open("Connection", at: .zero) {
       SSHHostPicker.connections(for: row, in: hosts) { opened = $0 }
     }
-    XCTAssertEqual(choices.cursor, AnyHashable("box"))
-    XCTAssertEqual(choices.items.map(\.title), ["Orca", "SSH", "Orca SSH", "Orca SSH"])
-    XCTAssertEqual(choices.items.map(\.note), ["box", "box.lan", "ssh:a", "ssh:b"])
+    XCTAssertEqual(choices.cursor, AnyHashable("alias:box"))
+    XCTAssertEqual(choices.items.map(\.title), ["SSH", "Orca SSH", "Orca SSH"])
+    XCTAssertEqual(choices.items.map(\.note), ["box.lan", "ssh:a", "ssh:b"])
     choices.step(1)
     XCTAssertTrue(choices.confirm())
-    XCTAssertEqual(opened, "alias:box")
+    XCTAssertEqual(opened, "mac|ssh:a")
   }
 
   // MARK: - Sizes, in a real window

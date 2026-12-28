@@ -10,6 +10,7 @@ import XCTest
 private actor CanvasTransport: OrcaTerminalTransport {
   private(set) var frames: [TerminalFrame] = []
   private(set) var clears = 0
+  private(set) var creations: [[String: JSONValue]] = []
   private var listener: (@Sendable (OrcaRpcStreamFrame) -> Void)?
 
   func output(_ text: String) {
@@ -30,14 +31,13 @@ private actor CanvasTransport: OrcaTerminalTransport {
       clears += 1
       return ["clear": ["handle": "terminal-test", "cleared": true]]
     }
-    return [
-      "terminals": [
-        [
-          "handle": "terminal-test", "worktreeId": "worktree", "executionHostId": "local", "ptyId": "shell",
-          "incarnationId": "incarnation", "title": "shell", "connected": true, "writable": true
-        ]
-      ]
+    if method == "terminal.create" { creations.append(params ?? [:]) }
+    let worktree = creations.isEmpty ? "worktree" : OrcaWorkspace.Key.floating.worktree
+    let terminal: JSONValue = [
+      "handle": "terminal-test", "worktreeId": .string(worktree), "executionHostId": "local",
+      "ptyId": "shell", "incarnationId": "incarnation", "title": "shell", "connected": true, "writable": true
     ]
+    return method == "terminal.create" ? ["terminal": terminal] : ["terminals": [terminal]]
   }
 
   func subscribe(
@@ -620,6 +620,44 @@ final class TerminalAndCreationPolishTests: XCTestCase {
       sshAlias: "dev@build", hostname: "build.local")
     XCTAssertEqual(SSHHostPicker.preview(nil, host: host), "dev@build")
     XCTAssertEqual(SSHHostPicker.preview(nil, host: nil), "user@host")
+  }
+
+  func testHostPickerClickAndReturnOpenThePairedTerminalWithoutSSH() async throws {
+    let mac = try XCTUnwrap(RenderExamples.hosts.first(where: \.local))
+    let alias = CompanionHost(
+      id: "alias:box", source: mac.id, title: "box", connected: false, sshAlias: "box")
+    let paired = CompanionHost(id: "primary", source: "primary", title: "box", connected: true)
+    let hosts = [mac, alias, paired]
+    for key in [nil, ShellKeyCode.returnKey, ShellKeyCode.enter] {
+      let initial = key == ShellKeyCode.enter ? [mac, alias] : hosts
+      let ui = try await RenderExamples.window(.term, snapshot: RenderExamples.snapshot(hosts: initial))
+      let peer = CanvasTransport()
+      ui.store.primary.remoteIdentity = Data([1])
+      ui.store.primary.connectionStatus = .liveWebSocket(endpoint: "wss://localhost")
+      ui.store.primary.wsClient = peer
+      ui.launch(.add(.term), beside: nil)
+      try await withWindow(ui, .light, EmptyView()) { view in
+        if let key {
+          XCTAssertTrue(ui.routeKey(ShellKeyCode.downArrow, composing: false))
+          if key == ShellKeyCode.enter {
+            // The selected SSH row becomes a direct Orca row while the picker is open.
+            ui.store.snapshot = RenderExamples.snapshot(hosts: hosts)
+          }
+          XCTAssertTrue(ui.routeKey(key, composing: false))
+        } else {
+          // Click where the disclosure used to be on the second row.
+          let panel = ui.hover.launchPanel
+          try clickCompanion(view, at: .init(x: panel.maxX - 24, y: panel.minY + 104))
+        }
+        XCTAssertNil(ui.choices.active)
+        XCTAssertNil(ui.hover.launch)
+      }
+      try await until { ui.store.selection == .terminal(host: paired.id, handle: "terminal-test") }
+      let creations = await peer.creations
+      XCTAssertEqual(creations.count, 1)
+      XCTAssertEqual(creations.first?["worktree"], "id:global-floating-terminal")
+      XCTAssertNil(creations.first?["command"])
+    }
   }
 
   func testCompanionTerminalAndCreationRetinaRenders() async throws {
