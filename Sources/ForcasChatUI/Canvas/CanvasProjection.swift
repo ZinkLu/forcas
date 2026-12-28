@@ -544,6 +544,10 @@ struct CanvasProjection {
         ])
     }
     switch state.outcome(of: asked) {
+    case .answeredElsewhere(let name, let reply):
+      return settled(
+        "check", name.map { "Answered by " + $0 } ?? "Answered", outcome: "answered",
+        reply.map { [.record(["ask": .string(asked.text), "reply": .string($0)])] } ?? [])
     case .answered(let reply):
       let line = Self.line(reply, most: 120)
       let isWhole = reply == nil || line == reply

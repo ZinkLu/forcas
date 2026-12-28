@@ -185,10 +185,34 @@ public struct BotItemEvent: Equatable, Sendable, Identifiable {
     case waitEnded = "wait_ended"
   }
 
+  public struct Person: Equatable, Sendable {
+    public let accountId: String?
+    public let name: String?
+
+    init(_ raw: JSONValue) {
+      accountId = raw.nonemptyString("accountId")
+      name = raw["name"]?.stringValue
+    }
+
+    public var displayName: String {
+      guard let name = OrcaDisplayText.line(name, limit: 200) else { return "Collaborator" }
+      return name.lowercased() == "you" ? "You (collaborator)" : name
+    }
+  }
+
   public enum Actor: Equatable, Sendable {
     case bot(chatId: String?)
     case owner
+    case collaborator(Person)
     case orca
+    case unknown(kind: String?, person: Person?)
+
+    var isPerson: Bool {
+      switch self {
+      case .owner, .collaborator: true
+      default: false
+      }
+    }
   }
 
   public let id: String
@@ -224,8 +248,15 @@ public struct BotItemEvent: Equatable, Sendable, Identifiable {
     let actor = raw["actor"]
     switch actor?["kind"]?.stringValue {
     case "bot": self.actor = .bot(chatId: actor?.nonemptyString("chatId"))
-    case "owner": self.actor = .owner
-    default: self.actor = .orca
+    case "owner":
+      if let person = actor?["person"], person != .null {
+        self.actor = .collaborator(Person(person))
+      } else {
+        self.actor = .owner
+      }
+    case "orca": self.actor = .orca
+    default:
+      self.actor = .unknown(kind: actor?.nonemptyString("kind"), person: actor?["person"].map(Person.init))
     }
     at = raw.date("at")
     text = data.nonemptyString("text") ?? data.nonemptyString("note")
@@ -234,7 +265,7 @@ public struct BotItemEvent: Equatable, Sendable, Identifiable {
     refs = data["links"]?.stringArrayValue ?? []
     answers = data.nonemptyString("answers")
     question =
-      kind == .commented && self.actor != .owner ? BotItemQuestion(event: id, data: data) : nil
+      kind == .commented && !self.actor.isPerson ? BotItemQuestion(event: id, data: data) : nil
   }
 }
 
@@ -296,14 +327,20 @@ public struct BotItemDetail: Equatable, Sendable {
 public enum BotItemQuestionOutcome: Equatable, Sendable {
   case waiting
   case answered(String?)
+  case answeredElsewhere(name: String?, reply: String?)
   /// The Bot asks something else now.
   case replaced
   case closed
 
   /// How a question ended that the item no longer waits on.
   static func settled(_ question: String, events: [BotItemEvent], open: Bool) -> Self {
-    if let reply = events.last(where: { $0.answers == question && $0.actor == .owner }) {
-      return .answered(reply.text)
+    if let reply = events.last(where: { $0.kind == .commented && $0.answers == question }) {
+      switch reply.actor {
+      case .owner: return .answered(reply.text)
+      case .collaborator(let person), .unknown(_, .some(let person)):
+        return .answeredElsewhere(name: person.displayName, reply: reply.text)
+      default: return .answeredElsewhere(name: nil, reply: reply.text)
+      }
     }
     return open ? .replaced : .closed
   }

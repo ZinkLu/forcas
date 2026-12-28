@@ -422,6 +422,8 @@ final class RightDrawerTests: XCTestCase {
   func testItemsAreDescribedInShortLines() {
     func fact(_ content: BotItemTrace.Content) -> String { ItemWords.fact(content, bot: "forcass") }
     XCTAssertEqual(fact(.added(.you)), "Added by You")
+    XCTAssertEqual(fact(.added(.collaborator("Casey"))), "Added by Casey")
+    XCTAssertEqual(fact(.comment(.unknown, "Hi")), "Unknown")
     XCTAssertEqual(fact(.moved(.canceled, note: nil)), "Canceled")
     XCTAssertEqual(fact(.comment(.bot, "Hi")), "forcass")
     XCTAssertEqual(ItemWords.text(.comment(.bot, "Hi")), "Hi")

@@ -50,12 +50,14 @@ struct SessionChat: View {
     let id: String?
     let agent: String?
     let ready: Bool
+    let fence: Int
   }
 
   private var key: SessionKey {
     .init(
       epoch: session.connectionID, id: session.activeSessionId, agent: session.followUpAgent,
-      ready: runtime && session.chatReady && session.readOnlyReason == nil && session.historyProblem == nil)
+      ready: runtime && session.chatReady && session.readOnlyReason == nil && session.historyProblem == nil,
+      fence: session.chatFence)
   }
 
   private var rows: [ChatRow] {
@@ -442,6 +444,7 @@ struct SessionComposerDock: View {
     let isStaged = session.nextAgent != nil
     state.agent = session.followUpAgent
     state.catalog = draft.models.catalog
+    state.permissionState = session.chatPermissions
     state.harness = harness
     state.model = menu.displayedID
     state.effort = menu.effort
@@ -504,7 +507,9 @@ struct SessionComposerDock: View {
       if session.activeDraft === draft && session.canStopTurn { await session.stopActiveTurn() }
     }
     output.attach = importImages
-    output.steerHead = { [session, draft] in await session.steerHead(in: draft) }
+    output.steerHead = { [session, draft, queue = draft.queue] in
+      await session.steerHead(in: draft, displayed: queue)
+    }
     output.importImages = { [session, draft] urls in
       guard session.activeDraft === draft, session.acceptsImages else { return }
       Task { await draft.attachments.importImages(urls) }
@@ -627,6 +632,7 @@ extension ForcasStore {
     state.canSteer = canSubmit(.steer)
     state.offersQueue = actions.queue
     state.offersSteer = actions.steer
+    state.primaryDelivery = actions.primary
     return state
   }
 }

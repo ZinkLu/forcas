@@ -15,6 +15,7 @@ public final class HostConnection {
   }
   public internal(set) var connectionID = UUID() {
     didSet {
+      followUpPreferences = FollowUpPreferences()
       connectionIDChanged.send(connectionID)
     }
   }
@@ -31,6 +32,7 @@ public final class HostConnection {
   internal var remoteIdentity: Data?
   internal var connectedOffer: OrcaPairingOffer?
   internal var currentFence: Int = 1
+  var followUpPreferences = FollowUpPreferences()
 
   @ObservationIgnored let capabilityCache = HostCapabilityCache()
   @ObservationIgnored let statusChanged = PassthroughSubject<OrcaConnectionStatus, Never>()

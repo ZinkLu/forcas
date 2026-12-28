@@ -71,13 +71,17 @@ extension ForcasStore {
     }
     let selection = selectionID
     let asked = draft.contextLedger.epoch
+    let scope = runtimeScope
     Task { [weak self] in
       let reply = try? await client.call(
         method: "agentSession.options", params: ["sessionId": .string(session)], timeoutSeconds: 7)
       guard let self, selection == selectionID, let reply,
         reply["sessionId"]?.stringValue.map({ $0 == session }) != false
       else { return }
-      draft.contextLedger.answer(OrcaComposerOptions(reply), asked: asked)
+      guard reply["ok"] != false, scope == runtimeScope else { return }
+      let options = OrcaComposerOptions(reply)
+      acceptRuntimeOptions(options, scope: scope)
+      draft.contextLedger.answer(options, asked: asked)
     }
   }
 }

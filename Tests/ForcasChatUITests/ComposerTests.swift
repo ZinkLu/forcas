@@ -18,6 +18,28 @@ final class ComposerTests: XCTestCase {
     XCTAssertTrue(names(QueueActions()).isDisjoint(with: ["pause", "openOrca"]))
   }
 
+  func testPermissionObservationsAreReadOnlyAndShowActualMode() throws {
+    var state = ChatComposerState()
+    state.agent = "codex"
+    state.changeOptions = true
+    state.catalog = OrcaModelCatalog([
+      "current": ["permissionMode": "ask"], "reportedPermissionMode": "custom"
+    ])
+    XCTAssertEqual(state.permissions.effective, "custom")
+    XCTAssertFalse(state.writablePermissions.contains("custom"))
+    let runtime = try XCTUnwrap(
+      OrcaSessionStatus.parse([
+        "sessionId": "s", "permissionMode": "ask", "runningPermissionMode": "full-access",
+        "runtimePermission": ["fence": 1, "mode": "limited"]
+      ])?.runtime)
+    state.permissionState = .init(options: state.currentOptions, runtime: runtime)
+    XCTAssertEqual(
+      state.permissions.title(for: try XCTUnwrap(state.permissions.effective)), "Agent · limited")
+    XCTAssertEqual(state.permissions.observations, ["Agent · limited", "Running · Full access"])
+    XCTAssertFalse(state.writablePermissions.contains("limited"))
+    XCTAssertTrue(state.writablePermissions.contains("ask"))
+  }
+
   // MARK: - Queue
 
   func testEveryQueuedMessageHasOneWayOut() throws {

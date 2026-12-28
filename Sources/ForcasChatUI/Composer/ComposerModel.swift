@@ -220,6 +220,13 @@ public struct ChatComposerState: Equatable, Sendable {
   public var customSelection = false
   public var editable = true
   public var changeOptions = false
+  public var permissionState: OrcaPermissionState?
+  var permissions: OrcaPermissionState {
+    permissionState ?? OrcaPermissionState(options: currentOptions, runtime: nil)
+  }
+  var writablePermissions: [String] {
+    currentOptions.permission == nil || !changeOptions ? [] : OrcaComposerOptions.permissions(agent)
+  }
   public var changeModel = false
   public var working = false
   public var stopping = false
@@ -232,6 +239,7 @@ public struct ChatComposerState: Equatable, Sendable {
   public var canSteer = false
   public var offersQueue = false
   public var offersSteer = false
+  public var primaryDelivery: OrcaChatDelivery?
   /// The chat's newest reading. The ring and its panel hide while there is none.
   public var contextUsage: OrcaContextUsage?
   public var commands: [OrcaComposerCommand] = []
@@ -258,7 +266,10 @@ public struct ChatComposerState: Equatable, Sendable {
   public var currentOptions: OrcaComposerOptions { catalog?.options ?? .init() }
   public func delivery(command: Bool) -> OrcaChatDelivery? {
     if !working { return canSend ? .message : nil }
-    if command || !offersSteer { return canQueue ? .queue : nil }
+    let primary = primaryDelivery ?? (offersSteer ? .steer : .queue)
+    let alternate: OrcaChatDelivery = primary == .queue ? .steer : .queue
+    let requested = command && offersQueue && offersSteer ? alternate : primary
+    if requested == .queue { return canQueue ? .queue : nil }
     return canSteer ? .steer : nil
   }
 }

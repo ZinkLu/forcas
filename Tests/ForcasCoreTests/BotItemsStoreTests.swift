@@ -474,6 +474,36 @@ final class BotItemsStoreTests: XCTestCase {
     }
   }
 
+  func testAnotherPersonAnsweredBeforeOurPreflight() async throws {
+    let host = await ItemsHost(ItemsHost.asking(1, "e41"))
+    let items = store(host)
+    let question = try await question(items)
+    host.state.withLock { state in
+      state.items["u1"] = ItemsHost.item(1, "working", at: 10, ["lastEventId": "e44"])
+      state.events["u1"] = [
+        ["id": "e42", "kind": "made", "actor": ["kind": "other"], "at": 1_000_000, "data": [:]],
+        [
+          "id": "e43", "kind": "commented", "actor": ["kind": "owner", "person": [:]], "at": 2_000_000,
+          "data": ["text": "OK"]
+        ],
+        [
+          "id": "e44", "kind": "commented", "at": 3_000_000,
+          "actor": ["kind": "owner", "person": ["accountId": "external", "name": "Casey"]],
+          "data": ["text": "Friday", "answers": "e41"]
+        ]
+      ]
+    }
+    await items.send([.init(picks: [0])], to: question, of: "u1")
+    XCTAssertTrue(host.comments.isEmpty)
+    XCTAssertEqual(items.answer(to: question, of: "u1"), .answeredElsewhere)
+    XCTAssertEqual(
+      items.page(of: "u1")?.activity.map(\.content),
+      [
+        .comment(.collaborator("Casey"), "Friday"), .comment(.collaborator("Collaborator"), "OK"),
+        .added(.unknown)
+      ])
+  }
+
   func testClosedAndDeletedItemsTakeNoAnswer() async throws {
     let host = await ItemsHost(ItemsHost.asking(1, "e41"))
     let items = store(host)

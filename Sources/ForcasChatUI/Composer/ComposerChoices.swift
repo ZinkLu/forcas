@@ -23,6 +23,29 @@ func permissionLabel(_ mode: String) -> String {
   }
 }
 
+extension OrcaPermissionState {
+  func title(for mode: String) -> String {
+    let label = permissionLabel(mode)
+    if mode == configured { return label }
+    if reported != nil { return "Agent · " + label }
+    return "Running · " + label
+  }
+
+  var observations: [String] {
+    var lines: [String] = []
+    if let reported, reported != configured || (running != nil && running != reported) {
+      lines.append("Agent · " + permissionLabel(reported))
+    }
+    if let running, running != configured || (reported != nil && running != reported) {
+      lines.append("Running · " + permissionLabel(running))
+    }
+    if let launched, launched != running, launched != configured {
+      lines.append("Launched · " + permissionLabel(launched))
+    }
+    return lines
+  }
+}
+
 func permissionIcon(_ mode: String) -> String {
   switch mode {
   case "accept-edits": "checkmark.shield"
@@ -61,10 +84,19 @@ struct ComposerChoices: View {
   private var permissions: some View {
     let modes = OrcaComposerOptions.permissions(state.agent)
     return VStack(spacing: 0) {
-      ForEach(modes.isEmpty ? [options.permission].compactMap { $0 } : modes, id: \.self) { value in
+      ForEach(state.permissions.observations, id: \.self) { line in
+        Text(verbatim: line).font(.chat(11, medium: true)).foregroundStyle(glass.secondary)
+          .padding(.horizontal, 8).padding(.vertical, 4)
+      }
+      if let configured = state.permissions.configured, !modes.contains(configured) {
+        Text(verbatim: "Configured · " + permissionLabel(configured))
+          .font(.chat(11)).foregroundStyle(glass.secondary).padding(.horizontal, 8).padding(.vertical, 4)
+      }
+      ForEach(modes, id: \.self) { value in
         option(
-          permissionLabel(value), icon: permissionIcon(value), selected: options.permission == value,
-          enabled: state.changeOptions && modes.contains(value)
+          permissionLabel(value), icon: permissionIcon(value),
+          selected: state.permissions.configured == value,
+          enabled: state.writablePermissions.contains(value)
         ) {
           await actions.change("permissionMode", value)
         }

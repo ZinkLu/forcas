@@ -148,6 +148,8 @@ public final class ChatDraft {
   }
   @ObservationIgnored var submissions = ChatSubmissions()
   public internal(set) var followUps: OrcaFollowUps?
+  var runtimeRevision = 0
+  var runtimeOptions: (scope: ChatRuntimeScope, options: OrcaComposerOptions)?
   public internal(set) var queue = ChatQueue()
   public internal(set) var action: OrcaChatAction?
   public internal(set) var actionError: String?

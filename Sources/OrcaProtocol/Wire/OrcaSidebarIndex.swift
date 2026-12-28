@@ -105,9 +105,7 @@ public enum OrcaSidebarIndex {
     guard let key = bot.folderKey, key.host == "local" else { throw OrcaRpcError.invalidResponse }
     let snapshot = try await client.call(
       method: "session.tabs.list", params: ["worktree": .string(key.worktree)], timeoutSeconds: 5)
-    guard snapshot["worktree"]?.stringValue == key.worktree,
-      (snapshot["hostId"]?.stringValue ?? "local") == key.host,
-      snapshot["agentSessionsUnverifiable"] != true, snapshot["tabs"]?.arrayValue != nil
+    guard OrcaTabSnapshot(snapshot, in: key)?.agentSessionsUnverifiable == false
     else { throw OrcaRpcError.invalidResponse }
     return OrcaWorkspace.structuredChats(in: snapshot, for: key)
   }

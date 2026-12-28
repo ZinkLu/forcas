@@ -75,7 +75,7 @@ struct ComposerDeliveryControls: View {
   @Environment(\.accessibilityReduceMotion) private var reduce
   private var running: Bool { state.working && !state.waiting }
   private var ready: Bool { hasContent && state.canSend && state.editable }
-  private var highlightQueue: Bool { state.canQueue && (commandDown || !state.offersSteer) }
+  private var highlightQueue: Bool { state.delivery(command: commandDown) == .queue }
 
   var body: some View {
     HStack(spacing: 4) {
@@ -89,7 +89,9 @@ struct ComposerDeliveryControls: View {
         }.composerControl().disabled(!state.canStop || state.stopping).help("Stop (Esc)")
           .keyboardShortcut(escapeShortcut ? .cancelAction : nil).accessibilityLabel("Stop")
         if hasContent, state.offersQueue { deliveryButton(.queue, primary: highlightQueue) }
-        if hasContent, state.offersSteer { deliveryButton(.steer, primary: !highlightQueue) }
+        if hasContent, state.offersSteer {
+          deliveryButton(.steer, primary: state.delivery(command: commandDown) == .steer)
+        }
       } else {
         Button {
           submit(.message)
@@ -109,14 +111,15 @@ struct ComposerDeliveryControls: View {
   private func deliveryButton(_ delivery: OrcaChatDelivery, primary: Bool) -> some View {
     let queue = delivery == .queue
     let title = queue ? "Queue" : "Steer"
+    let alternate = state.offersQueue && state.offersSteer && delivery != (state.primaryDelivery ?? .steer)
     return Button {
       submit(delivery)
     } label: {
       HStack(spacing: 4) {
         Text(verbatim: title).font(.chat(11, medium: true))
-        if queue {
+        if alternate {
           HStack(spacing: 1.5) {
-            if state.offersSteer { Image(systemName: "command") }
+            Image(systemName: "command")
             Image(systemName: "return")
           }
           .font(.system(size: 10, weight: .medium)).foregroundStyle(
@@ -135,7 +138,7 @@ struct ComposerDeliveryControls: View {
           primary ? glass.accent : glass.card, radius: primary ? 14 : 8,
           stroke: primary ? .clear : glass.strong, width: 0.5)
     }.composerControl().disabled(!state.editable || !(queue ? state.canQueue : state.canSteer))
-      .accessibilityLabel(title).help(queue && state.offersSteer ? "Queue (⌘Return)" : title + " (Return)")
+      .accessibilityLabel(title).help(title + (alternate ? " (⌘Return)" : " (Return)"))
   }
 }
 

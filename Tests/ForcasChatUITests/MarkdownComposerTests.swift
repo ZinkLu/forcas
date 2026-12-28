@@ -83,5 +83,12 @@ final class MarkdownComposerTests: XCTestCase {
     state.canSteer = true
     XCTAssertEqual(state.delivery(command: false), .steer)
     XCTAssertEqual(state.delivery(command: true), .queue)
+    state.primaryDelivery = .queue
+    XCTAssertEqual(state.delivery(command: false), .queue)
+    XCTAssertEqual(state.delivery(command: true), .steer)
+    state.canSteer = false
+    XCTAssertNil(state.delivery(command: true))
+    state.offersSteer = false
+    XCTAssertEqual(state.delivery(command: false), .queue)
   }
 }

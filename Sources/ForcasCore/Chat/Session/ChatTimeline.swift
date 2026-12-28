@@ -185,6 +185,7 @@ struct ChatBatchWindow {
 
 extension ForcasStore {
   public var compacting: Bool {
+    if sessionRuntime?.compacting == true { return true }
     guard liveTurn.working, readOnlyReason == nil, connectionStatus.isConnected else { return false }
     if liveTurn.activity == "Compacting the conversation" { return true }
     guard let key = liveTurn.latestUser,

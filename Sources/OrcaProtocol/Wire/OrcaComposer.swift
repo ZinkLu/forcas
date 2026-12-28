@@ -125,13 +125,34 @@ enum OrcaDisplayText {
   }
 }
 
+/// Keep observed modes separate from the configured choice and its allowed write values.
+public struct OrcaPermissionState: Equatable, Sendable {
+  public let configured: String?
+  public let launched: String?
+  public let running: String?
+  public let reported: String?
+  public var effective: String? { reported ?? running ?? launched ?? configured }
+
+  public init(options: OrcaComposerOptions?, runtime: OrcaSessionRuntime?, saved: String? = nil) {
+    configured = options?.permission ?? runtime?.permission ?? saved
+    launched = runtime?.launchPermission
+    running = runtime?.runningPermission
+    reported = runtime?.reportedPermission ?? options?.reportedPermission
+  }
+}
+
 public struct OrcaComposerOptions: Equatable, Sendable {
   public let permission: String?
+  public let reportedPermission: String?
   public let fastMode: Bool?
   public let serviceTier: String?
   public let interaction: String?
   public let hostGoal: Bool
-  public let rewind: Bool
+  public let steering: OrcaSteering?
+  public let accountUsage: Bool?
+  public let rewindReason: String?
+  public let rewindSupported: Bool?
+  public var rewind: Bool { rewindSupported == true }
   /// The host's newest facts from the whole journal at the time of this answer. A chat's current reading
   /// also comes from its rows and live pushes, so never draw this one directly.
   public let context: OrcaContextFacts?
@@ -140,14 +161,19 @@ public struct OrcaComposerOptions: Equatable, Sendable {
   public let goal: String?
   public init(_ raw: JSONValue = .null) {
     let current = raw["current"]
-    permission = current?["permissionMode"]?.stringValue
+    permission = current?.nonemptyString("permissionMode")
+    reportedPermission =
+      current?.nonemptyString("reportedPermissionMode") ?? raw.nonemptyString("reportedPermissionMode")
     fastMode =
       raw["fastModeSupport"]?["supported"]?.boolValue == true
       ? (current?["fastMode"]?.boolValue ?? false) : nil
     serviceTier = current?["serviceTier"]?.stringValue
     interaction = current?["interactionMode"]?.stringValue
     let active = raw["threadGoal"]?["current"] ?? raw["reportedThreadGoal"]?["current"]
-    rewind = raw["rewind"]?["supported"] == true
+    steering = raw["steering"]?.stringValue.flatMap(OrcaSteering.init)
+    accountUsage = raw["accountUsage"]?.boolValue
+    rewindSupported = raw["rewind"]?["supported"]?.boolValue
+    rewindReason = raw["rewind"]?.nonemptyString("reason")
     let floor =
       raw["contextUsage"]?["contextFloor"] ?? raw["threadGoal"]?["contextFloor"]
       ?? raw["reportedThreadGoal"]?["contextFloor"]

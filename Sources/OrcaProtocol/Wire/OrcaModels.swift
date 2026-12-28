@@ -211,6 +211,28 @@ public enum OrcaTurnOutcome: String, Equatable, Sendable {
   public init(wireValue: String) { self = Self(rawValue: wireValue) ?? .unconfirmed }
 }
 
+public struct OrcaSessionRuntime: Equatable, Sendable {
+  public let steering: OrcaSteering?
+  public let phase: String?
+  public let compacting: Bool
+  public let fence: Int?
+  public let permission: String?
+  public let launchPermission: String?
+  public let runningPermission: String?
+  public let reportedPermission: String?
+
+  init(_ value: JSONValue) {
+    steering = value["steering"]?.stringValue.flatMap(OrcaSteering.init)
+    phase = value.nonemptyString("hostExecutionPhase")
+    compacting = value["compacting"] == true
+    fence = value["runtimePermission"]?["fence"]?.intValue
+    permission = value.nonemptyString("permissionMode")
+    launchPermission = value.nonemptyString("launchPermissionMode")
+    runningPermission = value.nonemptyString("runningPermissionMode")
+    reportedPermission = fence == nil ? nil : value["runtimePermission"]?.nonemptyString("mode")
+  }
+}
+
 public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
   public var id: String { sessionId }
   public let sessionId: String
@@ -236,6 +258,8 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
   public let backgroundTasks: [BackgroundTask]
   public let children: [AgentChildWorkView]
   public let rewindBlockedReason: String?
+  public var runtime: OrcaSessionRuntime?
+  public var keepRunningOnClose = false
 
   public init(
     sessionId: String,
@@ -325,7 +349,7 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
 
     let parsedAgent = value.agentIdentifier()
 
-    return OrcaSessionStatus(
+    var parsed = OrcaSessionStatus(
       sessionId: sessionId,
       workspaceId: value["workspaceId"]?.stringValue ?? "",
       agent: parsedAgent ?? "claude",
@@ -348,6 +372,9 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
       publishedAgent: parsedAgent,
       stagedPick: OrcaStagedPick(value["stagedTargetSelection"])
     )
+    parsed.runtime = OrcaSessionRuntime(value)
+    parsed.keepRunningOnClose = value["keepRunningOnClose"] == true
+    return parsed
   }
 }
 

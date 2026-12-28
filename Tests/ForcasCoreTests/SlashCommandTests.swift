@@ -62,6 +62,222 @@ final class SlashCommandTests: XCTestCase {
     await rig.east.peer.calls.filter { $0.method == method }.map { $0.params ?? [:] }
   }
 
+  func testSteeringChangesWithTheSessionAndRejectsLateOptions() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let peer = rig.east.peer
+    await peer.on("agentSession.agents") { _ in
+      ["agents": [["agent": "opencode2", "capabilities": ["steering": "queue"]]]]
+    }
+    let store = try await open(rig, agent: "opencode2", options: ["steering": "queue"])
+    let draft = store.activeDraft
+    store.liveTurn.working = true
+    let old = store.runtimeScope
+    XCTAssertFalse(store.replyActions.steer)
+    let now = Date().timeIntervalSince1970 * 1000 + 1000
+    await peer.emit(
+      method: "agentSession.subscribeStatus",
+      result: [
+        "type": "snapshot",
+        "sessions": [
+          ["agent": "opencode2", "sessionId": "review-chat", "steering": "inject", "updatedAt": .double(now)],
+          ["agent": "opencode2", "sessionId": "other", "steering": "queue", "updatedAt": .double(now)]
+        ]
+      ])
+    try await until { store.canSubmit(.steer) }
+    XCTAssertEqual(store.sessionStatuses["other"]?.runtime?.steering, .queue)
+    store.acceptRuntimeOptions(.init(["steering": "queue"]), scope: old)
+    XCTAssertTrue(store.replyActions.steer)
+    await peer.setDelay(method: "agentSession.options", duration: .milliseconds(100))
+    await peer.on("agentSession.options") { _ in ["steering": "inject"] }
+    let read = Task { await store.loadModels(for: draft) }
+    try await until { draft.models.loading }
+    await peer.emit(
+      method: "agentSession.subscribeStatus",
+      result: [
+        "type": "status",
+        "session": [
+          "sessionId": "review-chat", "agent": "opencode2",
+          "steering": "queue", "updatedAt": .double(now + 1)
+        ]
+      ])
+    try await until { !store.replyActions.steer }
+    store.currentFence += 1
+    await read.value
+    XCTAssertFalse(store.replyActions.steer)
+    await store.loadModels(for: draft)
+    XCTAssertTrue(store.replyActions.steer)
+    await peer.on("agentSession.options") { _ in [:] }
+    await peer.emit(
+      method: "agentSession.subscribeStatus",
+      result: [
+        "type": "status",
+        "session": [
+          "sessionId": "review-chat", "agent": "opencode2",
+          "updatedAt": .double(now + 2)
+        ]
+      ])
+    try await until { !store.replyActions.steer }
+    await peer.on("agentSession.agents") { _ in
+      ["agents": [["agent": "opencode2", "capabilities": ["steering": "inject"]]]]
+    }
+    await store.loadFollowUps(for: draft)
+    XCTAssertTrue(store.replyActions.steer)
+    await peer.on("agentSession.options") { _ in ["steering": "queue"] }
+    await store.loadModels(for: draft)
+    XCTAssertFalse(store.canSubmit(.steer))
+    draft.text = "explicit"
+    await store.submit(draft, delivery: .steer)
+    XCTAssertEqual(draft.text, "explicit")
+    let sent = await calls(rig, "agentSession.send")
+    XCTAssertTrue(sent.isEmpty)
+  }
+
+  func testFollowUpSettingsSnapshotAndChangesChooseTheDefaultForEachChat() async throws {
+    for bot in [true, false] {
+      let rig = try await Rig()
+      defer { rig.stop() }
+      let peer = rig.east.peer
+      await peer.on("settings.get") { _ in
+        ["settings": ["nativeChatQueueFollowUps": true, "botFollowUps": "steer"]]
+      }
+      let store = try await open(rig, bot: bot, options: ["steering": "inject"])
+      store.liveTurn.working = true
+      XCTAssertEqual(store.replyActions.primary, bot ? .steer : .queue)
+      await peer.emit(
+        method: "runtime.clientEvents.subscribe",
+        result: [
+          "type": "ready", "snapshot": ["nativeChatQueueFollowUps": false, "botQueueFollowUps": true]
+        ])
+      try await until { store.replyActions.primary == (bot ? .queue : .steer) }
+      await peer.emit(
+        method: "runtime.clientEvents.subscribe",
+        result: [
+          "type": "nativeChatQueueFollowUpsChanged", "queueFollowUps": true
+        ])
+      await peer.emit(
+        method: "runtime.clientEvents.subscribe",
+        result: [
+          "type": "botQueueFollowUpsChanged", "queueFollowUps": false
+        ])
+      try await until { store.replyActions.primary == (bot ? .steer : .queue) }
+      store.activeDraft.text = "follow-up"
+      await store.submit(store.activeDraft)
+      let sent = await calls(rig, "agentSession.send")
+      XCTAssertEqual(sent.count, 1)
+      XCTAssertEqual(sent.first?["delivery"], bot ? nil : "queue-if-active")
+      store.acceptRuntimeOptions(.init(["steering": "queue"]), scope: store.runtimeScope)
+      XCTAssertEqual(store.replyActions.primary, .queue)
+    }
+  }
+
+  func testPortableForkAndSessionOverrideStillRequireHostSupport() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await open(rig, agent: "pi", options: ["forkSupport": "supported"])
+    let draft = store.activeDraft
+    XCTAssertEqual(store.commandMenu.action(for: "/fork"), .control(.fork))
+    for capabilities: JSONValue in [
+      ["fork": "portable"], ["portableFork": true], ["fork": "tip"], ["fork": "checkpoint"]
+    ] {
+      await rig.east.peer.on("agentSession.agents") { _ in
+        ["agents": [["agent": "pi", "capabilities": capabilities]]]
+      }
+      await store.loadFollowUps(for: draft)
+      draft.models.catalog = OrcaModelCatalog([:])
+      XCTAssertEqual(store.commandMenu.action(for: "/fork"), .control(.fork))
+      draft.models.catalog = OrcaModelCatalog(["forkSupport": "unsupported"])
+      XCTAssertFalse(store.composerCommands.contains { $0.name == "fork" })
+    }
+    draft.models.catalog = OrcaModelCatalog(["forkSupport": "supported"])
+    draft.followUps = OrcaFollowUps(agent: "pi", inventory: nil, capabilities: .init(status: [:]))
+    XCTAssertFalse(store.composerCommands.contains { $0.name == "fork" })
+  }
+
+  func testPermissionReportsAreScopedToTheCurrentRuntime() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await open(
+      rig, agent: "codex",
+      options: [
+        "current": ["permissionMode": "ask", "reportedPermissionMode": "auto"]
+      ])
+    XCTAssertEqual(store.chatPermissions.configured, "ask")
+    XCTAssertEqual(store.chatPermissions.effective, "auto")
+    let scope = store.runtimeScope
+    let time = Date().timeIntervalSince1970 * 1000 + 1000
+    func publish(_ fence: Int, _ reported: JSONValue, _ updated: Double) async {
+      await rig.east.peer.emit(
+        method: "agentSession.subscribeStatus",
+        result: [
+          "type": "status",
+          "session": [
+            "sessionId": "review-chat", "agent": "codex", "updatedAt": .double(updated),
+            "permissionMode": "ask", "launchPermissionMode": "full-access", "runningPermissionMode": "auto",
+            "runtimePermission": ["fence": .int(Int64(fence)), "mode": reported]
+          ]
+        ])
+    }
+    await publish(7, "external", time)
+    try await until { store.chatPermissions.reported == "external" }
+    XCTAssertEqual(store.chatPermissions.configured, "ask")
+    XCTAssertEqual(store.chatPermissions.launched, "full-access")
+    XCTAssertEqual(store.chatPermissions.running, "auto")
+    XCTAssertEqual(store.chatPermissions.effective, "external")
+    let accepted = await store.setComposerOption("permissionMode", value: "external", for: store.activeDraft)
+    XCTAssertFalse(accepted)
+    await publish(6, "full-access", time + 1)
+    await rig.east.peer.emit(
+      method: "runtime.clientEvents.subscribe",
+      result: [
+        "type": "nativeChatQueueFollowUpsChanged", "queueFollowUps": false
+      ])
+    try await until { !store.prefersQueue }
+    XCTAssertEqual(store.chatPermissions.effective, "external")
+    store.currentFence = 8
+    store.acceptRuntimeOptions(.init(["reportedPermissionMode": "old"]), scope: scope)
+    XCTAssertNil(store.chatPermissions.reported)
+    XCTAssertNil(store.chatPermissions.running)
+    XCTAssertEqual(store.chatPermissions.effective, "ask")
+    store.acceptRuntimeOptions(.init(["reportedPermissionMode": "fresh"]), scope: store.runtimeScope)
+    await publish(7, "stale", time + 3)
+    await rig.east.peer.emit(
+      method: "runtime.clientEvents.subscribe",
+      result: [
+        "type": "nativeChatQueueFollowUpsChanged", "queueFollowUps": true
+      ])
+    try await until { store.prefersQueue }
+    XCTAssertEqual(store.chatPermissions.reported, "fresh")
+    await publish(8, "auto", time + 2)
+    try await until { store.chatPermissions.effective == "auto" }
+  }
+
+  func testModelRelistNeverReplacesSessionOptions() async throws {
+    let client = MockUnixTransport()
+    await client.on("status.get") { _ in ["capabilities": ["agent-session.coherent-model-catalog.v1"]] }
+    await client.on("agentSession.modelCatalog") { _ in
+      ["models": [["id": "new"]], "steering": "queue", "rewind": ["supported": true], "accountUsage": false]
+    }
+    for supported in [true, false] {
+      await client.on("agentSession.options") { _ in
+        [
+          "steering": "inject", "accountUsage": true, "models": [["id": "old"]],
+          "rewind": ["supported": .bool(supported), "reason": "outcome-unknown"]
+        ]
+      }
+      for refresh in [true, false] {
+        let (catalog, _) = try await ChatModelService().read(
+          client, epoch: UUID(),
+          context: .init(session: "s", agent: "pi", worktree: nil), model: nil, refresh: refresh)
+        XCTAssertEqual(catalog.models.map(\.id), ["new"])
+        XCTAssertEqual(catalog.options.rewindSupported, supported)
+        XCTAssertEqual(catalog.options.rewindReason, "outcome-unknown")
+        XCTAssertEqual(catalog.options.steering, .inject)
+        XCTAssertEqual(catalog.options.accountUsage, true)
+      }
+    }
+  }
+
   func testTypingCompactInProjectAndBotCommandMenus() async throws {
     for (agent, bot) in [
       ("gemini", false), ("gemini", true), ("antigravity", true), ("codex", false), ("claude", false)

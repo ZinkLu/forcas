@@ -834,6 +834,47 @@ final class CanvasBridgeContractTests: XCTestCase {
     XCTAssertEqual(failRow.fields["name"], "automation-run-not-started")
   }
 
+  func testSharedItemReceiptNamesThePersonWithoutForwardingAccountIdentity() throws {
+    let note = try item(
+      "task",
+      [
+        "kind": "bot-item-note", "by": "bot", "noteId": "note",
+        "entries": [
+          [
+            "uid": "u", "number": 1, "title": "Release", "status": "working",
+            "event": "commented", "question": ["id": "e8", "text": "When?"]
+          ]
+        ]
+      ])
+    let state = try XCTUnwrap(
+      BotItemQuestionState(reply: [
+        "item": ["uid": "u", "number": 1, "title": "Release", "status": "working", "lastEventId": "e9"],
+        "events": [
+          [
+            "id": "e9", "kind": "commented",
+            "actor": [
+              "kind": "owner",
+              "person": ["accountId": "hidden-id", "name": "Casey"]
+            ],
+            "data": ["text": "Friday", "answers": "e8"]
+          ]
+        ]
+      ]))
+    var memory = CanvasProjection.Memory()
+    memory.questions["u"] = .known(state)
+    var callbacks = ChatCallbacks()
+    callbacks.botQuestion = { _ in state }
+    let projection = CanvasProjection(
+      .init(
+        segments: ActivitySegment.segments([note], working: false),
+        rows: [ChatRow(item: note)], turn: .init(working: false), heads: [:],
+        queue: .init([], transcript: true), queueActions: .init(), callbacks: callbacks), memory)
+    let row = try XCTUnwrap(projection.rows.first)
+    XCTAssertEqual(row.fields["strong"], "Answered by Casey")
+    XCTAssertEqual(row.fields["lines"]?.arrayValue?.first?["reply"], "Friday")
+    XCTAssertFalse(try formatJSON(row.json(now: 100)).contains("hidden-id"))
+  }
+
   func testBotItemNoteFilteringDeduplicationAndItemMailSuppression() throws {
     // 1. Non-status/non-ask bot notes and non-bot notes are suppressed.
     let commentNote = try item(

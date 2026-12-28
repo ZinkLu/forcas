@@ -97,11 +97,7 @@ extension ForcasStore {
 
   private func current(_ card: OrcaQueueCard) -> Bool {
     guard card.isPersonal || card.waitingAgentMail else { return false }
-    return activeDraft.queue.cards.contains {
-      $0.id == card.id && $0.body == card.body && $0.state == card.state
-        && $0.paused == card.paused && $0.failed == card.failed && $0.steering == card.steering
-        && ($0.isPersonal || $0.waitingAgentMail)
-    }
+    return activeDraft.queue.cards.contains(card)
   }
 
   public func canSendNow(_ card: OrcaQueueCard) -> Bool {
@@ -109,7 +105,7 @@ extension ForcasStore {
     if card.hasImages && !acceptsImages { return false }
     // A message for another Agent never joins this Agent's turn.
     let isForeign = card.targetAgent.map { $0 != activeSessionStatus?.publishedAgent } == true
-    return !isActiveSessionWorking || (card.steerable && !isForeign && followUps?.steer == true)
+    return !isActiveSessionWorking || (card.steerable && !isForeign && replyActions.steer)
   }
 
   public func editQueued(_ card: OrcaQueueCard, in draft: ChatDraft) {
@@ -184,11 +180,13 @@ extension ForcasStore {
     await perform(.move(id: card.id, anchor: anchor.id, after: after), on: draft)
   }
 
-  public func steerHead(in draft: ChatDraft) async {
-    guard draft === activeDraft, liveTurn.working, let first = draft.queue.cards.first, first.steerable else {
-      return
-    }
-    await sendQueued(first, in: draft)
+  public func steerHead(in draft: ChatDraft, displayed: ChatQueue? = nil) async {
+    // A newer publication can arrive between the key event and the MainActor task.
+    let shown = displayed ?? draft.queue
+    guard draft === activeDraft, liveTurn.working, shown.version == draft.queue.version,
+      let target = shown.nextCard, target == draft.queue.nextCard, canSendNow(target)
+    else { return }
+    await sendQueued(target, in: draft)
   }
 
   public func removeQueued(_ card: OrcaQueueCard, in draft: ChatDraft) async {
@@ -197,7 +195,12 @@ extension ForcasStore {
   }
   public func sendQueued(_ card: OrcaQueueCard, in draft: ChatDraft) async {
     guard draft === activeDraft, canSendNow(card) else { return }
-    await perform(.sendNow(card.id), on: draft)
+    var fingerprint: String?
+    if followUps?.capabilities?.queuedSendFingerprint == true {
+      guard let session = activeSessionId, let digest = card.fingerprint(session: session) else { return }
+      fingerprint = digest
+    }
+    await perform(.sendNow(card.id, fingerprint: fingerprint), on: draft)
   }
   public func resumeQueue(_ draft: ChatDraft) async {
     guard draft === activeDraft, canResumeQueue else { return }

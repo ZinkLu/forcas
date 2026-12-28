@@ -25,6 +25,8 @@ enum ItemWords {
   static func name(_ author: BotItemTrace.Author, bot: String) -> String {
     switch author {
     case .you: "You"
+    case .collaborator(let name): name
+    case .unknown: "Unknown"
     case .bot: bot
     case .orca: "Orca"
     }

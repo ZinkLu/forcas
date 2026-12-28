@@ -216,6 +216,45 @@ final class CompanionRPCTests: XCTestCase {
     XCTAssertNil(OrcaProjectIcon(["type": "lucide", "name": "../invalid"]))
   }
 
+  func testChatCloseNeedsOneVerifiedTabEvenForBotFolders() async throws {
+    let tree = try XCTUnwrap(OrcaWorkspace(["worktreeId": "w", "hostId": "local"]))
+    let tab: JSONValue = ["type": "agent-session", "sessionId": "s", "id": "t"]
+    let incomplete: JSONValue = ["worktree": "w", "tabs": .array([tab]), "agentSessionsUnverifiable": true]
+    XCTAssertFalse(tree.acceptsTabSnapshot(incomplete))
+    XCTAssertTrue(tree.tabs(snapshot: incomplete, agents: nil, terminals: []).isEmpty)
+    let cases: [JSONValue] = [
+      incomplete, ["worktree": "w", "tabs": [], "agentSessionsUnverifiable": true],
+      ["worktree": "w", "tabs": .array([tab]), "agentSessionsUnverifiable": "false"],
+      ["worktree": "w", "tabs": []], ["worktree": "other", "tabs": .array([tab])],
+      ["worktree": "w", "hostId": "wrong", "tabs": .array([tab])],
+      ["worktree": "w", "tabs": .array([tab, tab])],
+      ["worktree": "w", "tabs": .array([tab, ["type": "agent-session", "id": "t2", "sessionId": "s"]])],
+      ["worktree": "w", "tabs": [["type": "agent-session", "sessionId": "s", "id": "t", "closed": true]]],
+      ["worktree": "w", "tabs": [["type": "agent-session", "sessionId": "s", "id": "t", "hostId": "other"]]]
+    ]
+    for bot in [true, false] {
+      let client = CompanionRPCFixture(["session.tabs.list": cases])
+      let rpc = CompanionRPC(client)
+      // The final read throws after all the malformed and ambiguous answers.
+      for _ in 0...cases.count {
+        do {
+          if bot {
+            _ = try await rpc.closeBotChat("s", in: tree.id)
+          } else {
+            try await rpc.closeChat("s", in: tree)
+          }
+          XCTFail("Unverified close succeeded")
+        } catch CompanionRPC.TabError.unverified {}
+      }
+      do {
+        if bot { _ = try await rpc.closeBotChat("s", in: nil) } else { try await rpc.closeChat("s") }
+        XCTFail("Missing workspace")
+      } catch CompanionRPC.TabError.unverified {}
+      let calls = await client.calls
+      XCTAssertEqual(calls.map(\.method), Array(repeating: "session.tabs.list", count: cases.count + 1))
+    }
+  }
+
   func testBotProjectBranchAndChatOperationsKeepHostScope() async throws {
     let origin = try XCTUnwrap(OrcaWorkspace(["worktreeId": "w", "repoId": "r", "hostId": "ssh:box"]))
     let transport = CompanionRPCFixture([
@@ -230,7 +269,7 @@ final class CompanionRPCTests: XCTestCase {
           ]
         ]
       ],
-      "session.tabs.close": [["closed": true]], "agentSession.close": [["ok": true]]
+      "session.tabs.close": [["closed": true]]
     ])
     let rpc = CompanionRPC(transport)
     let bot = try await rpc.createBot(name: "Test", agent: "codex")
@@ -241,18 +280,17 @@ final class CompanionRPCTests: XCTestCase {
         repository: "r", repositoryHost: "ssh:box", name: "feature", base: "main", mutation: "w1")
     ).id
     try await rpc.closeChat("chat", in: origin)
-    try await rpc.closeChat("bot-chat")
     XCTAssertEqual(bot, "bot1")
     XCTAssertEqual(project, "r")
     XCTAssertEqual(tree, "tree")
     let calls = await transport.calls
-    XCTAssertEqual(calls.count, 6)
+    XCTAssertEqual(calls.count, 5)
     XCTAssertEqual(calls[2].params["repoHostId"], "ssh:box")
     XCTAssertEqual(calls[2].params["baseBranch"], "main")
     XCTAssertEqual(calls[2].params["repo"], "id:r")
     XCTAssertNil(calls[2].params["createdWithAgent"])
     XCTAssertEqual(calls[4].params, ["worktree": "w", "tabId": "surface", "reason": "user"])
-    XCTAssertEqual(calls[5].params, ["sessionId": "bot-chat"])
+    XCTAssertFalse(calls.contains { $0.method == "agentSession.close" })
   }
 
   func testBackgroundStructuredChatWorktreeLeavesInitialSurfaceToCaller() async throws {
