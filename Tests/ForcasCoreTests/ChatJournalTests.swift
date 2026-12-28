@@ -291,7 +291,7 @@ final class ChatJournalTests: XCTestCase {
 
   func testLeavingARecordedHandoffNeverCreatesADuplicateDraft() throws {
     let draft = ChatDraft()
-    draft.lastText = "queued input"
+    draft.lastInput = .init(text: "queued input")
     draft.lastOperation = "recorded"
     try draft.recordAdmission(["dispatchState": "pending", "handoverRecorded": true])
     draft.releaseDispatch()
@@ -316,7 +316,7 @@ final class ChatJournalTests: XCTestCase {
     var cache = ChatDraftCache()
     cache.select("first")
     let first = cache.active
-    first.lastText = "queued"
+    first.lastInput = .init(text: "queued")
     first.uncertain()
     XCTAssertEqual(first.text, "queued")
     first.text = "new work"

@@ -219,8 +219,9 @@ extension ForcasStore {
       method: action.method, session: session, fence: currentFence,
       operation: operation, fields: action.fields)
     draft.dismissActionNotice()
+    draft.sendError = nil
     draft.action = action
-    defer { draft.action = nil }
+
     let timeout: TimeInterval =
       switch action {
       case .compact, .conversation: 195
@@ -232,9 +233,16 @@ extension ForcasStore {
       let result = try action.read(reply, operation: operation)
       switch result {
       case .updated:
+        if case .edit(let id, _, let text) = action, var saved = draft.queuedInputs[id] {
+          saved.text = text
+          saved.pastes = []
+          saved.skills.removeAll { !text.contains($0.token) }
+          draft.queuedInputs[id] = saved
+        }
         draft.editor = nil
-      case .removed, .resumed:
-        break
+      case .removed:
+        if case .remove(let id) = action { draft.queuedInputs[id] = nil }
+      case .resumed: break
       case .compacted:
         // The command result is not token usage. The journal distinguishes skipped from completed.
         break
@@ -242,7 +250,11 @@ extension ForcasStore {
         switch card.state {
         case .returned, .withdrawn: throw OrcaChatAction.Failure.rejected
         case .waiting:
-          if case .compact = action, stillHere() { draft.queue.acknowledge(card, versionAtSend: version) }
+          guard !card.failed else { throw OrcaChatAction.Failure.rejected }
+          if case .compact = action, stillHere() {
+            if let commandText { draft.queuedInputs[card.id] = .init(text: commandText) }
+            draft.queue.acknowledge(card, versionAtSend: version)
+          }
           if case .sendNow = action { draft.actionNote = "Waiting for the agent to take this message." }
         case .dispatched: break
         }
@@ -256,13 +268,19 @@ extension ForcasStore {
         default: throw OrcaChatAction.Failure.unconfirmed
         }
       }
-      if let commandText, draft.text == commandText { draft.text = "" }
+      if let commandText, draft.text == commandText, draft.textAttachments.isEmpty { draft.text = "" }
       if case .remove = action { draft.clearHeldWarning() }
       if case .sendNow = action { draft.clearHeldWarning() }
       if case .resume = action { draft.clearHeldWarning() }
     } catch {
+      if case .sendNow(let id, _) = action, let card = draft.queue.cards.first(where: { $0.id == id }),
+        card.isPersonal, error as? OrcaChatAction.Failure != .changed
+      {
+        draft.failedQueueID = id
+        draft.recoveredQueue.remove(id)
+      }
       if let refusal = error as? ChatDispatchRefusal {
-        draft.actionError = refusal.explanation
+        draft.actionError = refusal.localizedDescription
       } else if let refusal = error as? OrcaSwitchRefusal {
         draft.actionError = refusal.text
       } else if let failure = error as? OrcaChatAction.Failure {
@@ -273,6 +291,7 @@ extension ForcasStore {
           .localizedDescription
       }
     }
+    draft.action = nil
     if action == .clear {
       if stillHere(), draft.actionError == nil, let bot = selectedBot, navigation.sidebar == .bots {
         await loadBotChats(bot, replacing: true)

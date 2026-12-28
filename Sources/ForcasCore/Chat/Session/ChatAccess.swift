@@ -32,7 +32,7 @@ public struct ChatGateState: Equatable, Sendable {
   let waiting: Bool
   let suspended: Bool
 
-  public var editable: Bool { restriction == nil && !submitting && !editingQueue }
+  public var editable: Bool { restriction == nil && !editingQueue }
   var summary: String {
     "readOnlyReason=\(restriction?.rawValue ?? "none") historyProblem=\(historyProblem)"
       + " transcriptOnly=\(transcriptOnly) editable=\(editable) ready=\(ready)"

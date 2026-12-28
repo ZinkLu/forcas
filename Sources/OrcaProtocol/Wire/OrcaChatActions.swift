@@ -82,7 +82,7 @@ public enum OrcaChatAction: Equatable, Sendable {
       }
       switch refusal?["code"]?.stringValue {
       case "unauthorized", "agent_session_identity_required": throw Failure.denied
-      case "agent_session_operation_unknown": throw Failure.unconfirmed
+      case "agent_session_operation_unknown", "operation_unknown": throw Failure.unconfirmed
       default: throw Failure.rejected
       }
     }

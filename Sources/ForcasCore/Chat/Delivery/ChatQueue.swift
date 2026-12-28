@@ -165,7 +165,7 @@ extension ForcasStore {
       activeDraft.action == nil, activeDraft.editor == nil, activeDraft.attachments.ready,
       activeDraft.attachments.items.isEmpty || acceptsImages,
       !activeDraft.stopping, activeSessionStatus?.stopping != true, !waitingForAction,
-      chatReady
+      activeDraft.queue.pause == nil, chatReady
     else { return false }
     if let compact = typedCompact {
       return activeDraft.textAttachments.isEmpty && activeDraft.attachments.items.isEmpty
@@ -189,7 +189,9 @@ extension ForcasStore {
     let draft = activeDraft
     var q = draft.queue
     q.publish(payload, submissions: submissions)
+    let records = submissions["submissions"]?.arrayValue ?? []
     if let operation = draft.lastOperation, let card = q.cards.first(where: { $0.id == operation }),
+      !records.contains(where: { $0["clientMessageId"]?.stringValue == operation }),
       draft.observedOperation != operation || card.state == .returned || card.failed
     {
       let key = "orca:" + operation
@@ -199,18 +201,80 @@ extension ForcasStore {
         submissionProblems[key] = nil
       }
       draft.observedOperation = operation
-      draft.confirmed()
-      draft.pendingResponse = false
-      if card.state == .returned || card.failed {
-        draft.dispatchConfirmed = false
-        draft.deliveryWarning = "Message held in Orca’s queue."
-        draft.lastOperation = nil
+      draft.receiveQueued(card)
+    }
+    for row in records {
+      guard let id = row["queuedMessageId"]?.stringValue, let saved = draft.queuedInputs[id],
+        !ChatSubmissions.ambiguous(row)
+      else { continue }
+      switch row["dispatchState"]?.stringValue {
+      case "accepted": draft.queuedInputs[id] = nil
+      case "rejected", "refused", "failed", "cancelled":
+        // The handoff may fail after the queue has already dropped its card.
+        guard !q.cards.contains(where: { $0.id == id }), !draft.recoveredQueue.contains(id) else { continue }
+        draft.queuedInputs[id] = nil
+        draft.recoveredQueue.insert(id)
+        draft.prepend(saved)
+        draft.sendError = ChatDispatchRefusal(row, agent: draft.followUpAgent).explanation
+      default: break
+      }
+    }
+    for card in q.cards where card.state == .returned {
+      if !draft.queue.cards.contains(where: { $0.id == card.id && $0.state == .returned }) {
+        draft.recoverQueued(card)
       }
     }
     if q != draft.queue {
       let changed = q.hidden != draft.queue.hidden || q.waitingForHandoff != draft.queue.waitingForHandoff
       draft.queue = q
       if changed { schedulePresentedRowsUpdate() }
+    }
+  }
+}
+
+extension ForcasStore {
+  /// Copy only personal messages. The queue remains authoritative and is never resumed or sent here.
+  public func copyQueued(_ card: OrcaQueueCard, to draft: ChatDraft) async {
+    let selection = selectionID
+    let epoch = connectionID
+    func current() -> Bool {
+      draft === activeDraft && selection == selectionID && connectionID == epoch
+        && draft.canRecover(card)
+    }
+    guard current() else { return }
+    do {
+      var copy: ChatDraft.Input
+      if let saved = draft.queuedInputs[card.id] {
+        copy = saved
+      } else {
+        guard let text = card.editText else { return }
+        copy = .init(text: text)
+        for block in card.body?["blocks"]?.arrayValue ?? [] where block["type"] == "image-ref" {
+          guard let source = chatImageSource, let path = block["path"]?.stringValue,
+            copy.images.count < OrcaChatUpload.maxCount
+          else { throw OrcaChatImageRead.Failure.denied }
+          let image = OrcaChatImage(path: path)
+          guard case .stored = try OrcaChatImageRead(image, worktree: source.scope.workspace, root: nil)
+          else { throw OrcaChatImageRead.Failure.denied }
+          let data = try await source.bytes(for: image)
+          guard current() else { return }
+          copy.images.append(.init(name: "Image", data: data))
+        }
+        for ref in card.body?["skills"]?.arrayValue ?? [] {
+          let path = ref["path"]?.stringValue
+          if let skill = currentCommandRows.first(where: {
+            $0.category == .skill && $0.name == ref["name"]?.stringValue && $0.path == path
+          }) {
+            copy.skills.append(skill)
+          }
+        }
+      }
+      guard current(), !copy.empty else { return }
+      draft.prepend(copy)
+      draft.didRecover(card)
+      draft.actionNote = "A copy remains in Orca’s queue."
+    } catch {
+      if current() { draft.actionError = "Couldn’t copy the attachments. The message is still in Orca." }
     }
   }
 }

@@ -609,6 +609,8 @@ private extension QueueActions {
         await session.moveQueued(card, relativeTo: anchor, after: after, in: draft)
       }
     }
+    output.recoverable = draft.canRecover
+    output.recover = { [session, draft] in await session.copyQueued($0, to: draft) }
     output.editable = { [session] in session.canChange($0, edit: true) }
     output.removable = { [session] in session.canChange($0) }
     output.sendable = session.canSendNow

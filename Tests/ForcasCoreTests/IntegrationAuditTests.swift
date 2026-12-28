@@ -230,7 +230,7 @@ final class IntegrationAuditTests: XCTestCase {
     defer { store.stop() }
     let draft = store.activeDraft
     for edit in [false, true] {
-      draft.lastText = "question"
+      draft.lastInput = .init(text: "question")
       draft.lastOperation = "id"
       draft.uncertain()
       if edit {

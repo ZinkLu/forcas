@@ -159,12 +159,12 @@ final class ChatPresentationTests: XCTestCase {
       ChatPresentation.summary(lead: lead, waiting: 0, paused: false, agent: "test"), "Computer use")
   }
 
-  func testProviderStartupRefusalWarnsAboutReturnedCopyWithoutDuplicatingDraft() {
+  func testProviderStartupRefusalRestoresOnceAndIdentifiesReturnedCopy() {
     let store = ForcasStore(credentialStore: SessionCredentials())
     defer { store.stop() }
     let draft = store.activeDraft
     draft.lastOperation = "request"
-    draft.lastText = "recover me"
+    draft.lastInput = .init(text: "recover me")
     draft.pendingResponse = true
     draft.originalSelection = .init(model: "a", effort: "high")
     let page: JSONValue = [
@@ -179,24 +179,23 @@ final class ChatPresentationTests: XCTestCase {
     ]
     store.installChatPage(page, items: [], polling: true)
     XCTAssertEqual(store.submissionProblems["orca:request"], "Not sent")
-    XCTAssertTrue(draft.text.isEmpty)
+    XCTAssertEqual(draft.text, "recover me")
     XCTAssertFalse(draft.pendingResponse)
     XCTAssertNil(draft.models.accepted)
     XCTAssertEqual(
-      draft.deliveryWarning,
+      store.lastErrorMessage,
       "The agent stopped before it got your message. Check the copy in Orca’s queue before resending.")
-    XCTAssertNil(store.lastErrorMessage)
-    draft.acknowledgeDeliveryWarning()
+    XCTAssertNil(draft.deliveryWarning)
     draft.text = "edited"
+    XCTAssertNil(store.lastErrorMessage)
     store.installChatPage(page, items: [], polling: true)
     XCTAssertNil(draft.deliveryWarning)
-    XCTAssertNil(draft.failedSubmission)
     XCTAssertEqual(draft.text, "edited")
 
     // Without a returned queue copy, refusal recovers the unsent text into the composer.
     draft.text = ""
     draft.lastOperation = "request-2"
-    draft.lastText = "recover me"
+    draft.lastInput = .init(text: "recover me")
     draft.pendingResponse = true
     let unqueued: JSONValue = [
       "working": false,
@@ -245,12 +244,9 @@ final class ChatPresentationTests: XCTestCase {
     drafts.select("first")
     XCTAssertTrue(drafts.active === original)
     XCTAssertEqual(original.text, "Unsent")
-    original.lastText = "Earlier"
+    original.lastInput = .init(text: "Earlier")
     original.recoverDraft()
-    XCTAssertEqual(original.text, "Unsent")
-    original.text = ""
-    original.restoreFailure()
-    XCTAssertEqual(original.text, "Earlier")
+    XCTAssertEqual(original.text, "Earlier\nUnsent")
   }
   func testMovingTailRetainsAnUpwardReaderButDropsUnrelatedHistory() {
     let raw: JSONValue = [

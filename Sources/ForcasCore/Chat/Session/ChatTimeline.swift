@@ -235,7 +235,7 @@ extension ForcasStore {
       }
     }
     let problem = draft.settleOpenSends { latest($0) }
-    if let problem { lastErrorMessage = problem }
+    if let problem { draft.sendError = problem }
     guard let operation = draft.lastOperation, let record = latest(operation) else { return }
     if ["accepted", "rejected", "failed", "cancelled", "refused"].contains(
       record["dispatchState"]?.stringValue), !ChatSubmissions.ambiguous(record)
@@ -252,10 +252,8 @@ extension ForcasStore {
       }
     } catch {
       if let refusal = error as? ChatDispatchRefusal {
-        if !refusal.keptInQueue {
-          draft.recoverDraft()
-          lastErrorMessage = refusal.localizedDescription
-        }
+        draft.recoverDraft()
+        draft.sendError = refusal.localizedDescription
       } else {
         draft.uncertain()
       }

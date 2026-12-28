@@ -9,7 +9,9 @@ import OrcaProtocol
 public final class ChatCreation {
   /// A new conversation can be prepared without sending or editing the current one.
   /// Keep the text separate even when Orca later returns an existing empty Bot chat.
-  public var firstMessage = ""
+  public var firstMessage = "" {
+    didSet { if firstMessage != oldValue && supported { error = nil } }
+  }
   public private(set) var attachments = ChatAttachments()
   public internal(set) var acceptsImages = false
   func restore(_ seed: ChatDraftCache.Seed?) {
@@ -18,6 +20,9 @@ public final class ChatCreation {
       attachments = seed.images
       agent = seed.agent
       models.choice = seed.choice
+    }
+    attachments.onChange = { [weak self] in
+      if self?.supported == true { self?.error = nil }
     }
   }
   var hasDraft: Bool { !firstMessage.isEmpty || attachments.pending }
@@ -259,9 +264,10 @@ extension ForcasStore {
         creation == nil, !Task.isCancelled, !workspaceSuspended
       else { return }
       guard pick != nil || form.hasDraft else { return }
-      if !activeDraft.text.isEmpty || activeDraft.attachments.pending || activeDraft.models.choice != nil
+      if !activeDraft.text.isEmpty || !activeDraft.textAttachments.isEmpty || activeDraft.attachments.pending
+        || activeDraft.models.choice != nil
         || activeDraft.submitting
-        || activeDraft.pendingResponse || activeDraft.failedSubmission != nil
+        || activeDraft.pendingResponse
         || activeDraft.deliveryWarning != nil
         || (reused && (!chatItems.isEmpty || !chatReady || isActiveSessionWorking))
       {

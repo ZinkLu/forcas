@@ -26,7 +26,8 @@ public struct AgentLaunchClient: Sendable {
   /// The first try may have run, whatever this error says.
   public static func isUnknown(_ error: OrcaRpcError) -> Bool {
     error.leavesOutcomeUnknown
-      || ["agent_session_operation_unknown", "agent_session_operation_expired"].contains(error.code)
+      || ["agent_session_operation_unknown", "operation_unknown", "agent_session_operation_expired"].contains(
+        error.code)
   }
 
   /// Refusals of the question itself, or of a pane or chat that the first try may hold.

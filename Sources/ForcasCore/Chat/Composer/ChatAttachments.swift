@@ -19,14 +19,17 @@ public struct ChatDraftImage: Identifiable, Equatable, Sendable {
 @MainActor
 @Observable
 public final class ChatAttachments {
-  public private(set) var items: [ChatDraftImage] = []
+  @ObservationIgnored var onChange: (() -> Void)?
+  public private(set) var items: [ChatDraftImage] = [] {
+    didSet { if oldValue != items { onChange?() } }
+  }
   public private(set) var importing = false
   public private(set) var issue: String?
   public internal(set) var uploading: Int?
   public var busy: Bool { importing || uploading != nil }
   public var pending: Bool { !items.isEmpty || busy || issue != nil }
   public var ready: Bool { !busy && issue == nil }
-  public var remaining: Int { OrcaChatUpload.maxCount - items.count }
+  public var remaining: Int { max(0, OrcaChatUpload.maxCount - items.count) }
   public init() {}
 
   public func begin(count: Int) -> Bool {

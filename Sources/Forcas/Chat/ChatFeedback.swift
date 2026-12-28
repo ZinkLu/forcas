@@ -12,14 +12,8 @@ extension SessionComposerDock {
       return .init(
         issue, error: true, actions: [.init("Dismiss", perform: draft.acknowledgeDeliveryWarning), open])
     }
-    if let failure = draft.failedSubmission {
-      let empty = draft.text.isEmpty && !draft.attachments.pending
-      return .init(
-        failure.isEmpty ? "Delivery failed" : failure, error: true,
-        actions: [
-          .init(empty ? "Restore" : "Swap Draft", perform: empty ? draft.restoreFailure : draft.swapFailure),
-          .init("Discard", perform: draft.discardFailure)
-        ])
+    if let error = draft.sendError {
+      return .init(error, error: true, actions: [.init("Dismiss", perform: draft.dismissSendError)])
     }
     if let issue = draft.actionError ?? draft.actionNote {
       return .init(
@@ -36,10 +30,17 @@ extension SessionComposerDock {
     if let error = session.lastErrorMessage {
       return .init(error, error: true, actions: [.init("Dismiss") { session.lastErrorMessage = nil }])
     }
+    if draft.queue.pause != nil, draft.queue.cards.allSatisfy(\.waitingAgentMail) {
+      let resume = ChatFeedback.Action("Resume") { Task { await session.resumeQueue(draft) } }
+      return .init("Queue paused.", actions: [session.canResumeQueue ? resume : open])
+    }
     if let issue = draft.models.error, draft.models.invalid {
       return .init(
         issue, error: true,
-        actions: [.init("Reload") { Task { await session.loadModels(for: draft, refresh: true) } }])
+        actions: [
+          .init("Reload") { Task { await session.loadModels(for: draft, refresh: true) } },
+          .init("Use Default") { Task { await session.choose(nil, for: draft) } }
+        ])
     }
     if let text = session.interruptedText, draft.text.isEmpty {
       return .init("Interrupted", actions: [.init("Restore") { draft.text = text }])

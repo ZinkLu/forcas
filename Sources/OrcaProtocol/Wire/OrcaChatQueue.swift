@@ -230,7 +230,9 @@ public struct OrcaSendRefusal: LocalizedError, Sendable {
     let reason = refusal?["details"]?["reason"]?.stringValue
     // An open rewind stops a message before it is written, although the host uses its doubtful code here.
     let awaitsRewind = code == "agent_session_operation_unknown" && reason == "rewindUnconfirmed"
-    let doubtful: [String?] = [nil, "agent_session_operation_unknown", "durable_send_submission_missing"]
+    let doubtful: [String?] = [
+      nil, "agent_session_operation_unknown", "operation_unknown", "durable_send_submission_missing"
+    ]
     let turnedAway: [String?] = [
       "method_not_found", "method_not_supported", "invalid_argument", "unauthorized"
     ]

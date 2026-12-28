@@ -421,6 +421,11 @@ final class SlashCommandTests: XCTestCase {
     await store.submit(draft)
     XCTAssertEqual(draft.text, "/compact keep this\nand that")
     XCTAssertEqual(draft.actionError, "Try again later.")
+    XCTAssertNil(draft.action)
+    XCTAssertTrue(store.canSubmit(.message))
+    XCTAssertTrue(draft.submissions.echoes.isEmpty)
+    draft.text += "!"
+    XCTAssertNil(draft.actionError)
     let operations = await calls(rig, "agentSession.conversationCommand")
     XCTAssertEqual(operations.first?["instructions"], "keep this\nand that")
     let messages = await calls(rig, "agentSession.send")

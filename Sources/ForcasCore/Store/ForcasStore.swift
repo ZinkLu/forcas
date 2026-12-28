@@ -376,8 +376,11 @@ public final class ForcasStore: ObservableObject {
     set { chat.isSendingMessage = newValue }
   }
   public var lastErrorMessage: String? {
-    get { connection.lastErrorMessage }
-    set { connection.lastErrorMessage = newValue }
+    get { activeDraft.sendError ?? connection.lastErrorMessage }
+    set {
+      activeDraft.sendError = nil
+      connection.lastErrorMessage = newValue
+    }
   }
   public var isStartingServe: Bool {
     get { connection.isStartingServe }

@@ -92,6 +92,9 @@ public struct QueueStrip: View {
       badge(row, first: first, isSending: isSending)
       preview(row)
       HStack(spacing: 4) {
+        if actions.recoverable(row) {
+          icon("copy", "Copy to Draft") { Task { await actions.recover(row) } }
+        }
         if row.isPersonal || row.waitingAgentMail, actions.editable(row) {
           icon("edit", "Edit") { actions.edit(row) }
         }

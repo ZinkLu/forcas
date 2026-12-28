@@ -720,13 +720,13 @@ final class ForcasStoreTests: XCTestCase {
     try? await Task.sleep(for: .milliseconds(20))
     XCTAssertEqual(store.chatItems.map(\.itemId), ["m-1", "m-2"])
 
-    // Neither bare RPC error proves non-delivery. Keep each echo and require explicit acknowledgement.
+    // Neither bare RPC error proves non-delivery. Remove local echoes and require explicit acknowledgement.
     await ws.on("agentSession.send") { _ in
       throw OrcaRpcError.rpcError(code: "fence_mismatch", message: "Stale fence")
     }
     await store.sendMessage("will fail")
-    XCTAssertEqual(store.chatItems.last?.kind, .userMessage(text: "will fail"))
-    XCTAssertEqual(store.submissionProblems.values.first, "Delivery unconfirmed")
+    XCTAssertEqual(store.chatItems.map(\.id), ["m-1", "m-2"])
+    XCTAssertTrue(store.submissionProblems.isEmpty)
     XCTAssertFalse(store.canSubmitDraft)
     store.activeDraft.acknowledgeDeliveryWarning()
 
@@ -736,9 +736,8 @@ final class ForcasStoreTests: XCTestCase {
     store.activeDraft.text = "host refusal"
     await store.submit(store.activeDraft)
     XCTAssertEqual(store.activeDraft.text, "host refusal")
-    XCTAssertEqual(store.chatItems.last?.kind, .userMessage(text: "host refusal"))
-    XCTAssertEqual(store.submissionProblems.count, 2)
-    XCTAssertEqual(Set(store.submissionProblems.values), ["Delivery unconfirmed"])
+    XCTAssertEqual(store.chatItems.map(\.id), ["m-1", "m-2"])
+    XCTAssertTrue(store.submissionProblems.isEmpty)
     store.activeDraft.acknowledgeDeliveryWarning()
 
     // Verify respondToPrompt sends exact approval fingerprint method & revision.
@@ -1489,19 +1488,20 @@ extension ForcasStoreTests {
     initial.text = "keep the old page"
     let pick = OrcaChatSelection(model: "east", effort: "persistent")
 
-    func create() async throws {
+    func create(_ message: String = "") async throws {
       session.beginChatCreation()
       let form = try XCTUnwrap(session.creation)
       await session.loadAgents(for: form)
       XCTAssertEqual(form.agents, ["ready"])
       XCTAssertEqual(form.agent, "ready")
+      form.firstMessage = message
       await session.choose(pick, for: form)
       XCTAssertEqual(form.models.choice, pick)
       XCTAssertTrue(form.ready)
       await session.createChat(form)
     }
 
-    try await create()
+    try await create("send only here")
     XCTAssertEqual(session.activeSessionId, "fresh")
     XCTAssertTrue(session.activeDraft !== initial)
     XCTAssertEqual(session.activeDraft.models.choice, pick)
@@ -1511,11 +1511,19 @@ extension ForcasStoreTests {
     let start = try XCTUnwrap(before.first { $0.method == "bots.session.start" }?.params)
     XCTAssertEqual(start, ["botId": "same", "agent": "ready"])
     XCTAssertFalse(before.contains { $0.method == "agentSession.send" || $0.method == "bots.update" })
-    session.activeDraft.text = "send only here"
+    XCTAssertEqual(session.activeDraft.text, "send only here")
+    let refused = await ws.holdNextReply(to: "agentSession.send")
+    refused.yield(["ok": false, "refusal": ["code": "invalid_argument"]])
+    refused.finish()
     await session.submit(session.activeDraft)
+    XCTAssertEqual(session.activeDraft.text, "send only here")
+    XCTAssertTrue(session.activeDraft.submissions.echoes.isEmpty)
+    XCTAssertTrue(session.canSubmitDraft)
+    await session.submit(session.activeDraft)
+    XCTAssertNil(session.lastErrorMessage)
     XCTAssertEqual(session.activeDraft.models.accepted, pick)
     let sends = await ws.calls.filter { $0.method == "agentSession.send" }
-    XCTAssertEqual(sends.count, 1)
+    XCTAssertEqual(sends.count, 2)
     XCTAssertEqual(sends.first?.params?["selection"], .object(pick.options))
     XCTAssertEqual(sends.first?.params?["envelope"]?["sessionId"], "fresh")
     XCTAssertEqual(initial.text, "keep the old page")
@@ -1532,7 +1540,7 @@ extension ForcasStoreTests {
     let local = await factory.unix.calls
     XCTAssertFalse(other.contains { ["agentSession.send", "bots.session.start"].contains($0.method) })
     XCTAssertTrue(local.isEmpty)
-    XCTAssertEqual(calls.filter { $0.method == "agentSession.send" }.count, 1)
+    XCTAssertEqual(calls.filter { $0.method == "agentSession.send" }.count, 2)
     XCTAssertFalse(calls.contains { ["bots.update", "agentSession.create"].contains($0.method) })
   }
 
@@ -1560,9 +1568,13 @@ extension ForcasStoreTests {
       (.timeout, unclear), (.closed, unclear)
     ]
     for (error, words) in cases {
+      form.firstMessage += "x"
+      XCTAssertNil(form.error)
+      let original = form.firstMessage
       await ws.on("bots.session.start") { _ in throw error }
       await session.createChat(form)
       XCTAssertEqual(form.error, words)
+      XCTAssertEqual(form.firstMessage, original)
       XCTAssertTrue(session.creation === form)
       XCTAssertFalse(form.busy)
     }

@@ -65,13 +65,14 @@ public final class ChatDraft {
   @ObservationIgnored public private(set) var chosenSkills: [OrcaComposerCommand] = []
   public func selectSkill(_ command: OrcaComposerCommand) {
     guard command.category == .skill, commands.contains(command) else { return }
+    inputChanged()
     chosenSkills.removeAll { $0.name == command.name }
     if chosenSkills.count < 16 { chosenSkills.append(command) }
   }
   public var text = "" {
     didSet {
       if text != oldValue {
-        restoredAfterUncertainty = nil
+        inputChanged()
         if !textAttachments.isEmpty {
           let prefix = zip(oldValue.utf16, text.utf16).prefix(while: ==).count
           let delta = text.utf16.count - oldValue.utf16.count
@@ -88,9 +89,11 @@ public final class ChatDraft {
     public let text: String
     var offset: Int
   }
-  public private(set) var textAttachments: [TextAttachment] = []
+  public private(set) var textAttachments: [TextAttachment] = [] {
+    didSet { if oldValue != textAttachments { inputChanged() } }
+  }
   public func pasteText(_ value: String, selection: NSRange) -> Bool {
-    guard !submitting, value.utf8.count >= 32 * 1024, selection.location >= 0, selection.length >= 0,
+    guard value.utf8.count >= 32 * 1024, selection.location >= 0, selection.length >= 0,
       selection.location <= text.utf16.count,
       selection.length <= text.utf16.count - selection.location, let range = Range(selection, in: text),
       NSRange(range, in: text) == selection, range.lowerBound.samePosition(in: text) != nil,
@@ -115,8 +118,52 @@ public final class ChatDraft {
     return result
   }
   public let attachments = ChatAttachments()
-  @ObservationIgnored var lastImages: [ChatDraftImage] = []
-  @ObservationIgnored private var failedImages: [ChatDraftImage] = []
+  /// The wire message has already flattened pasted text and replaced pictures with host paths.
+  /// Keep the actual composer values until this specific operation is settled.
+  struct Input: Equatable {
+    var text: String
+    var pastes: [TextAttachment] = []
+    var images: [ChatDraftImage] = []
+    var skills: [OrcaComposerCommand] = []
+
+    var empty: Bool { text.isEmpty && pastes.isEmpty && images.isEmpty }
+  }
+
+  var input: Input {
+    Input(text: text, pastes: textAttachments, images: attachments.items, skills: chosenSkills)
+  }
+
+  func prepend(_ prior: Input) {
+    let current = input
+    guard !prior.empty else { return }
+    let separate =
+      (!current.text.isEmpty || !current.pastes.isEmpty)
+      && (!prior.text.isEmpty || !prior.pastes.isEmpty)
+    let prefix = prior.text + (separate ? "\n" : "")
+    textAttachments = []
+    text = prefix + current.text
+    var ids = Set(prior.pastes.map(\.id))
+    textAttachments =
+      prior.pastes
+      + current.pastes.compactMap { paste in
+        guard ids.insert(paste.id).inserted else { return nil }
+        var moved = paste
+        moved.offset += prefix.utf16.count
+        return moved
+      }
+    var images = Set(prior.images.map(\.id))
+    attachments.replace(prior.images + current.images.filter { images.insert($0.id).inserted })
+    var skills = Set<String>()
+    chosenSkills = (prior.skills + current.skills).filter { skills.insert($0.id).inserted }
+  }
+
+  private func inputChanged() {
+    restoredAfterUncertainty = nil
+    deliveryWarning = nil
+    sendError = nil
+    dismissActionNotice()
+  }
+
   public internal(set) var models = ChatModelMenu()
   public internal(set) var agentMenu = AgentMenu()
   /// The newest choice of an Agent on its way to the host. A message waits for it.
@@ -133,7 +180,8 @@ public final class ChatDraft {
   public internal(set) var submitting = false
   public internal(set) var stopping = false
   public internal(set) var deliveryWarning: String?
-  public internal(set) var failedSubmission: String?
+  public internal(set) var sendError: String?
+  public func dismissSendError() { sendError = nil }
   public var disclosures: [String: Bool] = [:]
   @ObservationIgnored public var readingOffset: Double?
   public internal(set) var loadingEarlier = false
@@ -168,7 +216,8 @@ public final class ChatDraft {
   @ObservationIgnored var followUpEpoch: UUID?
   @ObservationIgnored var observedOperation: String?
   @ObservationIgnored var dispatchConfirmed = false
-  @ObservationIgnored var restoredAfterUncertainty: String?
+  /// Only an untouched recovery can be withdrawn after a late acknowledgement.
+  @ObservationIgnored private var restoredAfterUncertainty: (sent: Input, later: Input)?
   /// One change per local send, even when retrying with the same RPC operation ID.
   public internal(set) var localSendID: UUID?
   @ObservationIgnored var lastOperation: String? {
@@ -185,17 +234,29 @@ public final class ChatDraft {
   @ObservationIgnored var unasked: String?
   /// There was a warning about the last message. Every page repeats what it says, and one is enough.
   @ObservationIgnored private var hasWarned = false
-  @ObservationIgnored var lastText: String?
+  @ObservationIgnored var lastInput: Input?
   @ObservationIgnored private var lastFields: [String: JSONValue] = [:]
-  private struct OpenSend {
-    let operation: String
-    let text: String
-    let images: [ChatDraftImage]
+  @ObservationIgnored private var openSends: [(operation: String, input: Input)] = []
+  var queuedInputs: [String: Input] = [:]
+  var recoveredQueue = Set<String>()
+  var failedQueueID: String?
+  public func canRecover(_ card: OrcaQueueCard) -> Bool {
+    guard !submitting, action == nil, editor == nil, !attachments.busy, queue.cards.contains(card),
+      card.state == .returned || card.failed || card.id == failedQueueID,
+      !recoveredQueue.contains(card.id)
+    else { return false }
+    // A bodyless receipt can only supply this draft’s own saved input.
+    if card.body == nil { return queuedInputs[card.id] != nil }
+    return card.isPersonal && (card.editText != nil || queuedInputs[card.id] != nil)
   }
-  /// Messages from before the last one that Orca has and hasn’t settled either.
-  @ObservationIgnored private var openSends: [OpenSend] = []
-  /// Text can still come back from Orca, so this draft must stay.
-  var isOpenOnHost: Bool { pendingOnHost || !openSends.isEmpty }
+
+  func didRecover(_ card: OrcaQueueCard) {
+    recoveredQueue.insert(card.id)
+    if failedQueueID == card.id { failedQueueID = nil }
+    queuedInputs[card.id] = nil
+  }
+
+  var isOpenOnHost: Bool { pendingOnHost || !openSends.isEmpty || !queuedInputs.isEmpty }
   @ObservationIgnored var originalSelection: OrcaChatSelection?
   var pendingResponse = false
   func clearHeldWarning() {
@@ -203,19 +264,13 @@ public final class ChatDraft {
   }
   public func acknowledgeDeliveryWarning() {
     deliveryWarning = nil
-    restoredAfterUncertainty = nil
   }
   /// Take over a message that is about to go out.
   /// - Parameter fields: What its fingerprint is made of.
   func begin(
-    _ operation: String, fields: [String: JSONValue], text: String, images: [ChatDraftImage],
-    pick: OrcaChatSelection?
+    _ operation: String, fields: [String: JSONValue], input: Input, pick: OrcaChatSelection?
   ) {
-    if pendingOnHost, let lastOperation, let lastText {
-      openSends.append(.init(operation: lastOperation, text: lastText, images: lastImages))
-      // An Agent that never reports back must not keep texts and images here for good.
-      if openSends.count > 8 { openSends.removeFirst() }
-    }
+    if pendingOnHost, let lastOperation, let lastInput { openSends.append((lastOperation, lastInput)) }
     restoredAfterUncertainty = nil
     observedOperation = nil
     dispatchConfirmed = false
@@ -224,8 +279,7 @@ public final class ChatDraft {
     unasked = nil
     hasWarned = false
     lastFields = fields
-    lastText = text
-    lastImages = images
+    lastInput = input
     originalSelection = pick
   }
 
@@ -246,14 +300,18 @@ public final class ChatDraft {
     awaitingDispatch = false
     unasked = nil
     withdrawCopy()
-    lastImages = []
+    pendingResponse = false
+    lastInput = nil
   }
 
   /// Orca has this message, whatever becomes of it. A copy in the composer would only be sent twice. Its
   /// text is kept here, because Orca can still reject it.
   func hold(starting: Bool) {
     // Every page repeats this. A warning that came after the first time belongs to something else.
-    if !pendingOnHost { withdrawCopy() }
+    if !pendingOnHost {
+      if let restoredAfterUncertainty { lastInput = restoredAfterUncertainty.sent }
+      withdrawCopy()
+    }
     pendingOnHost = true
     awaitingDispatch = starting
     pendingResponse = false
@@ -264,14 +322,13 @@ public final class ChatDraft {
   private func withdrawCopy() {
     hasWarned = false
     deliveryWarning = nil
-    if let restoredAfterUncertainty, text == restoredAfterUncertainty,
-      textAttachments.isEmpty, attachments.items == lastImages, !attachments.busy
-    {
-      text = ""
-      attachments.replace([])
+    if let later = restoredAfterUncertainty?.later {
+      text = later.text
+      textAttachments = later.pastes
+      attachments.replace(later.images)
+      chosenSkills = later.skills
     }
     restoredAfterUncertainty = nil
-    if failedSubmission != nil, failedSubmission == lastText, failedImages == lastImages { discardFailure() }
   }
 
   // A durable pending submission is already in Orca's custody. Do not
@@ -290,70 +347,74 @@ public final class ChatDraft {
   func uncertain() {
     pendingOnHost = false
     awaitingDispatch = false
-    if hasWarned || restoredAfterUncertainty != nil || deliveryWarning != nil { return }
+    pendingResponse = false
+    guard !hasWarned else { return }
+    if let sent = lastInput {
+      let later = input
+      recoverDraft()
+      restoredAfterUncertainty = (sent, later)
+    }
     hasWarned = true
-    let empty = text.isEmpty && textAttachments.isEmpty && !attachments.pending
-    recoverDraft()
-    restoredAfterUncertainty = empty ? lastText : nil
     deliveryWarning = ChatConfigurationError.ambiguous.localizedDescription
   }
-  public func restoreFailure() {
-    guard let failedSubmission, text.isEmpty, !attachments.pending else { return }
-    text = failedSubmission
-    attachments.replace(failedImages)
-    discardFailure()
-  }
-  public func swapFailure() {
-    guard let prior = failedSubmission, !attachments.busy, attachments.issue == nil else { return }
-    failedSubmission = text
-    text = prior
-    let next = attachments.items
-    attachments.replace(failedImages)
-    failedImages = next
-  }
-  public func discardFailure() {
-    failedSubmission = nil
-    failedImages = []
-  }
+
   func recoverDraft() {
     pendingResponse = false
-    if let lastText { giveBack(lastText, images: lastImages) }
+    awaitingDispatch = false
+    guard let lastInput else { return }
+    self.lastInput = nil
+    prepend(lastInput)
   }
 
-  private func giveBack(_ message: String, images: [ChatDraftImage]) {
-    if text.isEmpty && textAttachments.isEmpty && !attachments.pending {
-      text = message
-      attachments.replace(images)
-    } else if text != message || attachments.items != images {
-      failedSubmission = message
-      failedImages = images
-    }
-  }
-
-  /// Follow the messages from before the last one. A rejected one gives its text back, but never in place
-  /// of another text that waits here.
-  /// - Parameter record: What Orca’s journal says about an operation.
-  /// - Returns: Why one of them was rejected.
+  /// A rejection can arrive after several more sends. Settle each operation only once.
   func settleOpenSends(_ record: (String) -> JSONValue?) -> String? {
-    guard !openSends.isEmpty else { return nil }
     var problem: String?
-    let open = openSends
-    openSends = []
-    for send in open {
-      guard let row = record(send.operation), !ChatSubmissions.ambiguous(row) else {
-        openSends.append(send)
+    for index in openSends.indices.reversed() {
+      let (operation, input) = openSends[index]
+      guard let row = record(operation) else { continue }
+      if ChatSubmissions.ambiguous(row) {
+        prepend(input)
+        problem = ChatConfigurationError.ambiguous.localizedDescription
+        openSends.remove(at: index)
         continue
       }
       switch row["dispatchState"]?.stringValue {
       case "accepted": break
       case "refused", "rejected", "failed", "cancelled":
         let refusal = ChatDispatchRefusal(row, agent: followUpAgent)
-        if !refusal.keptInQueue, failedSubmission == nil { giveBack(send.text, images: send.images) }
+        markRecovered(row)
+        prepend(input)
         problem = refusal.localizedDescription
-      default: openSends.append(send)
+      default: continue
       }
+      openSends.remove(at: index)
     }
     return problem
+  }
+
+  func receiveQueued(_ card: OrcaQueueCard) {
+    if let saved = lastInput ?? restoredAfterUncertainty?.sent { queuedInputs[card.id] = saved }
+    confirmed()
+    lastOperation = nil
+    if card.state == .returned || card.failed { dispatchConfirmed = false }
+    recoverQueued(card)
+  }
+
+  func recoverQueued(_ card: OrcaQueueCard) {
+    // A paused waiting card may still be resumed. Only an inert returned copy is auto-restored.
+    guard card.state == .returned, let saved = queuedInputs[card.id], !recoveredQueue.contains(card.id),
+      input.empty, !attachments.busy
+    else { return }
+    prepend(saved)
+    didRecover(card)
+    sendError = "Not sent. A copy remains in Orca’s queue."
+  }
+
+  private func markRecovered(_ row: JSONValue) {
+    if let id = row["keptAsQueuedMessageId"]?.stringValue ?? row["queuedMessageId"]?.stringValue {
+      recoveredQueue.insert(id)
+      queuedInputs[id] = nil
+    }
   }
 
   func recordAdmission(_ submission: JSONValue) throws {
@@ -366,8 +427,10 @@ public final class ChatDraft {
       awaitingDispatch = false
       pendingResponse = false
       let refusal = ChatDispatchRefusal(submission, agent: followUpAgent)
+      markRecovered(submission)
+      restoredAfterUncertainty = nil
       models.accepted = nil
-      deliveryWarning = refusal.keptInQueue ? refusal.localizedDescription : nil
+      deliveryWarning = nil
       lastOperation = nil
       throw refusal
     case "accepted":
@@ -392,7 +455,9 @@ public final class ChatDraft {
     }
   }
 
-  public init() {}
+  public init() {
+    attachments.onChange = { [weak self] in self?.inputChanged() }
+  }
 }
 
 /// In-memory only. A runtime identity change discards this cache.
@@ -430,7 +495,6 @@ struct ChatDraftCache {
       let index = recent.dropLast().firstIndex(where: {
         let draft = $0.draft
         return draft.text.isEmpty && draft.textAttachments.isEmpty && !draft.attachments.pending
-          && draft.failedSubmission == nil
           && draft.deliveryWarning == nil
           && !draft.submitting && !draft.pendingResponse && !draft.isOpenOnHost
           && draft.editor == nil && draft.action == nil && draft.actionError == nil

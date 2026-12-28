@@ -1,6 +1,7 @@
 import Foundation
 import OrcaProtocol
 import XCTest
+import os
 
 @testable import ForcasCore
 
@@ -75,7 +76,10 @@ final class ChatDeliveryTests: XCTestCase {
     await peer.on("agentSession.options") { _ in Self.options }
     await peer.on("agentSession.send") { Self.answer($0, "accepted") }
     let store = try await opened(
-      rig, capabilities: ["agent-session.send-selection.v1", "agent-session.attachments.v1"])
+      rig,
+      capabilities: [
+        "agent-session.send-selection.v1", "agent-session.attachments.v1", "agent-session.queued-messages.v2"
+      ])
     await store.prepareComposer(store.activeDraft)
     if custom {
       await store.choose(pick, for: store.activeDraft)
@@ -385,7 +389,6 @@ final class ChatDeliveryTests: XCTestCase {
     await rig.east.peer.on("agentSession.send") { Self.answer($0, "unknown") }
     await send("Go on", in: store)
     XCTAssertTrue(draft.text.isEmpty)
-    XCTAssertNil(draft.failedSubmission)
     XCTAssertNil(draft.deliveryWarning)
     XCTAssertNil(store.lastErrorMessage)
     XCTAssertTrue(store.submissionProblems.isEmpty)
@@ -403,8 +406,7 @@ final class ChatDeliveryTests: XCTestCase {
           "rejection": ["kind": "providerRejected", "detail": limit]
         ]
       ], to: store)
-    XCTAssertEqual(draft.text, "And then")
-    XCTAssertEqual(draft.failedSubmission, "Go on")
+    XCTAssertEqual(draft.text, "Go on\nAnd then")
     XCTAssertEqual(store.lastErrorMessage, "The agent refused the message: Usage limit reached.")
   }
 
@@ -449,7 +451,6 @@ final class ChatDeliveryTests: XCTestCase {
     publish([missing], to: store)
     XCTAssertNil(draft.deliveryWarning)
     XCTAssertTrue(draft.text.isEmpty)
-    XCTAssertNil(draft.failedSubmission)
   }
 
   func testOrcaIsAskedOnceAboutALostAnswer() async throws {
@@ -469,7 +470,7 @@ final class ChatDeliveryTests: XCTestCase {
       XCTAssertEqual(questions.first?["clientMessageId"]?.stringValue, sent.first)
       XCTAssertEqual(draft.text, isRecorded ? "" : "Only once")
       XCTAssertEqual(draft.deliveryWarning == nil, isRecorded)
-      XCTAssertEqual(store.submissionProblems.values.first, isRecorded ? nil : "Delivery unconfirmed")
+      XCTAssertTrue(store.submissionProblems.isEmpty)
       XCTAssertNil(store.lastErrorMessage)
     }
   }
@@ -510,7 +511,7 @@ final class ChatDeliveryTests: XCTestCase {
     var ids = await sentIDs(rig)
     XCTAssertEqual(ids.count, 2)
     XCTAssertEqual(Set(ids).count, 1)
-    XCTAssertEqual(store.chatItems.map(\.id), ids.first.map { ["orca:" + $0] })
+    XCTAssertTrue(store.chatItems.isEmpty)
 
     await rig.east.peer.on("agentSession.send") { _ in
       ["ok": false, "refusal": ["code": "agent_session_operation_expired", "message": "Too old"]]
@@ -537,17 +538,429 @@ final class ChatDeliveryTests: XCTestCase {
     XCTAssertEqual(draft.text, "Later")
     XCTAssertNil(draft.deliveryWarning)
     XCTAssertEqual(store.lastErrorMessage, "Not sent. This host isn’t connected.")
-    XCTAssertEqual(store.submissionProblems.values.first, "Not sent")
+    XCTAssertTrue(store.submissionProblems.isEmpty)
     XCTAssertTrue(store.canSubmitDraft)
     let questions = await calls(rig, "agentSession.sendRecorded")
     XCTAssertTrue(questions.isEmpty)
+  }
+
+  private func richInput(_ store: ForcasStore, _ peer: MockWebSocketTransport) async throws -> ChatDraft.Input
+  {
+    await peer.on("agentSession.commands") { _ in
+      ["commands": [["name": "review", "kind": "skill", "path": "/skills/review/SKILL.md"]]]
+    }
+    let draft = store.activeDraft
+    await store.loadCommands(for: draft)
+    let skill = try XCTUnwrap(draft.commands.first { $0.name == "review" })
+    draft.text = "😀 \(skill.token) original"
+    draft.selectSkill(skill)
+    XCTAssertTrue(
+      draft.pasteText(String(repeating: "a", count: 32768), selection: NSRange(location: 2, length: 0)))
+    XCTAssertTrue(draft.attachments.begin(count: 1))
+    draft.attachments.finish([.init(name: "old.jpg", data: Data([255, 216, 255]))])
+    return draft.input
+  }
+
+  private func upload(_ peer: MockWebSocketTransport) async {
+    let id = UUID().uuidString
+    let name = OSAllocatedUnfairLock(initialState: "")
+    await peer.on("agentSessionAttachment.uploadStart") { params in
+      name.withLock { $0 = params?["name"]?.stringValue ?? "" }
+      return ["uploadId": .string(id)]
+    }
+    await peer.on("agentSessionAttachment.uploadAppend") { _ in ["receivedBytes": 3] }
+    await peer.on("agentSessionAttachment.uploadCommit") { _ in
+      let file = name.withLock { $0 }
+      return [
+        "path": .string("/host/agent-session-attachments/" + id + "/" + file), "byteLength": 3,
+        "name": .string(file)
+      ]
+    }
+  }
+
+  func testAntigravityEmptyStartupListReturnsThePendingMessageExactlyOnce() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await opened(rig)
+    let peer = rig.east.peer
+    store.sessionStatuses["review-chat"]?.publishedAgent = "antigravity"
+    await peer.on("agentSession.options") { _ in ["agent": "antigravity", "models": []] }
+    await store.prepareComposer(store.activeDraft)
+    await peer.on("agentSession.send") { Self.answer($0, "pending") }
+    let draft = store.activeDraft
+    await send("First", in: store)
+    let id = try XCTUnwrap(draft.lastOperation)
+    XCTAssertTrue(draft.awaitingDispatch)
+    let rejection: JSONValue = [
+      "kind": "startFailed",
+      "detail": [
+        "audience": "person",
+        "text":
+          "Antigravity lost track of its models. Send your message again to restart it and continue this chat."
+      ]
+    ]
+    let record: JSONValue = [
+      "clientMessageId": .string(id), "dispatchState": "rejected",
+      "keptAsQueuedMessageId": .string(id), "rejection": rejection
+    ]
+    let card: JSONValue = [
+      "messageId": .string(id), "state": "returned", "position": 0, "returnedRejection": rejection,
+      "body": OrcaChatDelivery.message.fields("First")["body"] ?? .null
+    ]
+    let page: JSONValue = [
+      "submissions": .array([record]), "working": false, "queuedMessages": .array([card])
+    ]
+    store.installChatPage(page, items: [], polling: false)
+    XCTAssertEqual(draft.text, "First")
+    XCTAssertTrue(store.lastErrorMessage?.contains("Antigravity returned no models") == true)
+    XCTAssertFalse(draft.queue.cards.contains(where: { draft.canRecover($0) }))
+    XCTAssertFalse(draft.pendingResponse || draft.awaitingDispatch || draft.submitting)
+    XCTAssertTrue(store.canSubmit(.message))
+    XCTAssertTrue(store.chatItems.isEmpty)
+    draft.text += " edited"
+    store.installChatPage(page, items: [], polling: true)
+    XCTAssertEqual(draft.text, "First edited")
+    XCTAssertNil(store.lastErrorMessage)
+    let before = await calls(rig, "agentSession.send")
+    XCTAssertEqual(before.count, 1)
+    XCTAssertNil(before.first?["selection"])
+    await peer.on("agentSession.send") { Self.answer($0, "accepted") }
+    await store.submit(draft)
+    XCTAssertTrue(draft.text.isEmpty)
+    XCTAssertTrue(store.canSubmit(.message))
+    let after = await sentIDs(rig)
+    XCTAssertEqual(Set(after).count, 2)
+  }
+
+  func testSendSteerAndQueueRestoreStructuredInputAndMergeLaterEdits() async throws {
+    for delivery in [OrcaChatDelivery.message, .steer, .queue] {
+      let rig = try await Rig()
+      defer { rig.stop() }
+      let store = try await composer(rig, custom: false)
+      let peer = rig.east.peer
+      let draft = store.activeDraft
+      let original = try await richInput(store, peer)
+      let expanded = draft.messageText
+      await upload(peer)
+      store.liveTurn.working = delivery != .message
+      let reply = await peer.holdNextReply(to: "agentSession.send")
+      defer { reply.finish() }
+      XCTAssertTrue(store.canSubmit(delivery))
+      let pending = Task { await store.submit(draft, delivery: delivery) }
+      try await until { draft.lastOperation != nil || !draft.submitting && draft.sendError != nil }
+      let id = try XCTUnwrap(draft.lastOperation)
+      XCTAssertTrue(store.chatGate.editable)
+      XCTAssertFalse(store.canSubmit(delivery))
+      XCTAssertTrue(draft.input.empty)
+      draft.text = "new \(original.skills[0].token)"
+      draft.selectSkill(original.skills[0])
+      XCTAssertTrue(
+        draft.pasteText(String(repeating: "b", count: 32768), selection: NSRange(location: 3, length: 0)))
+      XCTAssertTrue(draft.attachments.begin(count: 1))
+      draft.attachments.finish([.init(name: "new.jpg", data: Data([255, 216, 255, 1]))])
+      let later = draft.input
+      let laterText = draft.messageText
+      reply.yield(Self.answer(["envelope": ["clientOperationId": .string(id)]], "rejected"))
+      await pending.value
+      XCTAssertEqual(draft.messageText, expanded + "\n" + laterText)
+      XCTAssertEqual(draft.input.images, original.images + later.images)
+      XCTAssertEqual(draft.chosenSkills, original.skills)
+      XCTAssertEqual(draft.textAttachments.map(\.id), (original.pastes + later.pastes).map(\.id))
+      XCTAssertTrue(draft.submissions.echoes.isEmpty)
+      XCTAssertTrue(store.chatItems.isEmpty)
+      XCTAssertFalse(draft.submitting || draft.awaitingDispatch || draft.pendingResponse)
+      XCTAssertTrue(store.canSubmit(delivery))
+      XCTAssertNotNil(store.lastErrorMessage)
+      draft.attachments.remove(id: later.images[0].id)
+      XCTAssertNil(store.lastErrorMessage)
+      let sent = await calls(rig, "agentSession.send")
+      XCTAssertEqual(sent.first?["body"]?["skills"]?.arrayValue?.count, 1)
+    }
+  }
+
+  func testUploadFailureLeavesAllInputAndRetryAvailable() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await composer(rig, custom: false)
+    let peer = rig.east.peer
+    let draft = store.activeDraft
+    let original = try await richInput(store, peer)
+    await peer.on("agentSessionAttachment.uploadStart") { _ in throw OrcaRpcError.timeout }
+    await store.submit(draft)
+    XCTAssertEqual(draft.input, original)
+    XCTAssertNil(draft.attachments.uploading)
+    XCTAssertTrue(store.canSubmitDraft)
+    XCTAssertTrue(draft.submissions.echoes.isEmpty)
+    XCTAssertEqual(store.lastErrorMessage, OrcaChatUpload.Failure.upload.localizedDescription)
+    let sent = await sentIDs(rig)
+    XCTAssertTrue(sent.isEmpty)
+    draft.text += "!"
+    XCTAssertNil(store.lastErrorMessage)
+  }
+
+  func testUnknownOperationRestoresOnceAndLateAcceptancePreservesEdits() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await composer(rig, custom: false)
+    let peer = rig.east.peer
+    let draft = store.activeDraft
+    let original = try await richInput(store, peer)
+    await upload(peer)
+    await peer.on("agentSession.send") { _ in
+      ["ok": false, "refusal": ["code": "agent_session_operation_unknown"]]
+    }
+    await store.submit(draft)
+    XCTAssertEqual(draft.input, original)
+    XCTAssertNotNil(draft.deliveryWarning)
+    XCTAssertTrue(store.chatItems.isEmpty)
+    XCTAssertFalse(draft.pendingResponse || draft.awaitingDispatch || draft.submitting)
+    draft.text += " edited"
+    let edited = draft.input
+    XCTAssertTrue(store.canSubmitDraft)
+    let ids = await sentIDs(rig)
+    XCTAssertEqual(ids.count, 1)
+    let id = try XCTUnwrap(ids.first)
+    publish([["clientMessageId": .string(id), "dispatchState": "accepted"]], to: store)
+    XCTAssertEqual(draft.input, edited)
+    XCTAssertNil(draft.deliveryWarning)
+  }
+
+  func testReturnedAndPausedCardsCanBeRecoveredWithoutSendingAgain() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await composer(rig, custom: false)
+    let peer = rig.east.peer
+    let draft = store.activeDraft
+    store.liveTurn.working = true
+    let original = try await richInput(store, peer)
+    await upload(peer)
+    await peer.on("agentSession.send") { params in
+      let id = params?["envelope"]?["clientOperationId"] ?? .null
+      return [
+        "ok": true,
+        "value": ["clientMessageId": id, "queued": ["messageId": id, "state": "waiting", "position": 1]]
+      ]
+    }
+    await store.submit(draft, delivery: .queue)
+    let calls = await calls(rig, "agentSession.send")
+    let sent = try XCTUnwrap(calls.first)
+    let id = try XCTUnwrap(sent["envelope"]?["clientOperationId"])
+    let returned: JSONValue = [
+      "messageId": id, "position": 1, "state": "returned", "body": sent["body"] ?? .null
+    ]
+    let page: JSONValue = ["queuedMessages": .array([returned])]
+    store.updateQueue(page, submissions: .null)
+    XCTAssertEqual(draft.input, original)
+    draft.text += " edited"
+    store.updateQueue(page, submissions: .null)
+    XCTAssertEqual(draft.text, original.text + " edited")
+    let failed: JSONValue = [
+      "messageId": "other", "position": 1, "state": "waiting", "pausedReason": "send_failed",
+      "body": ["kind": "message", "role": "user", "blocks": [["type": "text", "text": "Held"]]]
+    ]
+    store.updateQueue(["queuedMessages": .array([failed])], submissions: .null)
+    let card = try XCTUnwrap(draft.queue.cards.first { draft.canRecover($0) })
+    await store.copyQueued(card, to: draft)
+    await store.copyQueued(card, to: draft)
+    XCTAssertEqual(draft.text, "Held\n" + original.text + " edited")
+    XCTAssertEqual(draft.attachments.items, original.images)
+    XCTAssertFalse(draft.queue.cards.contains(where: { draft.canRecover($0) }))
+    let ids = await sentIDs(rig)
+    XCTAssertEqual(ids.count, 1)
+    XCTAssertTrue(store.canSubmit(.queue))
+  }
+
+  func testSendNowFailureOffersThePersonalCardWithoutResending() async throws {
+    for state in ["rejected", "operation_unknown"] {
+      let rig = try await Rig()
+      defer { rig.stop() }
+      let store = try await composer(rig, custom: false)
+      let draft = store.activeDraft
+      let row: JSONValue = [
+        "messageId": "held", "position": 1, "state": "waiting",
+        "body": ["kind": "message", "role": "user", "blocks": [["type": "text", "text": "Queued"]]]
+      ]
+      let page: JSONValue = [
+        "sessionId": "review-chat", "fence": 7, "items": [], "queuedMessages": .array([row])
+      ]
+      store.updateQueue(page, submissions: .null)
+      let card = try XCTUnwrap(draft.queue.cards.first)
+      let peer = rig.east.peer
+      await peer.on("agentSession.history") { _ in ["page": page] }
+      await peer.on("agentSession.queuedMessageSend") { params in
+        if state == "operation_unknown" { return ["ok": false, "refusal": ["code": .string(state)]] }
+        let id = params?["envelope"]?["clientOperationId"] ?? .null
+        return [
+          "ok": true,
+          "value": [
+            "clientMessageId": id,
+            "submission": ["clientMessageId": id, "queuedMessageId": "held", "dispatchState": "rejected"]
+          ]
+        ]
+      }
+      draft.text = "Another"
+      XCTAssertTrue(store.canSendNow(card))
+      await store.sendQueued(card, in: draft)
+      XCTAssertNil(draft.action)
+      XCTAssertNotNil(draft.actionError)
+      XCTAssertEqual(draft.text, "Another")
+      XCTAssertTrue(draft.canRecover(card))
+      await store.copyQueued(card, to: draft)
+      XCTAssertEqual(draft.text, "Queued\nAnother")
+      XCTAssertFalse(draft.queue.cards.contains(where: { draft.canRecover($0) }))
+      XCTAssertNil(draft.actionError)
+      XCTAssertTrue(store.canSubmitDraft)
+      let sent = await sentIDs(rig)
+      XCTAssertTrue(sent.isEmpty)
+      let attempts = await calls(rig, "agentSession.queuedMessageSend")
+      XCTAssertEqual(attempts.count, 1)
+    }
+  }
+
+  func testLateAcknowledgementWithdrawsOnlyTheUneditedRecoveredPart() throws {
+    let draft = ChatDraft()
+    let saved = ChatDraft.Input(text: "First", images: [.init(name: "one", data: Data([1]))])
+    draft.begin("first", fields: [:], input: saved, pick: nil)
+    draft.text = "Second"
+    XCTAssertTrue(
+      draft.pasteText(String(repeating: "a", count: 32768), selection: NSRange(location: 3, length: 0)))
+    draft.attachments.replace([.init(name: "two", data: Data([2]))])
+    let later = draft.input
+    draft.uncertain()
+    let merged = draft.input
+    XCTAssertEqual(merged.text, "First\nSecond")
+    draft.hold(starting: true)
+    XCTAssertEqual(draft.input, later)
+    XCTAssertNil(draft.deliveryWarning)
+    draft.recoverDraft()
+    XCTAssertEqual(draft.input, merged)
+  }
+
+  func testReturnedMessageDoesNotReappearAfterEditingAndSendingANewerDraft() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await composer(rig, custom: false)
+    let draft = store.activeDraft
+    draft.queuedInputs["old"] = .init(text: "First")
+    draft.text = "Second"
+    let row: JSONValue = [
+      "messageId": "old", "position": 1, "state": "returned",
+      "body": ["kind": "message", "role": "user", "blocks": [["type": "text", "text": "First"]]]
+    ]
+    let page: JSONValue = ["queuedMessages": .array([row])]
+    store.updateQueue(page, submissions: .null)
+    XCTAssertEqual(draft.text, "Second")
+    await store.submit(draft)
+    store.updateQueue(page, submissions: .null)
+    XCTAssertTrue(draft.input.empty)
+    let card = try XCTUnwrap(draft.queue.cards.first { draft.canRecover($0) })
+    await store.copyQueued(card, to: draft)
+    XCTAssertEqual(draft.text, "First")
+    XCTAssertTrue(draft.queuedInputs.isEmpty)
+  }
+
+  func testFailedHandoffWithoutACardIsRecoveredOnlyOnce() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await composer(rig, custom: false)
+    let draft = store.activeDraft
+    draft.queuedInputs["old"] = .init(text: "First")
+    draft.text = "Second"
+    let row: JSONValue = [
+      "clientMessageId": "handoff", "queuedMessageId": "old", "dispatchState": "rejected",
+      "rejection": ["kind": "notDelivered"]
+    ]
+    publish([row], to: store)
+    XCTAssertEqual(draft.text, "First\nSecond")
+    XCTAssertNotNil(draft.sendError)
+    draft.text += "!"
+    publish([row], to: store)
+    XCTAssertEqual(draft.text, "First\nSecond!")
+    XCTAssertNil(draft.sendError)
+    XCTAssertTrue(store.canSubmitDraft)
+    XCTAssertTrue(draft.queuedInputs.isEmpty)
+  }
+
+  func testEmptyPausedQueueCanBeResumedBeforeRetry() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await composer(rig, custom: false)
+    let draft = store.activeDraft
+    draft.text = "Ready"
+    store.updateQueue(["queuedMessages": [], "queuePause": ["reason": "send_failed"]], submissions: .null)
+    XCTAssertFalse(store.canSubmit(.message))
+    XCTAssertTrue(store.canResumeQueue)
+    await rig.east.peer.on("agentSession.queuedMessagesResume") { _ in
+      ["ok": true, "value": ["resumed": true]]
+    }
+    await rig.east.peer.on("agentSession.history") { _ in
+      ["page": ["sessionId": "review-chat", "fence": 7, "queuedMessages": []]]
+    }
+    await store.resumeQueue(draft)
+    XCTAssertTrue(store.canSubmitDraft)
+    XCTAssertNil(draft.action)
+    XCTAssertEqual(draft.text, "Ready")
+    let sent = await sentIDs(rig)
+    XCTAssertTrue(sent.isEmpty)
+  }
+
+  func testIdenticalModelRefreshDoesNotCancelValidatedSend() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await composer(rig)
+    let draft = store.activeDraft
+    let before = await calls(rig, "agentSession.history").count
+    let reply = await rig.east.peer.holdNextReply(to: "agentSession.history")
+    defer { reply.finish() }
+    let pending = Task { await self.send("Ready", in: store) }
+    try await until { await self.calls(rig, "agentSession.history").count > before }
+    await store.loadModels(for: draft)
+    reply.yield(["page": ["sessionId": "review-chat", "fence": 7, "working": false]])
+    await pending.value
+    let sent = await calls(rig, "agentSession.send")
+    XCTAssertEqual(sent.count, 1)
+    XCTAssertEqual(sent.first?["selection"], .object(pick.options))
+    XCTAssertNil(store.lastErrorMessage)
+    XCTAssertTrue(draft.input.empty)
+  }
+
+  func testOnlyTheChosenPersonalQueueCardCanBeCopied() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await composer(rig, custom: false)
+    let draft = store.activeDraft
+    func row(_ id: String, _ position: Int, mail: Bool = false) -> JSONValue {
+      var body: [String: JSONValue] = [
+        "kind": "message", "role": "user", "blocks": [["type": "text", "text": .string(id)]]
+      ]
+      if mail { body["from"] = ["kind": "agent"] }
+      return [
+        "messageId": .string(id), "position": .int(Int64(position)), "body": .object(body),
+        "state": "returned"
+      ]
+    }
+    let rows = [row("A", 0), row("B", 1), row("Mail", 2, mail: true)]
+    store.updateQueue(["queuedMessages": .array(rows)], submissions: .null)
+    let cards = draft.queue.cards
+    XCTAssertEqual(cards.filter { draft.canRecover($0) }.map(\.id), ["A", "B"])
+    let last = try XCTUnwrap(cards.last)
+    await store.copyQueued(last, to: draft)
+    XCTAssertTrue(draft.input.empty)
+    let second = try XCTUnwrap(cards.first { $0.id == "B" })
+    await store.copyQueued(second, to: draft)
+    XCTAssertEqual(draft.text, "B")
+    XCTAssertEqual(cards.filter { draft.canRecover($0) }.map(\.id), ["A"])
+    store.updateQueue(["queuedMessages": []], submissions: .null)
+    let stale = try XCTUnwrap(cards.first)
+    await store.copyQueued(stale, to: draft)
+    XCTAssertEqual(draft.text, "B")
   }
 
   func testADraftStaysWhileOrcaCanStillGiveItsTextBack() throws {
     var drafts = ChatDraftCache()
     drafts.select("first")
     let first = drafts.active
-    first.begin("one", fields: [:], text: "Kept", images: [], pick: nil)
+    first.begin("one", fields: [:], input: .init(text: "Kept"), pick: nil)
     try first.recordAdmission(["dispatchState": "pending"])
     for n in 0..<32 { drafts.select("other-\(n)") }
     drafts.select("first")

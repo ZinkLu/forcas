@@ -25,7 +25,9 @@ struct ChatSubmissions {
   }
 
   static func ambiguous(_ row: JSONValue) -> Bool {
-    let unknown: [String?] = ["durable_send_submission_missing", "agent_session_operation_unknown"]
+    let unknown: [String?] = [
+      "durable_send_submission_missing", "agent_session_operation_unknown", "operation_unknown"
+    ]
     return unknown.contains(row["reason"]?.stringValue) || unknown.contains(row["code"]?.stringValue)
       || unknown.contains(row["rejection"]?["code"]?.stringValue)
   }
@@ -85,10 +87,14 @@ struct ChatSubmissions {
         order.append(key)
       }
       records[key] = row
+      let failed =
+        Self.ambiguous(row)
+        || ["refused", "rejected", "failed", "cancelled"].contains(row["dispatchState"]?.stringValue)
+      if failed { echoes[key] = nil }
       problems[key] = Self.status(row)
       if let queued = row["queuedMessageId"]?.stringValue, queued != id {
         let old = "orca:" + queued
-        if let echo = echoes[old], !items.contains(where: { $0.id == key }) {
+        if !failed, let echo = echoes[old], !items.contains(where: { $0.id == key }) {
           echoes[key] = OrcaChatItem(
             itemId: key, sequence: echo.sequence, revision: -1, observedAt: echo.observedAt,
             kind: echo.kind, blocks: echo.blocks, detail: echo.detail)

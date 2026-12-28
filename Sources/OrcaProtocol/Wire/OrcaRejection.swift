@@ -43,6 +43,8 @@ public struct OrcaRejection: Equatable, Sendable {
       self.init(reason: "The agent stopped before it got your message.", advice: again)
     case "notDelivered", "hostRestarted", "hostStopped":
       self.init(reason: "Your message didn’t reach the agent.", advice: again)
+    case "startFailed" where detail?.hasPrefix("Antigravity lost track of its models.") == true:
+      self.init(reason: "Antigravity returned no models.", advice: "Send again to restart it.")
     case "startFailed", "restartFailed", "launchPreparationFailed":
       self.init(reason: "The agent couldn’t start.", advice: again)
     case "writeFailed", "hostFault":
