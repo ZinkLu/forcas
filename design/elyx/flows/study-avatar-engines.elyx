@@ -1,0 +1,174 @@
+import "blocks/avatar-engine-study.elyx" as study
+
+file {
+  draw-connections: .true
+}
+
+// Study: three picture engines. Not part of the product, and no product flow leads here.
+// The app makes pictures with local Codex only. That path is in flow-new-bot-avatar and flow-bot-avatar.
+// Pick an engine, make a picture, keep it or not.
+tile = frame : study.avatarTile {
+  doc: "A study. The app only uses local Codex, see flow-bot-avatar.",
+  left: 320px,
+  top: 80px,
+  connections[0].label: "Click",
+  connections[0].route: [{x: -139px}],
+  connections[0].target: picker
+}
+
+picker = frame : study.avatarPicker {
+  left: 640px,
+  top: 80px,
+  connections[0].label: "Drag an image in",
+  connections[0].label-position: 0.43,
+  connections[0].route: [{y: -390px}, {x: -184px}],
+  connections[0].target: drop,
+
+  actions {
+    generate {
+      connections[0].target: prompt,
+      connections[1].target: signIn,
+      connections[0].label: "Generate",
+      connections[1].label: "No engine signed in",
+      connections[0].label-position: 0.485,
+      connections[0].route: [{x: -130.2px}],
+      connections[1].route: [{y: -107px}]
+    }
+  }
+}
+
+prompt = frame : study.avatarPickerPrompt {
+  left: 1188px,
+  top: 80px,
+
+  request {
+    bar {
+      send {
+        connections[0].target: running,
+        connections[0].label: "Send",
+        connections[0].route: [{x: -126px}]
+      }
+
+      engine {
+        connections[0].target: engines,
+        connections[0].label: "Engine",
+        connections[0].route: [{x: -142.5px}]
+      }
+    }
+  }
+}
+
+running = frame : study.avatarPickerRunning {
+  left: 1736px,
+  top: 80px,
+  connections[0].label: "Image ready",
+  connections[0].target: preview,
+  connections[1].label: "Close",
+  connections[1].route: [{y: 49px}, {x: -15px}],
+  connections[1].target: busyTile
+}
+
+preview = frame : study.avatarPickerPreview {
+  left: 2284px,
+  top: 80px,
+
+  actions {
+    apply {
+      connections[0].target: saved,
+      connections[0].label: "Use",
+      connections[0].route: [{x: -91px}]
+    }
+
+    discard {
+      connections[0].target: picker,
+      connections[0].label: "Discard",
+      connections[0].label-position: 0.6,
+      connections[0].route: [{y: 135px}, {x: 639px}, {y: -215px}]
+    }
+  }
+}
+
+saved = frame : study.avatarPickerSaved {
+  left: 2832px,
+  top: 80px,
+
+  actions {
+    undo {
+      connections[0].target: picker,
+      connections[0].label: "Undo",
+      connections[0].label-position: 0.6,
+      connections[0].route: [{y: 91px}, {x: 1272.2px}, {y: -203px}]
+    }
+  }
+}
+
+busyTile = frame : study.avatarTileBusy {
+  doc: "The run goes on. Click returns to it.",
+  left: 1480px,
+  top: 440px
+}
+
+// Another engine, or none yet.
+signIn = frame : study.avatarPickerSignIn {
+  left: 640px,
+  top: 620px,
+
+  signIn {
+    engines {
+      connections[0].target: prompt,
+      connections[0].label: "Sign in",
+      connections[0].route: [{x: 6px}]
+    }
+  }
+}
+
+engines = frame : study.avatarPickerEngines {
+  left: 1188px,
+  top: 620px,
+
+  engines {
+    grok {
+      connections[0].target: grok,
+      connections[0].label: "Grok",
+      connections[0].route: [{x: -57px}]
+    }
+  }
+}
+
+grok = frame : study.avatarPickerGrok {
+  left: 1736px,
+  top: 620px,
+
+  request {
+    bar {
+      send {
+        connections[0].target: grokFailed,
+        connections[0].label: "Grok fails",
+        connections[0].route: [{x: -126px}]
+      }
+    }
+  }
+}
+
+grokFailed = frame : study.avatarPickerFailed {
+  left: 2284px,
+  top: 620px
+}
+
+// A picture of your own.
+drop = frame : study.avatarPickerDrop {
+  left: 640px,
+  top: 1100px,
+
+  dragged {
+    connections[0].target: dropped,
+    connections[0].label: "Drop",
+    connections[0].route: [{x: -94px}]
+  }
+}
+
+dropped = frame : study.avatarPickerDropped {
+  doc: "Used at once, cropped to a square. Undo brings the old picture back.",
+  left: 1188px,
+  top: 1100px
+}

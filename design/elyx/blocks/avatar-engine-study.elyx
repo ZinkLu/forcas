@@ -1,0 +1,627 @@
+import "tokens/colors.elyx" as c
+import "tokens/lengths.elyx" as l
+import "controls/text.elyx" as t
+import "controls/glass.elyx" as glass
+import "controls/menu.elyx" as menus
+import "controls/action-button.elyx" as buttons
+import "blocks/new-task-panel.elyx" as launch
+import "resources/assets/codex.svg" as codexIcon
+import "resources/assets/antigravity.svg" as antigravityIcon
+import "resources/assets/chevron-down.svg" as downIcon
+import "resources/assets/check.svg" as checkIcon
+import "resources/assets/sparkles.svg" as sparklesIcon
+import "blocks/bot-create-avatar.elyx" as portraits
+import "resources/mascots/mascot-m1.webp" as droppedPicture
+import "resources/mascots/outfit-night-shift.png" as generatedPicture
+import "blocks/right-drawer-tree.elyx" as trees
+import "controls/file-icon.elyx" as kinds
+import "resources/assets/pointer.svg" as handIcon
+import "resources/assets/grok.svg" as grokIcon
+import "resources/assets/edit.svg" as editIcon
+import "resources/assets/loader-circle.svg" as spinnerIcon
+import "resources/assets/refresh-cw.svg" as retryIcon
+import "resources/assets/send-up.svg" as sendIcon
+
+// A study, apart from the product. The app makes pictures with local Codex only, in blocks/bot-create-avatar.elyx.
+// What is worth keeping here: a choice of three engines, signing in from the picker, a drop target,
+// a run that goes on while the picker is closed, and a preview to use or discard.
+// An engine by its mark and name. In a list of ways to sign in it is the button.
+@variants(engineButton)
+enginePill = frame : buttons.secondaryButtonCompact {
+  left: 40px,
+  top: 40px,
+  overrides: [insert(mark, after = buttons.actionButton.actionSurface)],
+
+  label {
+    contents: "Codex"
+  }
+
+  mark = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.agent-icon,
+    contents: codexIcon
+  }
+}
+
+// Opens the engine list.
+engineButton = frame : enginePill {
+  left: 160px,
+  top: 40px,
+  overrides: [insert(chevron, after = buttons.actionButton.label)],
+
+  chevron = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.ink.secondary,
+    contents: downIcon
+  }
+}
+
+@variants(avatarTileBusy)
+export avatarTile = frame {
+  doc: "The picture beside Name. Click opens the picker. Paste with ⌘V or drop an image on it.",
+  left: 320px,
+  top: 40px,
+  width: 44px,
+  height: 44px,
+  children: [portrait, badge],
+
+  portrait = frame : launch.mascotPicture {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%,
+    corner-radius: l.radius.md
+  }
+
+  badge = frame {
+    left: 28px,
+    top: 28px,
+    width: 20px,
+    height: 20px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: c.surface.popover,
+    border: {color: c.border.strong, width: l.size.hairline},
+    corner-radius: l.radius.pill,
+    children: ico,
+
+    ico = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.secondary,
+      contents: editIcon
+    }
+  }
+}
+
+export avatarTileBusy = frame : avatarTile {
+  doc: "Closing the picker does not stop a run. The badge turns until the picture is ready, and Click returns to the run.",
+  left: 600px,
+  top: 40px,
+
+  badge {
+    ico {
+      fill[0].color: c.ink.primary,
+      contents: spinnerIcon
+    }
+  }
+}
+
+export avatarEngineMenu = frame : launch.choiceMenu {
+  doc: "The last choice is remembered. An engine that is signed out offers Sign In.",
+  left: 880px,
+  top: 40px,
+  width: 196px,
+  overrides: [
+    insert(codex, after = menus.floatingPanel.panel),
+    insert(grok, after = codex),
+    insert(antigravity, after = grok)
+  ],
+
+  codex = frame : launch.choiceRowSelected {
+    width: 100%,
+
+    ico {
+      contents: codexIcon
+    }
+
+    lbl {
+      contents: "Codex"
+    }
+  }
+
+  grok = frame : launch.choiceRow {
+    width: 100%,
+
+    ico {
+      contents: grokIcon
+    }
+
+    lbl {
+      contents: "Grok"
+    }
+  }
+
+  antigravity = frame : launch.choiceRow {
+    width: 100%,
+    padding-right: 4px,
+    overrides: [insert(signIn, after = launch.choiceRow.lbl)],
+
+    lbl {
+      fill[0].color: c.ink.disabled,
+      contents: "Antigravity"
+    }
+
+    ico {
+      opacity: 0.45,
+      contents: antigravityIcon
+    }
+
+    signIn = frame : buttons.secondaryButtonCompact {
+      height: 20px,
+
+      label {
+        contents: "Sign In"
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The picker
+// ---------------------------------------------------------------------------------------------
+@variants(
+  avatarPickerPrompt,
+  avatarPickerSignIn,
+  avatarPickerDrop,
+  avatarPickerSaved
+)
+export avatarPicker = frame : menus.floatingPanel {
+  doc: "Opens from the picture beside Name. Choose File, paste or drop an image, or have one made.",
+  left: 320px,
+  top: 240px,
+  overrides: [
+    insert(title, after = menus.floatingPanel.panel),
+    insert(divider, after = title),
+    insert(stage, after = divider),
+    insert(actions, after = stage)
+  ],
+
+  title = text : t.labelMedium {
+    contents: "Avatar"
+  }
+
+  divider = frame : menus.panelRule {
+    width: 100%
+  }
+
+  stage = frame {
+    height: 96px,
+    layout: {stack: {justify-content: .center}},
+    children: portrait,
+
+    portrait = frame : launch.mascotPicture {
+      width: 96px,
+      height: 96px,
+      corner-radius: l.radius.sheet
+    }
+  }
+
+  actions = frame {
+    height: 28px,
+    layout: {
+      stack: {justify-content: .center, align-items: .center, item-gap: 8px}
+    },
+    children: [chooseFile, generate],
+
+    chooseFile = frame : portraits.avatarAction {}
+
+    generate = frame : portraits.avatarAction {
+      ico {
+        contents: sparklesIcon
+      }
+
+      label {
+        contents: "Generate"
+      }
+    }
+  }
+}
+
+@variants(
+  avatarPickerEngines,
+  avatarPickerGrok,
+  avatarPickerRunning,
+  avatarPickerPreview
+)
+export avatarPickerPrompt = frame : avatarPicker {
+  doc: "Up to 500 characters. The engine sits next to the words it gets.",
+  left: 860px,
+  top: 240px,
+  overrides: [insert(request, after = avatarPicker.stage)],
+
+  actions {
+    generate {
+      fill[0].color: c.surface.lens-active
+    }
+  }
+
+  request = frame {
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+    padding: 8px,
+    children: [field, words, bar],
+
+    field = frame : glass.fieldLens {
+      left: 0px,
+      top: 0px,
+      width: 100%,
+      height: 100%,
+      ignore-stack: .true
+    }
+
+    words = text : t.label {
+      contents: "Penguin holding a mug of hot coffee, plain backdrop, flat shading"
+    }
+
+    bar = frame {
+      height: 24px,
+      layout: {
+        grid: {
+          columns: [.auto, 1fr, 24px],
+          rows: 1fr,
+          column-gap: 8px,
+          align-items: .center
+        }
+      },
+      children: [engine, count, send],
+
+      engine = frame : engineButton {}
+
+      count = text : t.microTabular {
+        contents: "65 / 500"
+      }
+
+      send = frame {
+        meta: {help: "Generate"},
+        width: 24px,
+        height: 24px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        fill: c.accent.primary,
+        corner-radius: l.radius.pill,
+        children: ico,
+
+        ico = asset {
+          width: l.size.icon,
+          height: l.size.icon,
+          fill: c.ink.on-accent,
+          contents: sendIcon
+        }
+      }
+    }
+  }
+}
+
+export avatarPickerEngines = frame : avatarPickerPrompt {
+  doc: .nil,
+  left: 1400px,
+  top: 240px,
+  overrides: [insert(engines, after = avatarPicker.actions)],
+
+  engines = frame : avatarEngineMenu {
+    doc: .nil,
+    left: 20px,
+    top: 252px,
+    ignore-stack: .true
+  }
+}
+
+@variants(avatarPickerFailed)
+export avatarPickerGrok = frame : avatarPickerPrompt {
+  doc: "Changing the engine keeps the words.",
+  left: 1940px,
+  top: 240px,
+
+  request {
+    bar {
+      engine {
+        mark {
+          contents: grokIcon
+        }
+
+        label {
+          contents: "Grok"
+        }
+      }
+    }
+  }
+}
+
+export avatarPickerFailed = frame : avatarPickerGrok {
+  doc: "The words and the engine stay for another try.",
+  left: 2480px,
+  top: 240px,
+  overrides: [insert(problem, after = avatarPickerPrompt.request)],
+
+  problem = text : launch.dialogProblem {
+    contents: "Grok couldn’t make an image. Try again."
+  }
+}
+
+export avatarPickerRunning = frame : avatarPickerPrompt {
+  doc: "Pointing at the tile shows Cancel. Closing the picker lets the run finish.",
+  left: 860px,
+  top: 640px,
+
+  actions {
+    opacity: 0.45
+  }
+
+  request {
+    opacity: 0.45
+  }
+
+  stage {
+    overrides: [
+      insert(progress, after = .nil),
+      remove(avatarPicker.stage.portrait)
+    ]
+  }
+
+  progress = frame {
+    width: 96px,
+    height: 96px,
+    layout: {
+      stack: {
+        direction: .column,
+        justify-content: .center,
+        align-items: .center,
+        item-gap: 4px
+      }
+    },
+    fill: c.surface.sheet-subtle,
+    border: {color: c.border.drop-slot, width: l.size.rule, dash: [4px, 3px]},
+    corner-radius: l.radius.sheet,
+    children: [spinner, state, hint],
+
+    spinner = asset {
+      width: l.size.icon,
+      height: l.size.icon,
+      fill: c.ink.primary,
+      contents: spinnerIcon
+    }
+
+    state = text : t.captionMedium {
+      contents: "Generating…"
+    }
+
+    hint = text : t.micro {
+      contents: "Close anytime"
+    }
+  }
+}
+
+export avatarPickerPreview = frame : avatarPickerPrompt {
+  doc: "Nothing is saved before Use. Discard returns to the picture from before.",
+  left: 1400px,
+  top: 640px,
+
+  actions {
+    overrides: [
+      insert(discard, after = .nil),
+      insert(apply, after = discard),
+      remove(avatarPicker.actions.generate),
+      remove(avatarPicker.actions.chooseFile)
+    ]
+  }
+
+  request {
+    bar {
+      send {
+        fill[0].color: c.surface.shell-hover,
+
+        ico {
+          fill[0].color: c.ink.primary,
+          contents: retryIcon
+        }
+
+        meta: {help: "Try Again"}
+      }
+    }
+  }
+
+  stage {
+    portrait {
+      picture {
+        contents: generatedPicture
+      }
+    }
+  }
+
+  discard = frame : buttons.secondaryButtonSmall {
+    min-width: 76px,
+
+    label {
+      contents: "Discard"
+    }
+  }
+
+  apply = frame : buttons.actionButtonSmall {
+    min-width: 76px,
+
+    label {
+      contents: "Use"
+    }
+  }
+}
+
+@variants(avatarPickerDropped)
+export avatarPickerSaved = frame : avatarPicker {
+  doc: "Undo brings back the picture from before.",
+  left: 1940px,
+  top: 640px,
+
+  actions {
+    overrides: [
+      insert(mark, after = .nil),
+      insert(words, after = mark),
+      insert(undo, after = words),
+      remove(avatarPicker.actions.generate),
+      remove(avatarPicker.actions.chooseFile)
+    ]
+  }
+
+  stage {
+    portrait {
+      picture {
+        contents: generatedPicture
+      }
+    }
+  }
+
+  mark = asset {
+    width: l.size.icon,
+    height: l.size.icon,
+    fill: c.accent.done,
+    contents: checkIcon
+  }
+
+  words = text : t.caption {
+    contents: "Picture updated"
+  }
+
+  undo = frame : buttons.secondaryButtonCompact {
+    label {
+      contents: "Undo"
+    }
+  }
+}
+
+export avatarPickerDropped = frame : avatarPickerSaved {
+  doc: "A dropped image is used at once, cropped to a square of 512 px.",
+  left: 860px,
+  top: 1040px,
+
+  stage {
+    portrait {
+      picture {
+        contents: droppedPicture
+      }
+    }
+  }
+}
+
+export avatarPickerDrop = frame : avatarPicker {
+  doc: "An image over the picker outlines the panel and names the result.",
+  left: 320px,
+  top: 1040px,
+  overrides: [
+    insert(ring, after = menus.floatingPanel.panel),
+    insert(dragged, after = avatarPicker.actions),
+    insert(hand, after = dragged)
+  ],
+
+  actions {
+    overrides: [
+      insert(words, after = .nil),
+      remove(avatarPicker.actions.generate),
+      remove(avatarPicker.actions.chooseFile)
+    ]
+  }
+
+  stage {
+    portrait {
+      opacity: 0.35
+    }
+  }
+
+  ring = frame {
+    left: 4px,
+    top: 4px,
+    right: 4px,
+    bottom: 4px,
+    ignore-stack: .true,
+    border: {color: c.border.drop-slot, width: l.size.rule, dash: [4px, 3px]},
+    corner-radius: l.radius.card
+  }
+
+  words = text : t.captionMedium {
+    contents: "Drop to use this image"
+  }
+
+  dragged = frame : trees.treeFileDragging {
+    left: 128px,
+    top: 86px,
+    ignore-stack: .true,
+
+    name {
+      contents: "octopus.png"
+    }
+
+    @with-variant(kinds.fileIconImage)
+    ico {}
+  }
+
+  hand = asset {
+    left: 112px,
+    top: 90px,
+    width: 16px,
+    height: 16px,
+    ignore-stack: .true,
+    fill: c.ink.primary,
+    contents: handIcon
+  }
+}
+
+export avatarPickerSignIn = frame : avatarPicker {
+  doc: "No engine is signed in. Each button starts the sign-in of its own command line tool.",
+  left: 320px,
+  top: 640px,
+  overrides: [insert(signIn, after = avatarPicker.stage)],
+
+  actions {
+    generate {
+      fill[0].color: c.surface.lens-active
+    }
+  }
+
+  signIn = frame {
+    layout: {stack: {direction: .column, align-items: .center, item-gap: 8px}},
+    fill: c.surface.sheet-subtle,
+    border: {color: c.border.subtle, width: l.size.hairline},
+    corner-radius: l.radius.sm,
+    padding: 8px,
+    children: [words, engines],
+
+    words = text : t.captionMedium {
+      contents: "Sign in to generate"
+    }
+
+    engines = frame {
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [codex, grok, antigravity],
+
+      codex = frame : enginePill {}
+
+      grok = frame : enginePill {
+        mark {
+          contents: grokIcon
+        }
+
+        label {
+          contents: "Grok"
+        }
+      }
+
+      antigravity = frame : enginePill {
+        mark {
+          contents: antigravityIcon
+        }
+
+        label {
+          contents: "Antigravity"
+        }
+      }
+    }
+  }
+}
