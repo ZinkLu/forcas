@@ -73,7 +73,7 @@ public struct SSHFileTransport: WorkspaceFileTransport {
   /// OpenSSH `%C` expands to a 40-char hash plus a 17-char temporary suffix during master creation.
   /// Keep the private `0700` control directory short enough to stay under macOS's 104-byte `sun_path` cap.
   nonisolated static func controlSocketPath(
-    directory: String = "/tmp/forcas-ssh-\(Darwin.getuid())"
+    directory: String = TerminalSSHControl.directory
   ) -> String? {
     guard directory.utf8.count + 58 < 104 else { return nil }
     var info = Darwin.stat()

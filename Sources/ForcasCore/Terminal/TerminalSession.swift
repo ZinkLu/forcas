@@ -21,8 +21,9 @@ public final class TerminalSession: ObservableObject {
   @Published public private(set) var loading = false
   public private(set) var liveState = TerminalLiveState()
   var localFileScope: OrcaTerminal?
-  var onStateChange: ((OrcaTerminal, TerminalLiveState) -> Void)?
+  var onStateChange: ((OrcaTerminal, TerminalLiveState, TerminalLiveState) -> Void)?
   var onInspection: ((OrcaTerminal, TerminalForeground?) -> Void)?
+  var onSSHInput: (() -> Void)?
   private var inspection: Task<Void, Never>?
   private var recentDirectories: [(OrcaTerminal, TerminalLiveState)] = []
   private var inspectOffset = 0
@@ -100,8 +101,7 @@ public final class TerminalSession: ObservableObject {
     var state = cached.1
     // When Orca's headless VT reports a fresher OSC title while unselected, prefer it over the retired snapshot.
     if terminal.title != cached.0.title, terminal.title != "Terminal" {
-      state.title = nil
-      state.titleSource = nil
+      state.setTitle(nil, source: nil)
     }
     return state
   }
@@ -133,7 +133,7 @@ public final class TerminalSession: ObservableObject {
     guard next != liveState else { return }
     let previous = liveState
     liveState = next
-    onStateChange?(terminal, next)
+    onStateChange?(terminal, previous, next)
     if previous.phase != next.phase {
       inspection?.cancel()
       if next.phase == .running, next.command == nil { inspectForeground() }
@@ -432,9 +432,7 @@ public final class TerminalSession: ObservableObject {
             for bytes in await decoder.encode(event) {
               guard self.generation == id, self.controlling, !Task.isCancelled else { return }
               try await connection.send(.init(opcode: .input, streamID: stream, payload: bytes))
-              if self.liveState.phase == .unknown && (bytes == Data([13]) || bytes == Data([3])) {
-                self.inspectForeground()
-              }
+              self.inspectAfterInput(bytes)
             }
           }
         }
@@ -571,8 +569,18 @@ public final class TerminalSession: ObservableObject {
     }
     if let screen, !screen.atBottom { scroll(to: screen.totalRows) }
     echoDeadline = .now + .milliseconds(200)
-    send(.input, bytes: Data(text.utf8))
-    if liveState.phase == .unknown && (text == "\r" || text == "\n" || text == "\u{3}") {
+    let bytes = Data(text.utf8)
+    send(.input, bytes: bytes)
+    inspectAfterInput(bytes)
+  }
+
+  /// A local shell's last OSC 133 C can span the entire SSH login. Use only the submit
+  /// or interrupt boundary, never collect the text typed into a remote session.
+  private func inspectAfterInput(_ bytes: Data) {
+    guard let last = bytes.last, last == 13 || last == 10 || last == 3 else { return }
+    if let onSSHInput {
+      onSSHInput()
+    } else if liveState.phase == .unknown && bytes.count == 1 {
       inspectForeground()
     }
   }

@@ -27,7 +27,7 @@ public struct SSHHost: Sendable, Hashable, Identifiable {
   }
 }
 
-/// Parses display metadata only. ssh itself expands connection options on a user-initiated launch.
+/// Reads display metadata and explicit opt-outs. Only ssh evaluates executable connection options.
 /// Includes are textual and relative to ~/.ssh even in an included subdirectory.
 public struct SSHConfig: Sendable {
   private let root: URL
@@ -49,7 +49,19 @@ public struct SSHConfig: Sendable {
     return candidates.map { parser.metadata(for: $0) }
   }
 
-  private func metadata(for alias: String) -> SSHHost {
+  /// Respect hosts that disable or require confirmation for sharing, or already specify
+  /// a remote command. Never run ssh -G (it can execute Match exec).
+  func allowsTerminalControl(_ destination: String) -> Bool {
+    guard let host = destination.split(separator: "@").last else { return false }
+    var parser = self
+    parser.expand(root.appendingPathComponent("config"), depth: 0)
+    let options = parser.options(for: String(host))
+    let master = options["controlmaster"]?.lowercased() ?? "auto"
+    return ["yes", "auto"].contains(master) && options["controlpath"]?.lowercased() != "none"
+      && (options["remotecommand"]?.lowercased() ?? "none") == "none"
+  }
+
+  private func options(for alias: String) -> [String: String] {
     var applies = true
     var values: [String: String] = [:]
     for words in directives {
@@ -63,11 +75,16 @@ public struct SSHConfig: Sendable {
         }
         applies = !matches.isEmpty && !matches.contains { $0.hasPrefix("!") }
       case "match": applies = words[1].lowercased() == "all"
-      case "hostname", "port", "user":
+      case "hostname", "port", "user", "controlmaster", "controlpath", "remotecommand":
         if applies && values[key] == nil { values[key] = words[1] }
       default: break
       }
     }
+    return values
+  }
+
+  private func metadata(for alias: String) -> SSHHost {
+    let values = options(for: alias)
     return SSHHost(
       alias: alias, hostname: values["hostname"]?.replacingOccurrences(of: "%h", with: alias),
       user: values["user"], port: values["port"].flatMap(UInt16.init))
@@ -92,7 +109,9 @@ public struct SSHConfig: Sendable {
         for token in parts.dropFirst() {
           for path in paths(token) { expand(path, depth: depth + 1) }
         }
-      } else if ["host", "match", "hostname", "user", "port"].contains(parts[0]) {
+      } else if ["host", "match", "hostname", "port", "user", "controlmaster", "controlpath", "remotecommand"]
+        .contains(parts[0])
+      {
         directives.append(parts)
       }
     }

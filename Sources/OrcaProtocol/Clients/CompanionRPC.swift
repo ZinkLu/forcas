@@ -1,4 +1,15 @@
+import Darwin
 import Foundation
+
+/// The only extra argument allowed in a direct SSH launch is a socket name we construct.
+/// Neither a remote title nor a saved path can supply shell syntax.
+public struct TerminalSSHControl: Equatable, Sendable {
+  public static var directory: String { "/tmp/forcas-ssh-\(getuid())" }
+  public let id: UUID
+  public var path: String { Self.directory + "/tty-" + id.uuidString }
+
+  public init(id: UUID = UUID()) { self.id = id }
+}
 
 public extension OrcaWorkspace.Key {
   static let floating = Self(host: "local", worktree: "global-floating-terminal")
@@ -175,6 +186,7 @@ public struct CompanionRPC: Sendable {
   /// - Parameter palette: What the terminal is drawn with. A program that asks for colours at once gets these.
   public func createTerminal(
     workspace: OrcaWorkspace.Key = .floating, sshAlias: String? = nil,
+    sshControl: TerminalSSHControl? = nil,
     mutationID: String = UUID().uuidString, palette: TerminalPalette = .dark
   ) async throws -> OrcaTerminal {
     var fields: [String: JSONValue] = [
@@ -189,9 +201,11 @@ public struct CompanionRPC: Sendable {
       guard workspace == .floating, Self.validSSHDestination(alias) else {
         throw OrcaRpcError.invalidResponse
       }
-      fields["command"] = .string("exec /usr/bin/ssh -- " + alias)
+      // Keep the normal interactive login and the user's authentication / jump configuration.
+      // A title here pins the pane name even when the remote shell sends fresh OSC titles.
+      let options = sshControl.map { " -o ControlMaster=yes -o ControlPersist=no -S " + $0.path } ?? ""
+      fields["command"] = .string("exec /usr/bin/ssh" + options + " -- " + alias)
       fields["startupCommandDelivery"] = "shell-ready"
-      fields["title"] = .string("ssh " + alias)
     }
     let value = try await client.call(method: "terminal.create", params: fields, timeoutSeconds: 30)
     guard let created = value["terminal"], let handle = created["handle"]?.stringValue?.nonEmpty,
