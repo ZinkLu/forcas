@@ -186,19 +186,33 @@ public struct ActivityDot: View {
       case .unread: Circle().fill(colors.secondary).frame(width: mark.diameter, height: mark.diameter)
       case .needsYou: Circle().fill(colors.amber).frame(width: mark.diameter, height: mark.diameter)
       case .working:
-        let ring = Circle().strokeBorder(colors.amber, lineWidth: 2).frame(
-          width: mark.diameter, height: mark.diameter)
         if reduce || paused {
-          ring
+          Circle().strokeBorder(colors.amber, lineWidth: 2).frame(
+            width: mark.diameter, height: mark.diameter)
         } else {
-          ring.phaseAnimator([false, true]) { content, dim in
-            content.scaleEffect(dim ? 0.88 : 1).opacity(dim ? 0.35 : 1)
-          } animation: { _ in
-            .easeInOut(duration: 0.75)
-          }
+          WorkingRing(color: colors.amber, diameter: mark.diameter)
         }
       }
-    }.frame(width: Self.slot, height: Self.slot).accessibilityHidden(true)
+    }
+    .frame(width: Self.slot, height: Self.slot)
+    .geometryGroup()
+    .accessibilityHidden(true)
+  }
+}
+
+private struct WorkingRing: View {
+  let color: Color
+  let diameter: CGFloat
+  @State private var dim = false
+
+  var body: some View {
+    Circle()
+      .strokeBorder(color, lineWidth: 2)
+      .frame(width: diameter, height: diameter)
+      .scaleEffect(dim ? 0.88 : 1)
+      .opacity(dim ? 0.35 : 1)
+      .animation(.easeInOut(duration: 0.75).repeatForever(autoreverses: true), value: dim)
+      .onAppear { dim = true }
   }
 }
 

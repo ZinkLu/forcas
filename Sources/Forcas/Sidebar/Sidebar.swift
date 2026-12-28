@@ -15,9 +15,10 @@ struct StandardSidebar: View {
   var width: CGFloat = CompanionLayout.sidebar
 
   var body: some View {
-    // Every mode has its own list, so a row that is still held never lands in another one.
+    // Keep one persistent ScrollView under floatingGlassBar so macOS 26 safeAreaBar never
+    // duplicates or orphans SidebarChrome/ModeStrip pocket views across mode switches.
     // Top chrome and bottom footer float over the scroll view so rows refract through Liquid Glass.
-    SidebarList(store: store, ui: ui, width: width).id(store.mode)
+    SidebarList(store: store, ui: ui, width: width)
       .floatingGlassBar(edge: .top, spacing: 0) {
         SidebarChrome(ui: ui, mode: store.mode, width: width)
       }
@@ -52,6 +53,7 @@ private struct SidebarList: View {
     ScrollViewReader { reader in
       ScrollView {
         list(plan, place)
+          .id(store.mode)
           // Keep a newly inserted Working ring from starting a second animation during reveal.
           .environment(\.pauseActivityAnimation, paused || ui.sidebarReveal != nil)
           .animation(spring, value: store.collapsed)
@@ -82,6 +84,12 @@ private struct SidebarList: View {
         .carriesRows(
           carrier, pressed: isPressed, reader: reader, animation: reduce ? nil : .easeOut(duration: 0.14)
         )
+        .onChange(of: store.mode) {
+          carrier.reset()
+          if ui.sidebarReveal == nil, store.selection == nil, let first = store.groups.first?.id {
+            reader.scrollTo(first, anchor: .top)
+          }
+        }
         .onChange(of: carrier.held?.id) { if $1 != nil { ui.show(nil) } }
     }
   }
@@ -210,12 +218,13 @@ struct MinimalSidebar: View {
           RailIcon(ui: ui, group: group, selected: store.group?.id == group.id)
         }
         RailLaunchButton(ui: ui, store: store)
-      }.padding(.vertical, 6)
+      }
+      .padding(.vertical, 6)
+      .animation(reduce ? nil : .sidebar, value: store.retention.retained)
     }
     .scrollIndicators(.never, axes: [.vertical, .horizontal])
     .softScrollEdges(isSticky ? .top : [.top, .bottom])
     .reclaimEmptyGroupOnBlankClick(ui)
-    .animation(reduce ? nil : .sidebar, value: store.retention.retained)
     .floatingGlassBar(edge: .top, spacing: 0) {
       VStack(spacing: 4) {
         if !isSticky { TrafficLights(ui: ui, rail: true) }

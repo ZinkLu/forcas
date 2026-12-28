@@ -74,7 +74,7 @@ struct GroupHeader: View {
 
   private var tools: some View {
     HStack(spacing: 4) {
-      if activity == .unread {
+      if activity == .unread, !(hovered && group.id.mode == .bots) {
         ActivityDot(.unread).frame(width: 8, height: 8)
       }
       if group.id.mode == .projects {
