@@ -1724,6 +1724,7 @@ export bottomEdgeNotch = frame : topEdgeNotch {
       pane {
         shadow[0].inner-shadow.offset: [0px, 1px],
         shadow[1].drop-shadow.offset: [0px, -2px],
+        border[0].sides: [.top, .left, .right],
         top: 0px,
         corner-radius: [16px, 16px, 0px, 0px]
       }
@@ -1796,6 +1797,7 @@ export rightEdgeNotch = frame {
         width: 36px,
         height: 100%,
         corner-radius: [16px, 0px, 0px, 16px],
+        border[0].sides: [.top, .bottom, .left],
         shadow[0].inner-shadow.offset: [1px, 0px],
         shadow[1].drop-shadow.offset: [-2px, 2px]
       }
@@ -1939,6 +1941,7 @@ export leftEdgeNotch = frame : rightEdgeNotch {
       pane {
         shadow[0].inner-shadow.offset: [-1px, 0px],
         shadow[1].drop-shadow.offset: [2px, 2px],
+        border[0].sides: [.top, .bottom, .right],
         left: -8px,
         corner-radius: [0px, 16px, 16px, 0px]
       }
@@ -2482,9 +2485,11 @@ export stickyPanelRight = frame : stickyPanel {
   left: 784px,
   top: 2240px,
   corner-radius: [24px, 0px, 0px, 24px],
+  border[0].sides: [.top, .bottom, .left],
   overrides: [remove(stickyPanel.shoulders)],
 
   rim {
+    border[0].sides: [.top, .bottom, .left],
     corner-radius: [24px, 0px, 0px, 24px]
   }
 
@@ -2583,9 +2588,11 @@ export stickyPanelBottom = frame : stickyPanel {
   left: 1248px,
   top: 2240px,
   corner-radius: [24px, 24px, 0px, 0px],
+  border[0].sides: [.top, .left, .right],
   overrides: [remove(stickyPanel.shoulders)],
 
   rim {
+    border[0].sides: [.top, .left, .right],
     corner-radius: [24px, 24px, 0px, 0px]
   }
 

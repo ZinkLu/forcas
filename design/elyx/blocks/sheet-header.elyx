@@ -105,12 +105,20 @@ export sheetHeader = frame {
 )
 export sheetHeaderBot = frame : sheetHeader {
   doc: "Click the Bot to reveal and highlight its tab in the sidebar. Click the title to switch chats. Files opens this Bot’s working directory.",
-  meta: {drawerRoot: "bot.folderKey", title: "Switch Chat"},
+  meta: {
+    code: "Sources/Forcas/Workspace/SheetHeader.swift#SheetHeader",
+    contextClick: "Reveal in Sidebar",
+    drawerRoot: "bot.folderKey"
+  },
   left: 320px,
   top: 48px,
 
   titleCluster {
-    overrides: [insert(botBadge, after = sheetHeader.titleCluster.lens)]
+    overrides: [insert(botBadge, after = sheetHeader.titleCluster.lens)],
+
+    sessionCluster {
+      meta: {help: "Switch Chat"}
+    }
   }
 
   botBadge = frame {
@@ -431,7 +439,11 @@ export sheetHeaderWorkerTerminal = frame : sheetHeaderWorker {
 )
 export sheetHeaderWorktreeAgent = frame : sheetHeader {
   doc: "Click the worktree to reveal and highlight it in the sidebar. Files opens the worktree root.",
-  meta: {drawerRoot: "worktree.path", title: "Switch Session"},
+  meta: {
+    code: "Sources/Forcas/Workspace/SheetHeader.swift#SheetHeader",
+    contextClick: "Reveal in Sidebar",
+    drawerRoot: "worktree.path"
+  },
   left: 320px,
   top: 1296px,
 
@@ -444,6 +456,7 @@ export sheetHeaderWorktreeAgent = frame : sheetHeader {
 
     sessionCluster {
       overrides: [insert(sessionIco, after = .nil)],
+      meta: {help: "Switch Session"},
 
       sessionTitle {
         contents: "Phase 0 architecture"
@@ -585,7 +598,11 @@ export sheetHeaderWorktreeTerminal = frame : sheetHeaderWorktreeAgent {
 @variants(sheetHeaderWildTerminalFilesOpen, sheetHeaderWildTerminalPortsOpen)
 export sheetHeaderWildTerminal = frame : sheetHeader {
   doc: "Click the host to reveal and highlight it in the sidebar. Files opens the terminal’s working directory.",
-  meta: {drawerRoot: "terminal.cwd", title: "Switch Terminal"},
+  meta: {
+    code: "Sources/Forcas/Workspace/SheetHeader.swift#SheetHeader",
+    contextClick: "Reveal in Sidebar",
+    drawerRoot: "terminal.cwd"
+  },
   left: 320px,
   top: 1872px,
   border[0].color: c.terminal.header-line,
@@ -602,6 +619,7 @@ export sheetHeaderWildTerminal = frame : sheetHeader {
 
     sessionCluster {
       overrides: [insert(sessionIco, after = .nil)],
+      meta: {help: "Switch Terminal"},
 
       sessionTitle {
         contents: "htop · gpu check"

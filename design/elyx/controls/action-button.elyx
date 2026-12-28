@@ -76,7 +76,10 @@ export disabledButton = frame : actionButton {
 
 // The one action of a creation panel. Return runs it.
 export returnButton = frame : actionButton {
-  meta: {shortcut: "Return"},
+  meta: {
+    code: "Sources/ForcasChatUI/Transcript/ChatPrompt.swift#GateButton",
+    shortcut: "Return"
+  },
   left: 720px,
   top: 40px,
   overrides: [insert(returnKey, after = actionButton.label)],

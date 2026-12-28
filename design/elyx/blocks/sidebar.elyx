@@ -1572,13 +1572,17 @@ export sidebarBotsAvatarHoverCollapsed = frame : sidebarBotsAvatarHover {
       overrides: [remove(sidebarBots.navScroll.botForcass.chatsRailWrap)],
 
       botRow {
-        overrides: [insert(chevron, after = rows.sidebarRow.titleText)],
+        overrides: [
+          insert(disclosureChevron, after = rows.sidebarRow.titleText)
+        ],
         layout.grid.columns: [20px, .auto, 1fr, .auto]
       }
     }
   }
 
-  chevron = asset : rows.rowChevron {}
+  disclosureChevron = asset : rows.rowChevron {
+    meta: {click: "Toggle side chats", requiresSideChats: .true}
+  }
 }
 
 export sidebarBotsMainCollapsed = frame : sidebarBotsMainChat {
@@ -1591,13 +1595,17 @@ export sidebarBotsMainCollapsed = frame : sidebarBotsMainChat {
       overrides: [remove(sidebarBots.navScroll.botForcass.chatsRailWrap)],
 
       botRow {
-        overrides: [insert(chevron, after = rows.sidebarRow.titleText)],
+        overrides: [
+          insert(disclosureChevron, after = rows.sidebarRow.titleText)
+        ],
         layout.grid.columns: [20px, .auto, 1fr, .auto]
       }
     }
   }
 
-  chevron = asset : rows.rowChevron {}
+  disclosureChevron = asset : rows.rowChevron {
+    meta: {click: "Toggle side chats", requiresSideChats: .true}
+  }
 }
 
 export sidebarBotsReorder = frame : sidebarBots {

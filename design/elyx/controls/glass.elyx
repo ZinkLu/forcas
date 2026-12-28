@@ -228,7 +228,9 @@ export rowSelection = frame : controlLens {
   width: l.size.row-w,
   corner-radius: l.radius.row,
   border[0].color: c.border.subtle,
-  fill[0].color: c.surface.shell-selected
+  fill[0].color: c.surface.shell-selected,
+  filter[0].light-intensity: n.optics.glint,
+  filter[0].refraction: n.optics.panel-bend
 }
 
 @variants(focusedLens)
@@ -256,6 +258,7 @@ export focusedLens = frame : inputLens {
   border[0].color: c.accent.primary-border,
   border[0].width: l.size.rule,
   fill[0].color: c.surface.composer-focus,
+  filter[0].light-intensity: n.optics.lens-light,
   shadow[0].drop-shadow.blur-radius: 16px
 }
 
@@ -267,5 +270,7 @@ export fieldLens = frame : controlLens {
   corner-radius: l.radius.sm,
   border[0].color: c.border.strong,
   border[0].position: .inside,
-  fill[0].color: c.surface.lens-raised
+  fill[0].color: c.surface.lens-raised,
+  filter[0].light-intensity: n.optics.glint,
+  filter[0].refraction: n.optics.panel-bend
 }
