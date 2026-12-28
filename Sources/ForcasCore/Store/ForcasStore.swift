@@ -404,7 +404,13 @@ public final class ForcasStore: ObservableObject {
   }
   var currentFence: Int {
     get { connection.currentFence }
-    set { connection.currentFence = newValue }
+    set {
+      if newValue != connection.currentFence, chatReady, let id = activeSessionId {
+        activeDraft.runtimeRevision &+= 1
+        if sessionStatuses[id]?.runtime?.fence != newValue { sessionStatuses[id]?.runtime = nil }
+      }
+      connection.currentFence = newValue
+    }
   }
 
   private enum LiveFeed: String, Sendable, CaseIterable {
@@ -639,6 +645,8 @@ public final class ForcasStore: ObservableObject {
         }
         await refreshBots()
         guard attempt == attemptID, wsClient == nil, unixClient != nil else { return }
+        await readFollowUpPreferences(on: client)
+        guard attempt == attemptID, wsClient == nil, unixClient != nil else { return }
         startAdaptiveUnixPolling()
         if isAdditional && !drivesSidebar { await reloadWorkspaces() }
         if !workspaceSuspended, let sid = activeSessionId, attempt == attemptID {
@@ -847,9 +855,10 @@ public final class ForcasStore: ObservableObject {
         lastErrorMessage = "Connected, but couldn’t save pairing."
       }
     }
+    async let preferences: Void = readFollowUpPreferences(on: client)
     async let feeds: Void = subscribeLiveFeeds()
     await refreshBots()
-    await feeds
+    _ = await (feeds, preferences)
     guard connectionID == epoch else { return }
     // Notices arrive from here on, so nothing falls between this read and the next one.
     botItems.connected()
@@ -925,7 +934,9 @@ public final class ForcasStore: ObservableObject {
   }
 
   private func handleStatusStreamFrame(_ frame: OrcaRpcStreamFrame) {
+    let previous = activeSessionStatus
     let outcome = roster.applyStatusFrame(frame, outline: outline, drivesSidebar: drivesSidebar)
+    runtimeChanged(from: previous)
     if outcome.removedSessions {
       if !outcome.affectedBotIDs.isEmpty { scheduleBotRefresh(ids: outcome.affectedBotIDs) }
       if drivesSidebar { scheduleCatalogRefresh(metadata: false) }
@@ -934,6 +945,7 @@ public final class ForcasStore: ObservableObject {
 
   private func handleClientEventFrame(_ frame: OrcaRpcStreamFrame) {
     guard frame.ok, let type = frame.result?["type"]?.stringValue else { return }
+    if let event = frame.result { connection.followUpPreferences.receive(event) }
     if runtimeIsLocal {
       switch type {
       case "ready" where frame.result?["snapshot"]?["sshStates"]?.arrayValue != nil,

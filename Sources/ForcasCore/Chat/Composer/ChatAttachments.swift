@@ -101,12 +101,15 @@ extension ForcasStore {
     defer { draft.attachments.uploading = nil }
     var refs: [OrcaChatUpload.Reference] = []
     do {
+      let scope = runtimeScope
       let options = try await client.call(
         method: "agentSession.options", params: ["sessionId": .string(session)], timeoutSeconds: 7)
       guard options["sessionId"]?.stringValue.map({ $0 == session }) != false,
         options["ok"]?.boolValue != false,
         options["acceptsImages"]?.boolValue ?? (followUps?.images == true), valid()
       else { throw OrcaChatUpload.Failure.changed }
+      acceptRuntimeOptions(OrcaComposerOptions(options), scope: scope)
+      guard delivery != .steer || followUps?.steer == true else { throw OrcaChatUpload.Failure.changed }
       for image in images {
         draft.attachments.uploading = refs.count + 1
         let reference = try await OrcaChatUpload.commit(

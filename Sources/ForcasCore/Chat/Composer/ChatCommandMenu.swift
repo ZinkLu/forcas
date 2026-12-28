@@ -39,7 +39,7 @@ struct ChatCommandMenu {
       add("plan", "Switch to Plan mode", .control(.interaction("plan")))
       if agent == "codex" { add("default", "Switch to Build mode", .control(.interaction("default"))) }
     }
-    if canFork && session?.forkSupported == true {
+    if canFork {
       add("fork", "Fork from the latest reply", .control(.fork))
     }
 
@@ -133,7 +133,9 @@ extension ForcasStore {
       agent: agent, reported: currentCommandRows, session: current && !switching ? models.catalog : nil,
       canChoose: current && models.canChoose,
       hasEfforts: models.row?.efforts.isEmpty == false,
-      canFork: followUps?.fork == true && chatWorkspace != nil, agentCompact: followUps?.compact,
+      canFork: chatWorkspace != nil && followUps?.capabilities?.fork == true
+        && ((current ? models.catalog?.forkSupported : nil) ?? followUps?.fork) == true,
+      agentCompact: followUps?.compact,
       switching: switching)
   }
 

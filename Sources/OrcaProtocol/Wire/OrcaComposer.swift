@@ -131,7 +131,11 @@ public struct OrcaComposerOptions: Equatable, Sendable {
   public let serviceTier: String?
   public let interaction: String?
   public let hostGoal: Bool
-  public let rewind: Bool
+  public let steering: OrcaSteering?
+  public let accountUsage: Bool?
+  public let rewindReason: String?
+  public let rewindSupported: Bool?
+  public var rewind: Bool { rewindSupported == true }
   /// The host's newest facts from the whole journal at the time of this answer. A chat's current reading
   /// also comes from its rows and live pushes, so never draw this one directly.
   public let context: OrcaContextFacts?
@@ -147,7 +151,10 @@ public struct OrcaComposerOptions: Equatable, Sendable {
     serviceTier = current?["serviceTier"]?.stringValue
     interaction = current?["interactionMode"]?.stringValue
     let active = raw["threadGoal"]?["current"] ?? raw["reportedThreadGoal"]?["current"]
-    rewind = raw["rewind"]?["supported"] == true
+    steering = raw["steering"]?.stringValue.flatMap(OrcaSteering.init)
+    accountUsage = raw["accountUsage"]?.boolValue
+    rewindSupported = raw["rewind"]?["supported"]?.boolValue
+    rewindReason = raw["rewind"]?.nonemptyString("reason")
     let floor =
       raw["contextUsage"]?["contextFloor"] ?? raw["threadGoal"]?["contextFloor"]
       ?? raw["reportedThreadGoal"]?["contextFloor"]

@@ -74,7 +74,8 @@ public struct ChatReplyActions: Equatable, Sendable {
 
   /// - Parameter switching: The message is for another Agent. It can't join this Agent's turn.
   init(
-    working: Bool, permissions: OrcaFollowUps?, compacting: Bool, blocked: Bool, switching: Bool = false
+    working: Bool, permissions: OrcaFollowUps?, compacting: Bool, blocked: Bool, switching: Bool = false,
+    prefersQueue: Bool = true
   ) {
     steer = working && !blocked && !compacting && !switching && permissions?.steer == true
     queue = working && !blocked && permissions?.queue == true
@@ -83,7 +84,7 @@ public struct ChatReplyActions: Equatable, Sendable {
     } else if !working {
       primary = .message
     } else {
-      primary = queue ? .queue : steer ? .steer : nil
+      primary = steer && (!queue || !prefersQueue) ? .steer : queue ? .queue : nil
     }
   }
 }
@@ -121,7 +122,7 @@ extension ForcasStore {
     // Observe the first inventory even before its agent and connection are known.
     let inventory = draft.followUps
     guard draft.followUpEpoch == connectionID, draft.followUpAgent == followUpAgent else { return nil }
-    return inventory
+    return inventory?.resolving(runtimeOptions?.steering ?? sessionRuntime?.steering)
   }
 
   func onlyNewerPrompts(_ ids: Set<String>?) -> Bool {
@@ -146,7 +147,7 @@ extension ForcasStore {
       working: isActiveSessionWorking, permissions: followUps, compacting: compacting || typedCompact != nil,
       blocked: waitingForAction || activeDraft.stopping || activeSessionStatus?.stopping == true
         || activeDraft.queue.pause != nil || readOnlyReason != nil,
-      switching: nextAgent != nil)
+      switching: nextAgent != nil, prefersQueue: prefersQueue)
   }
 
   public func canSubmit(_ delivery: OrcaChatDelivery) -> Bool {

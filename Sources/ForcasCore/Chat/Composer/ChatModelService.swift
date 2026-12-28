@@ -146,7 +146,9 @@ actor ChatModelService {
       settings = try await client.call(
         method: "agentSession.options", params: ["sessionId": .string(session)], timeoutSeconds: 7)
       try Task.checkCancellation()
-      guard settings["sessionId"]?.stringValue.map({ $0 == session }) != false else {
+      guard settings["sessionId"]?.stringValue.map({ $0 == session }) != false,
+        context.agent == nil || settings["agent"]?.stringValue.map({ $0 == context.agent }) != false
+      else {
         throw ChatConfigurationError.changed
       }
       if settings["ok"]?.boolValue == false {
@@ -161,9 +163,9 @@ actor ChatModelService {
       context.session == nil || !base.listed || base.models.isEmpty
       || (flags.coherentCatalog && settings["listedModelIds"] == nil)
       || refresh || unresolved
-    guard needsListing, let agent = context.agent, !agent.isEmpty else { return (base, flags) }
-    // A model inventory can take seconds or fail. Session actions are already known.
+    // A model inventory can take seconds or fail. Publish session options exactly once.
     await onOptions?(base)
+    guard needsListing, let agent = context.agent, !agent.isEmpty else { return (base, flags) }
     var query: [String: JSONValue] = ["agent": .string(agent)]
     if let session = context.session {
       query["sessionId"] = .string(session)
@@ -175,17 +177,7 @@ actor ChatModelService {
       query["selectedModel"] = .string(chosen)
     }
     let listed = try await list(query, on: client)
-    var result = listed.objectValue ?? [:]
-    // Catalog and options have different jobs. Even after a relist only session options
-    // can describe this chat's saved or reported selection.
-    for key in [
-      "current", "forkSupport", "conversationCommands", "compactInstructions", "acceptsImages",
-      "fastModeSupport", "contextUsage", "threadGoal", "reportedThreadGoal"
-    ] {
-      result[key] = settings[key]
-    }
-    if let ids = settings["listedModelIds"], !refresh, base.listed { result["listedModelIds"] = ids }
-    return (OrcaModelCatalog(.object(result)), flags)
+    return (OrcaModelCatalog(settings, listing: listed, refresh: refresh || !base.listed), flags)
   }
 
   /// What another Agent could run, in a chat or in a new one. It says nothing about a chat's own settings.
@@ -295,6 +287,8 @@ extension ForcasStore {
     let epoch = connectionID
     let context = chatModelContext
     let asked = draft.contextLedger.epoch
+    let scope = runtimeScope
+    let selection = selectionID
     draft.models.adopt(context.agent)
     let ticket = draft.models.begin(epoch)
     defer { if draft.models.request == ticket { draft.models.loading = false } }
@@ -303,12 +297,15 @@ extension ForcasStore {
         client, epoch: epoch, context: context, model: draft.models.choice?.model, refresh: refresh
       ) { [weak self] options in
         guard let self, !Task.isCancelled, draft === self.activeDraft, self.activeSessionId == session,
-          self.connectionID == epoch, draft.models.request == ticket
+          self.connectionID == epoch, draft.models.request == ticket, self.selectionID == selection,
+          self.currentFence == scope.fence, self.followUpAgent == scope.agent
         else { return }
+        self.acceptRuntimeOptions(options.options, scope: scope)
         draft.models.catalog = options
       }
       guard !Task.isCancelled, draft === activeDraft, activeSessionId == session, epoch == connectionID,
-        draft.models.request == ticket
+        draft.models.request == ticket, selectionID == selection, currentFence == scope.fence,
+        followUpAgent == scope.agent
       else { return }
       draft.models.install(catalog, writable: flags.sendField != nil)
       draft.contextLedger.answer(catalog.options, asked: asked)

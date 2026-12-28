@@ -141,11 +141,20 @@ extension ForcasStore {
           guard page["working"]?.boolValue != true, !isActiveSessionWorking else {
             throw ChatConfigurationError.busy
           }
-        } else if delivery == .steer,
-          compacting || page?["activity"]?["text"]?.stringValue == "Compacting the conversation"
-        {
-          throw ChatConfigurationError.compacting
+        } else if delivery == .steer {
+          guard page?["fence"]?.intValue.map({ $0 == fence }) != false,
+            page?["sessionId"]?.stringValue.map({ $0 == sessionId }) != false,
+            (page?["actionablePromptIds"]?.arrayValue ?? []).isEmpty
+              || onlyNewerPrompts(Set(page?["actionablePromptIds"]?.stringArrayValue ?? []))
+          else { throw ChatConfigurationError.changed }
+          if compacting || page?["activity"]?["text"]?.stringValue == "Compacting the conversation" {
+            throw ChatConfigurationError.compacting
+          }
         }
+      }
+      if delivery == .steer {
+        guard currentFence == fence, followUps?.steer == true, !compacting, draft.queue.pause == nil
+        else { return false }
       }
       try Task.checkCancellation()
       guard allowsChatActions, draft === activeDraft, epoch == connectionID, selection == selectionID,

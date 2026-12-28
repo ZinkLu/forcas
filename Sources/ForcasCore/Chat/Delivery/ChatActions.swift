@@ -109,7 +109,7 @@ extension ForcasStore {
     if card.hasImages && !acceptsImages { return false }
     // A message for another Agent never joins this Agent's turn.
     let isForeign = card.targetAgent.map { $0 != activeSessionStatus?.publishedAgent } == true
-    return !isActiveSessionWorking || (card.steerable && !isForeign && followUps?.steer == true)
+    return !isActiveSessionWorking || (card.steerable && !isForeign && replyActions.steer)
   }
 
   public func editQueued(_ card: OrcaQueueCard, in draft: ChatDraft) {

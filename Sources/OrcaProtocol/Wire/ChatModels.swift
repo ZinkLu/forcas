@@ -70,7 +70,7 @@ public struct OrcaModelCatalog: Sendable, Equatable {
   /// Absent on older hosts. An explicit list supersedes the agent's general capabilities.
   public let conversationCommands: [String]?
   public var canClear: Bool { conversationCommands?.contains("clear") == true }
-  public let forkSupported: Bool
+  public let forkSupported: Bool?
   public var canCompact: Bool { conversationCommands?.contains("compact") == true }
   public let compactInstructions: Bool
   public let models: [OrcaModel]
@@ -84,11 +84,11 @@ public struct OrcaModelCatalog: Sendable, Equatable {
   public let defaulted: Set<String>
   public let savedSpeed: [String: String]
 
-  public init(_ payload: JSONValue) {
+  public init(_ payload: JSONValue, listing: JSONValue? = nil, refresh: Bool = false) {
     options = OrcaComposerOptions(payload)
     acceptsImages = payload["acceptsImages"]?.boolValue
     conversationCommands = payload["conversationCommands"]?.stringArrayValue?.filter(OrcaDisplayText.isToken)
-    forkSupported = payload["forkSupport"] == "supported"
+    forkSupported = payload["forkSupport"].map { $0 == "supported" }
     compactInstructions =
       conversationCommands?.contains("compact") == true && payload["compactInstructions"] == true
     let current = payload["current"]
@@ -107,11 +107,15 @@ public struct OrcaModelCatalog: Sendable, Equatable {
       speed["fastMode"] = String(fast)
     }
     savedSpeed = speed
-    let ids = payload["listedModelIds"]?.stringArrayValue.map(Set.init)
-    loading = payload["listingInProgress"]?.boolValue == true || payload["modelsKnown"]?.boolValue == false
-    listed = !loading && payload["unavailable"] == nil && payload["models"]?.arrayValue != nil
+    // A relist owns only the directory. Session facts always come from options.
+    let directory = listing ?? payload
+    let ids = ((refresh ? nil : payload["listedModelIds"]) ?? directory["listedModelIds"])?.stringArrayValue
+      .map(Set.init)
+    loading =
+      directory["listingInProgress"]?.boolValue == true || directory["modelsKnown"]?.boolValue == false
+    listed = !loading && directory["unavailable"] == nil && directory["models"]?.arrayValue != nil
     var seen = Set<String>()
-    models = (payload["models"]?.arrayValue ?? []).compactMap {
+    models = (directory["models"]?.arrayValue ?? []).compactMap {
       guard let model = OrcaModel($0), ids?.contains(model.id) != false, seen.insert(model.id).inserted
       else { return nil }
       return model

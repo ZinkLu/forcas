@@ -50,12 +50,14 @@ struct SessionChat: View {
     let id: String?
     let agent: String?
     let ready: Bool
+    let fence: Int
   }
 
   private var key: SessionKey {
     .init(
       epoch: session.connectionID, id: session.activeSessionId, agent: session.followUpAgent,
-      ready: runtime && session.chatReady && session.readOnlyReason == nil && session.historyProblem == nil)
+      ready: runtime && session.chatReady && session.readOnlyReason == nil && session.historyProblem == nil,
+      fence: session.chatFence)
   }
 
   private var rows: [ChatRow] {
@@ -627,6 +629,7 @@ extension ForcasStore {
     state.canSteer = canSubmit(.steer)
     state.offersQueue = actions.queue
     state.offersSteer = actions.steer
+    state.primaryDelivery = actions.primary
     return state
   }
 }

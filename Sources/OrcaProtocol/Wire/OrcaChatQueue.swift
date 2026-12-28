@@ -18,10 +18,14 @@ public enum OrcaChatDelivery: String, Sendable {
   }
 }
 
+public enum OrcaSteering: String, Sendable {
+  case queue, inject
+}
+
 public struct OrcaFollowUps: Equatable, Sendable {
   public let fork: Bool
   public let compact: Bool?
-  public let steer: Bool
+  public private(set) var steer: Bool
   public let queue: Bool
   public let images: Bool
   public let capabilities: OrcaModelCapabilities?
@@ -32,7 +36,8 @@ public struct OrcaFollowUps: Equatable, Sendable {
     compact = matching.count == 1 ? matching.first?["capabilities"]?["compact"]?.boolValue : nil
     fork =
       capabilities?.fork == true && matching.count == 1
-      && ["checkpoint", "tip"].contains(matching.first?["capabilities"]?["fork"]?.stringValue)
+      && (["checkpoint", "tip", "portable"].contains(matching.first?["capabilities"]?["fork"]?.stringValue)
+        || matching.first?["capabilities"]?["portableFork"] == true)
     steer =
       agent?.isEmpty == false && matching.count == 1
       && matching.first?["capabilities"]?["steering"]?.stringValue == "inject"
@@ -41,6 +46,12 @@ public struct OrcaFollowUps: Equatable, Sendable {
     images =
       capabilities?.attachments == true && agent?.isEmpty == false && matching.count == 1
       && matching.first?["capabilities"]?["imagePrompts"]?.boolValue == true
+  }
+
+  public func resolving(_ steering: OrcaSteering?) -> Self {
+    var result = self
+    if let steering { result.steer = steering == .inject }
+    return result
   }
 
   /// The Agents that read images, from an `agentSession.agents` answer.
