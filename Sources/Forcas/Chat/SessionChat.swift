@@ -577,8 +577,7 @@ struct SessionComposerDock: View {
     panel.allowsMultipleSelection = true
     panel.allowedContentTypes = [.png, .jpeg]
     panel.prompt = "Attach"
-    // The expanded companion floats above document windows. Never open the panel behind it.
-    panel.level = .modalPanel
+    panel.applyPresentationLevel(.normal)
     panel.begin { [draft] response in
       guard response == .OK else { return }
       let locations = panel.urls

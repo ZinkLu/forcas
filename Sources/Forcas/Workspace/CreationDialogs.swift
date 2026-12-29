@@ -195,8 +195,7 @@ struct AddProjectDialog: View {
     panel.canCreateDirectories = true
     panel.allowsMultipleSelection = false
     panel.prompt = "Choose"
-    // The expanded companion floats above document windows. Never open the panel behind it.
-    panel.level = .modalPanel
+    panel.applyPresentationLevel(.normal)
     panel.begin { reply in
       if reply == .OK, let folder = panel.url { choose(form.shortened(folder.path)) }
     }

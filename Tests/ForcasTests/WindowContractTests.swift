@@ -38,6 +38,51 @@ final class WindowContractTests: XCTestCase {
     XCTAssertEqual(panel.frame, initial)
   }
 
+  func testOnlyFoldedAndStickyPresentationsFloatEvenWhenASpringReverses() throws {
+    let ui = CompanionUI(store: CompanionStore(preferences: WindowPreferences(), preview: .init()))
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui, mediaTime: { 0 }))
+    defer { controller.stop() }
+    let panel = controller.panel
+    func check(_ presentation: IslandPresentation, _ level: NSWindow.Level, line: UInt = #line) {
+      XCTAssertEqual(controller.presentation, presentation, line: line)
+      XCTAssertEqual(panel.level, level, line: line)
+      XCTAssertEqual(panel.isFloatingPanel, presentation != .window, line: line)
+      XCTAssertFalse(panel.hidesOnDeactivate, line: line)
+    }
+
+    check(.window, .normal)
+    panel.alphaValue = 0
+    panel.orderFrontRegardless()
+    ui.toggleMinimal()
+    controller.advanceMotion(at: 1)
+    XCTAssertTrue(ui.store.minimal)
+    check(.window, .normal)
+
+    ui.onMove(.left)
+    ui.onMinimize()
+    check(.notch, .floating)
+    controller.advanceMotion(at: 0.08)
+    XCTAssertTrue(controller.state.sample.transition)
+    ui.onExpand()
+    check(.window, .normal)
+    controller.advanceMotion(at: 1)
+    check(.window, .normal)
+
+    ui.onMinimize()
+    controller.advanceMotion(at: 1)
+    ui.onSticky()
+    check(.sticky, .floating)
+    controller.advanceMotion(at: 1)
+    check(.sticky, .floating)
+    ui.show(.settings)
+    XCTAssertEqual(ui.overlay, .settings)
+    check(.window, .normal)
+    controller.advanceMotion(at: 1)
+    ui.quickJump()
+    XCTAssertEqual(ui.overlay, .quickJump)
+    check(.window, .normal)
+  }
+
   func testColumnsShareTheWidthOfACenteredWindow() {
     let large = CGSize(width: 1120, height: 760)
     for (minimal, files, center) in [
@@ -73,11 +118,15 @@ final class WindowContractTests: XCTestCase {
           ui.onMove(edge)
           ui.onMinimize()
           XCTAssertEqual(controller.presentation, .notch)
+          XCTAssertTrue(controller.panel.isFloatingPanel)
+          XCTAssertEqual(controller.panel.level, .notch(on: try XCTUnwrap(controller.state.sample.pose.host)))
           XCTAssertEqual(controller.notchEdge, edge)
           XCTAssertNil(controller.state.sample.pose.viewport)
           controller.expand(from: (point, display))
           controller.panel.orderOut(nil)
           XCTAssertEqual(controller.presentation, .window)
+          XCTAssertEqual(controller.panel.level, .normal)
+          XCTAssertFalse(controller.panel.isFloatingPanel)
           XCTAssertEqual(ui.companion, layout)
           XCTAssertEqual(controller.state.sample.pose.viewport, CompanionViewport(layout, size: size))
           XCTAssertEqual(preferences.bool(forKey: "companion.minimal"), minimal)

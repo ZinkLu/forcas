@@ -635,7 +635,7 @@ public struct SlotPager: Equatable, Sendable {
 
 **Expand**：以小窗顶边中点为锚打开主窗口，停在同一个会话，带上草稿、第一条可见消息的 ID 和偏移。中间栏的画布接口还没有“滚动到某条消息”的指令，加上之前先停在最新一条。
 
-`⌥Space` 不变，始终开关主窗口。小窗打开时按它等于 Expand。
+`⌥Space` 在主窗口获得焦点时将它收起。主窗口被其他应用或预览窗盖住时，按一次就能将它带回前台。小窗打开时按它等于 Expand。
 
 ### 4.7 动画
 
@@ -820,14 +820,14 @@ extension NSScreen {
 
 | 状态 | 层级 |
 |---|---|
-| 菜单栏 Notch、顶边玻璃 | `statusBar + 1` |
-| 灵动岛，macOS 14 到 26 | `statusBar + 1` |
-| 灵动岛，macOS 27 起，菜单栏没有背景 | 静止 `mainMenu - 1`，悬停时升到 `statusBar + 1` |
-| 左、右、底边 | `.floating`，让 Dock 和通知中心盖住它 |
-| 拖动中、小窗打开 | `statusBar + 1` |
-| 主窗口 | `.floating`，和现在一样 |
+| 主窗口（`.window`），含 Minimal 侧栏、设置、Quick Jump 和顶边吸附预览 | `.normal` |
+| 独立预览窗、非模态打开和保存面板 | `.normal` |
+| 小窗（`.sticky`）、菜单栏下沿或四边的胶囊（`.notch`） | `.floating` |
+| 物理刘海上的胶囊、拖动胶囊时的预览、刘海黑带向小窗过渡时 | `.aboveMenuBar`（`statusBar + 1`） |
 
-**macOS 27 为什么特殊。** 新系统把放不下的状态图标收进外壳旁边的 `<<`，点开后图标会铺到外壳左侧。灵动岛如果一直在最上面，左翼会盖住它们，也抢走点击。[FocusIsland PR 14](https://github.com/zeapsu/FocusIsland/pull/14) 的做法在 27.0.1 上测过，这里照用：
+主窗口、胶囊和小窗共用一个 `IslandPanel`。切换形态时从动画首帧开始同步层级和 `isFloatingPanel`，切回主窗口立即取消悬浮。面板保持 `hidesOnDeactivate = false`，切到其他应用时主窗口可以被覆盖。主窗口拖到顶边时，松手确认吸附才升层。
+
+**macOS 27 的备选方案（尚未启用）。** 新系统把放不下的状态图标收进外壳旁边的 `<<`，点开后图标会铺到外壳左侧。灵动岛如果一直在最上面，左翼会盖住它们，也抢走点击。[FocusIsland PR 14](https://github.com/zeapsu/FocusIsland/pull/14) 在 27.0.1 上测试过以下做法。
 
 - 静止时降到菜单栏下面一层。菜单栏是透明的，灵动岛看起来不变，但展开的图标会画在左翼上面并且能点。
 - 指针进入外壳或右翼时升层。左翼不触发升层，这样去点展开的图标时灵动岛不会挡上来。

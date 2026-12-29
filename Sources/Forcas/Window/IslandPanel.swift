@@ -499,6 +499,17 @@ private final class PointerSensor: NSResponder {
   override func mouseMoved(with event: NSEvent) { report() }
 }
 
+extension NSPanel {
+  /// Setting the floating flag also changes the level. Apply the exact level last so the
+  /// camera housing can sit above the menu bar and ordinary panels stay visible behind other apps.
+  func applyPresentationLevel(_ next: NSWindow.Level) {
+    let floats = next != .normal
+    if isFloatingPanel != floats { isFloatingPanel = floats }
+    if level != next { level = next }
+    if hidesOnDeactivate { hidesOnDeactivate = false }
+  }
+}
+
 @MainActor
 final class IslandPanel: NSPanel {
   var route: ((NSEvent) -> Bool)?
@@ -529,9 +540,7 @@ final class IslandPanel: NSPanel {
     backgroundColor = .clear
     isMovable = false
     isMovableByWindowBackground = false
-    isFloatingPanel = true
-    level = .floating
-    hidesOnDeactivate = false
+    applyPresentationLevel(.normal)
     hasShadow = true
     animationBehavior = .none
     acceptsMouseMovedEvents = true

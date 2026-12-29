@@ -121,8 +121,8 @@ final class PreviewWindow: NSWindow, NSWindowDelegate {
     }
     tabbingMode = .disallowed
     collectionBehavior = [.fullScreenPrimary]
-    // The companion floats. A normal window would open behind it.
-    level = .floating
+    level = .normal
+    hidesOnDeactivate = false
     minSize = Self.minimum
     delegate = self
     let scene = PreviewScene(
@@ -184,17 +184,11 @@ final class PreviewWindow: NSWindow, NSWindowDelegate {
   }
 
   func windowWillEnterFullScreen(_ notification: Notification) {
-    level = .normal
     model.isFullScreen = true
   }
 
-  func windowDidExitFullScreen(_ notification: Notification) { leftFullScreen() }
-  func windowDidFailToEnterFullScreen(_ window: NSWindow) { leftFullScreen() }
-
-  private func leftFullScreen() {
-    level = .floating
-    model.isFullScreen = false
-  }
+  func windowDidExitFullScreen(_ notification: Notification) { model.isFullScreen = false }
+  func windowDidFailToEnterFullScreen(_ window: NSWindow) { model.isFullScreen = false }
 
   /// The menu bar would cover the window's own bar, which comes back at the same edge.
   func window(

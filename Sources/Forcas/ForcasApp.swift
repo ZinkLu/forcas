@@ -184,8 +184,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     if item.action == #selector(moveNotch) {
       item.state = item.title == controller?.notchEdge.title ? .on : .off
     }
-    // In the window there is nothing left to expand.
-    if item.action == #selector(openWindow) { return controller?.expanded != true }
+    if item.action == #selector(openWindow) {
+      return controller?.expanded != true || controller?.isFrontmost != true
+    }
     return true
   }
   @objc private func save() {
