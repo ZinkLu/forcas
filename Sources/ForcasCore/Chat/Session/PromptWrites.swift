@@ -30,7 +30,8 @@ extension ForcasStore {
     switch item.kind {
     case .approval(_, _, let choices, _, _) where isApproval && choices.contains(option):
       guard item.detail.subject.allows(option.id) else { return }
-    case .question(_, let choices, _, _) where !isApproval && choices.contains(option): break
+    case .question(_, let choices, _, _)
+    where !isApproval && !item.detail.grouped && choices.contains(option): break
     default: return
     }
     await writePrompt(item, session: session, action: .choice(option, approval: isApproval, open: open))
@@ -78,6 +79,11 @@ extension ForcasStore {
       }
       fields["optionId"] = .string(option.id)
     case .answers(let answers):
+      guard answers.count <= (followUps?.capabilities?.questionLimit ?? OrcaQuestion.legacyCount) else {
+        promptLocks.remove(key)
+        lastErrorMessage = "Answer this group in Orca."
+        return
+      }
       if followUps?.capabilities?.questionAnswers == true {
         fields["answers"] = .array(answers.map(\.wire))
       } else if let packed = Self.legacyAnswer(answers, grouped: item.detail.grouped) {
@@ -122,6 +128,7 @@ extension ForcasStore {
   }
 
   static func legacyAnswer(_ answers: [OrcaQuestionAnswer], grouped: Bool) -> String? {
+    guard answers.count <= OrcaQuestion.legacyCount else { return nil }
     let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.!~*'()"))
     func encode(_ text: String) -> String { text.addingPercentEncoding(withAllowedCharacters: allowed) ?? "" }
     let packed: String

@@ -136,6 +136,10 @@ public struct BotItem: Equatable, Sendable, Identifiable {
   /// Only a single item's own read has it.
   public let doneMeans: String?
   public let question: BotItemQuestion?
+  let ownerBot: String?
+  let ownerChat: String?
+  let ownerChatGone: Bool
+  let askingChat: String?
   /// The comment the Bot waits on. It can differ from `question`, when a later one left it open.
   public let waitingAsk: String?
   /// What a Waiting item waits on.
@@ -159,6 +163,14 @@ public struct BotItem: Equatable, Sendable, Identifiable {
     description = raw.nonemptyString("description")
     doneMeans = raw.nonemptyString("doneMeans")
     question = raw["question"].flatMap(BotItemQuestion.init(item:))
+    ownerBot = raw["owner"]?.nonemptyString("botId")
+    let chat = raw["chat"]
+    ownerChat = ["home", "chat"].contains(chat?["kind"]?.stringValue) ? chat?.nonemptyString("id") : nil
+    ownerChatGone = chat?["gone"] == true
+    let actor = raw["question"]?["asked"]?["actor"]
+    askingChat =
+      actor?["kind"] == "bot" && actor?.nonemptyString("botId") == ownerBot
+      ? actor?.nonemptyString("chatId") : nil
     waitingAsk = raw.nonemptyString("waitingAsk")
     wait = raw["wait"]?.nonemptyString("text")
     links = raw.entries("links", BotItemLink.init)
@@ -220,6 +232,8 @@ public struct BotItemEvent: Equatable, Sendable, Identifiable {
   public let id: String
   public let kind: Kind
   public let actor: Actor
+  let actorBot: String?
+  let reassignedToBot: Bool
   public let at: Date?
   /// A comment's words, or the note on a status change.
   public let text: String?
@@ -249,6 +263,8 @@ public struct BotItemEvent: Equatable, Sendable, Identifiable {
     self.id = id
     self.kind = kind
     let actor = raw["actor"]
+    actorBot = actor?.nonemptyString("botId")
+    reassignedToBot = kind == .reassigned && data["to"]?["kind"] == "bot"
     switch actor?["kind"]?.stringValue {
     case "bot": self.actor = .bot(chatId: actor?.nonemptyString("chatId"))
     case "owner":
@@ -312,6 +328,39 @@ public struct BotItemDetail: Equatable, Sendable {
   private var comment: BotItemEvent? {
     guard let id = waitingId else { return nil }
     return events.last { $0.id == id } ?? (earlierAsk?.id == id ? earlierAsk : nil)
+  }
+
+  /// Paired clients cannot call bots.items.chatOpenTarget. Use the owner view of
+  /// the same ask, and resolve only chats the Bot still lists as reachable.
+  public struct AnswerTarget: Equatable, Sendable {
+    let bot: String
+    let sibling: String?
+    let owner: String
+    let gone: Bool
+
+    public func session(for botID: String, chats: [OrcaBotChatRow]) -> String? {
+      guard botID == bot else { return nil }
+      for id in [sibling, gone ? nil : owner].compactMap({ $0 }) {
+        guard let row = chats.first(where: { $0.id == id || $0.sessionID == id }) else { return nil }
+        if !row.closed { return row.sessionID }
+      }
+      return chats.first { $0.home && !$0.closed }?.sessionID
+    }
+  }
+
+  public var answerTarget: AnswerTarget? {
+    guard item.status == .needsYou, let bot = item.ownerBot, let owner = item.ownerChat,
+      let id = waitingId, let order = BotItemEvent.order(id)
+    else { return nil }
+    var sibling = item.question?.eventId == id ? item.askingChat : nil
+    if let comment, comment.actorBot == bot, case .bot(let chat) = comment.actor {
+      sibling = chat
+    }
+    if events.contains(where: { $0.reassignedToBot && (BotItemEvent.order($0.id) ?? 0) > order }) {
+      sibling = nil
+    }
+    return AnswerTarget(
+      bot: bot, sibling: sibling == owner ? nil : sibling, owner: owner, gone: item.ownerChatGone)
   }
 
   /// The question to answer now. Only the matching comment may supply missing decisions.

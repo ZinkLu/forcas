@@ -506,6 +506,31 @@ final class SlashCommandTests: XCTestCase {
     XCTAssertNil(messages.first?["body"]?["skills"])
   }
 
+  func testPickedMCPTemplatesBypassConversationControls() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await open(
+      rig, agent: "claude", options: ["conversationCommands": ["compact", "clear"]],
+      commands: [
+        ["name": "compact", "kind": "skill", "mcp": true],
+        ["name": "clear", "kind": "command", "mcp": true]
+      ])
+    for name in ["compact", "clear"] {
+      let draft = store.activeDraft
+      let prompt = try XCTUnwrap(store.composerCommands.first { $0.isMCP && $0.name == name })
+      draft.text = prompt.token + " my request"
+      draft.selectSkill(prompt)
+      await store.submit(draft)
+    }
+    let operations = await calls(rig, "agentSession.conversationCommand")
+    XCTAssertTrue(operations.isEmpty)
+    let messages = await calls(rig, "agentSession.send")
+    XCTAssertEqual(
+      messages.map { $0["body"]?["blocks"]?.arrayValue?.first?["text"]?.stringValue },
+      ["/compact my request", "/clear my request"])
+    XCTAssertTrue(messages.allSatisfy { $0["body"]?["skills"] == nil })
+  }
+
   func testUnclaimedProviderCommandsPassThroughAndUnavailableRowsStayBlocked() async throws {
     let rig = try await Rig()
     defer { rig.stop() }

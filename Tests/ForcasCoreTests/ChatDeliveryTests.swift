@@ -453,6 +453,131 @@ final class ChatDeliveryTests: XCTestCase {
     XCTAssertTrue(draft.text.isEmpty)
   }
 
+  func testReconnectedHostClosesOnlyAbsentSendsAndPreservesEdits() async throws {
+    for outcome in ["absent", "accepted", "edited", "unknown"] {
+      let rig = try await Rig()
+      defer { rig.stop() }
+      let store = try await opened(
+        rig,
+        capabilities: [
+          "agent-session.send-recorded.v1", "agent-session.close-lost-send.v1",
+          "agent-session.send-answers-proof.v1"
+        ])
+      let peer = rig.east.peer
+      let draft = store.activeDraft
+      await peer.on("agentSession.send") { _ in throw OrcaRpcError.closed }
+      await peer.on("agentSession.sendRecorded") { _ in throw OrcaRpcError.closed }
+      await send("Only once", in: store)
+      XCTAssertTrue(draft.awaitingProof)
+      draft.acknowledgeDeliveryWarning()
+      XCTAssertFalse(store.canSubmit(.message))
+      if outcome == "edited" { draft.text = "Keep my edit" }
+      await peer.on("agentSession.sendRecorded") { _ in
+        switch outcome {
+        case "absent": return ["recorded": false, "neverAdmitted": true]
+        case "unknown": return ["recorded": false]
+        default: return ["recorded": true]
+        }
+      }
+      await store.reloadActiveChatHistory(sessionId: "review-chat")
+      try await until {
+        !draft.awaitingProof && (draft.pendingOnHost || draft.lastOperation == nil)
+          || outcome == "unknown" && draft.inconclusiveEpoch == store.connectionID
+      }
+      try await until { await self.calls(rig, "agentSession.sendRecorded").count == 2 }
+      let checks = await calls(rig, "agentSession.sendRecorded")
+      XCTAssertTrue(checks.allSatisfy { $0["closeIfAbsent"] == true })
+      let ids = await sentIDs(rig)
+      XCTAssertEqual(ids.count, 1)
+      XCTAssertEqual(draft.deliveryWarning != nil, outcome == "unknown")
+      XCTAssertEqual(
+        draft.text, outcome == "edited" ? "Keep my edit" : outcome == "accepted" ? "" : "Only once")
+      if outcome == "absent" {
+        XCTAssertNil(draft.lastOperation)
+        await peer.on("agentSession.send") { Self.answer($0, "accepted") }
+        await store.submit(draft)
+        let retried = await sentIDs(rig)
+        XCTAssertEqual(Set(retried).count, 2)
+      }
+    }
+  }
+
+  func testLimitHeldForbidsSendNowUntilHostRepublishes() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await composer(rig, custom: false)
+    func publish(_ held: Bool) throws -> OrcaQueueCard {
+      let row: JSONValue = [
+        "messageId": "held", "position": 1, "state": "waiting", "limitHeld": .bool(held),
+        "body": ["kind": "message", "role": "user", "blocks": [["type": "text", "text": "Queued"]]]
+      ]
+      store.updateQueue(["queuedMessages": .array([row])], submissions: .null)
+      return try XCTUnwrap(store.activeDraft.queue.cards.first)
+    }
+    let card = try publish(true)
+    XCTAssertFalse(store.canSendNow(card))
+    XCTAssertNotNil(store.usageLimitNotice)
+    await store.sendQueued(card, in: store.activeDraft)
+    let writes = await calls(rig, "agentSession.queuedMessageSend")
+    XCTAssertTrue(writes.isEmpty)
+    XCTAssertTrue(store.canSendNow(try publish(false)))
+    XCTAssertNil(store.usageLimitNotice)
+    let status = OrcaSessionStatus.parse([
+      "sessionId": "review-chat",
+      "usageLimitContinue": [
+        "turnItemId": "turn", "resetsAt": 1000, "continueAt": 2000, "state": "scheduled"
+      ]
+    ])
+    XCTAssertEqual(status?.usageLimitContinue?.date, Date(timeIntervalSince1970: 2))
+    let detail = OrcaChatDetail([
+      "kind": "status", "usageLimitTurnItemId": "turn",
+      "failure": ["kind": "usageLimitReached", "usageLimit": ["resetsAt": 1000]]
+    ])
+    XCTAssertEqual(detail.usageLimit?.date, Date(timeIntervalSince1970: 1))
+  }
+
+  func testQuestionGroupsAreSentOnceOnlyWhenSupported() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    let store = try await opened(rig)
+    let draft = store.activeDraft
+    let peer = rig.east.peer
+    await peer.on("agentSession.respondToQuestion") { params in
+      [
+        "ok": true,
+        "value": ["itemId": params?["itemId"] ?? "", "revision": 2, "resolution": ["state": "resolved"]]
+      ]
+    }
+    for count in [4, 5, 8, 9, 64, 65] {
+      let asks: [JSONValue] = (0..<count).map { index in
+        ["id": .string("q\(index)"), "question": "Pick", "options": [["id": "a", "label": "A"]]]
+      }
+      let item = try XCTUnwrap(
+        OrcaChatItem.parse([
+          "itemId": .string("ask\(count)"), "sequence": 1, "revision": 1,
+          "body": ["kind": "question", "questions": .array(asks), "resolution": ["state": "pending"]]
+        ]))
+      let answers = item.detail.questions.map { OrcaQuestionAnswer(questionID: $0.id, optionIDs: ["a"]) }
+      store.chatItems = [item]
+      store.updatePresentedRows()
+      draft.followUpEpoch = store.connectionID
+      draft.followUpAgent = store.followUpAgent
+      for version in ["1.4.323", "1.4.324"] {
+        let flags = OrcaModelCapabilities(status: [
+          "capabilities": ["agent-session.question-answers.v1"], "appVersion": .string(version)
+        ])
+        draft.followUps = OrcaFollowUps(agent: store.followUpAgent, inventory: nil, capabilities: flags)
+        XCTAssertEqual(store.canAnswer(item), count <= flags.questionLimit)
+        if version == "1.4.324" || count > 4 { await store.answer(item, answers: answers) }
+      }
+    }
+    let writes = await calls(rig, "agentSession.respondToQuestion")
+    XCTAssertEqual(writes.map { $0["answers"]?.arrayValue?.count }, [4, 5, 8, 9, 64])
+    XCTAssertEqual(OrcaModelCapabilities(status: ["appVersion": "1.4.325"]).questionLimit, 4)
+    XCTAssertEqual(
+      OrcaModelCapabilities(status: ["capabilities": ["agent-session.question-answers.v1"]]).questionLimit, 4)
+  }
+
   func testOrcaIsAskedOnceAboutALostAnswer() async throws {
     for isRecorded in [true, false] {
       let rig = try await Rig()
@@ -468,6 +593,7 @@ final class ChatDeliveryTests: XCTestCase {
       XCTAssertEqual(questions.count, 1)
       XCTAssertEqual(questions.first?["sessionId"], "review-chat")
       XCTAssertEqual(questions.first?["clientMessageId"]?.stringValue, sent.first)
+      XCTAssertNil(questions.first?["closeIfAbsent"])
       XCTAssertEqual(draft.text, isRecorded ? "" : "Only once")
       XCTAssertEqual(draft.deliveryWarning == nil, isRecorded)
       XCTAssertTrue(store.submissionProblems.isEmpty)

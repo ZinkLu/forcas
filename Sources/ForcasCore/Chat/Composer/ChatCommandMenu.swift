@@ -79,9 +79,9 @@ struct ChatCommandMenu {
     guard !controls.isEmpty else { return reported }
     // Keep the host's wording and flags on a collision. A namesake skill is still a separate pick.
     let names = Set(controls.map { $0.row.name })
-    let others = reported.filter { $0.category != .command || !names.contains($0.name) }
+    let others = reported.filter { $0.isMCP || $0.category != .command || !names.contains($0.name) }
     let rows = controls.map { control in
-      let original = reported.first { $0.category == .command && $0.name == control.row.name }
+      let original = reported.first { !$0.isMCP && $0.category == .command && $0.name == control.row.name }
       return original?.described(by: control.row.description, hint: control.row.argumentHint) ?? control.row
     }
     let split = others.first == OrcaComposerCatalog.resume ? 1 : 0
@@ -95,6 +95,7 @@ struct ChatCommandMenu {
     let name = word.dropFirst().lowercased()
     let command = reported.first { $0.category == .command && $0.token == word }
     if let reason = command?.unavailableReason { return .unavailable(reason) }
+    if command?.isMCP == true { return .message(text) }
     if let control = controls.first(where: { $0.row.token == word || ($0.row.name == name && command == nil) }
     ) {
       if let reason = control.row.unavailableReason { return .unavailable(reason) }

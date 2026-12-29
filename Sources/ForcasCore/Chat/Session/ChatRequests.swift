@@ -70,6 +70,7 @@ extension ForcasStore {
 
   public func canAnswer(_ item: OrcaChatItem) -> Bool {
     canTargetPrompt(item) && item.annotation != .needsOrca
+      && item.detail.questions.count <= (followUps?.capabilities?.questionLimit ?? OrcaQuestion.legacyCount)
   }
 
   func canTargetPrompt(_ item: OrcaChatItem) -> Bool {

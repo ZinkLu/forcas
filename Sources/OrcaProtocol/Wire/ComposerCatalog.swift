@@ -8,6 +8,8 @@ public struct OrcaScannedSkill: Equatable, Sendable {
   let description: String?
   let path: String
   let scope: Scope
+  let sourceID: String?
+  let copies: [String]
 
   init?(_ raw: JSONValue, roots: [String]) {
     guard let file = raw.nonemptyString("skillFilePath") else { return nil }
@@ -17,6 +19,11 @@ public struct OrcaScannedSkill: Equatable, Sendable {
     } else {
       path = file
     }
+    // A full scan groups byte-identical installations. Their paths are aliases for
+    // matching a session skill, not additional commands in the menu.
+    let aliases = raw["copies"]?.arrayValue ?? []
+    copies = aliases.compactMap { $0.nonemptyString("skillFilePath") }
+    sourceID = raw.nonemptyString("id") ?? aliases.compactMap { $0.nonemptyString("id") }.sorted().first
     switch raw["sourceKind"]?.stringValue {
     case "repo": scope = .repo
     case "home": scope = .home
@@ -28,7 +35,8 @@ public struct OrcaScannedSkill: Equatable, Sendable {
     // Claude runs a plugin's skill by its folder, under the plugin's name.
     let named = raw.nonemptyString("pluginName").flatMap { plugin in folder.map { plugin + ":" + $0 } }
     guard
-      let name = [named, raw["name"]?.stringValue, folder].lazy.compactMap({ $0 })
+      let name = [raw.nonemptyString("invocationName"), named, raw["name"]?.stringValue, folder].lazy
+        .compactMap({ $0 })
         .first(where: OrcaDisplayText.isToken)
     else { return nil }
     self.name = name
@@ -69,7 +77,9 @@ public struct OrcaComposerCatalog: Equatable, Sendable {
   public init(
     agent: String?, reported: [OrcaComposerCommand], scanned: [OrcaScannedSkill] = [], resumes: Bool = false
   ) {
-    let commands = reported.filter { $0.category == .command && !(resumes && OrcaResumeText.isName($0.name)) }
+    let commands = reported.filter {
+      $0.category == .command && ($0.isMCP || !resumes || !OrcaResumeText.isName($0.name))
+    }
     let skills = Self.skills(
       agent: agent, reported: reported.filter { $0.category == .skill }, scanned: scanned,
       unclassified: commands.filter(\.isUnclassified))
@@ -79,7 +89,8 @@ public struct OrcaComposerCatalog: Equatable, Sendable {
     let kept = commands.filter { !(shared && $0.isUnclassified && skillNames.contains($0.name)) }
     let commandNames = Set(kept.map(\.name))
     entries =
-      (resumes ? [Self.resume] : []) + kept + skills.filter { !(shared && commandNames.contains($0.name)) }
+      (resumes ? [Self.resume] : []) + kept
+      + skills.filter { $0.isMCP || !(shared && commandNames.contains($0.name)) }
   }
 
   private static func skills(
@@ -95,7 +106,10 @@ public struct OrcaComposerCatalog: Equatable, Sendable {
       skill.name.hasPrefix(prefix) ? skill.name : prefix + skill.name
     }
     let byName = Dictionary(files.map { (name($0), $0) }, uniquingKeysWith: { first, _ in first })
-    let byPath = Dictionary(files.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+    var byPath: [String: OrcaScannedSkill] = [:]
+    for file in files.reversed() {
+      for path in [file.path] + file.copies { byPath[path] = file }
+    }
     let hints = Dictionary(unclassified.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
     var rows: [(row: OrcaComposerCommand, scope: OrcaScannedSkill.Scope)] = reported.map { skill in
       let file = skill.path.flatMap { byPath[$0] } ?? (skill.path == nil ? byName[skill.name] : nil)
@@ -112,7 +126,7 @@ public struct OrcaComposerCatalog: Equatable, Sendable {
           OrcaComposerCommand(
             .skill, name: name, description: file.description ?? hint?.description, token: sigil + name,
             argumentHint: hint?.argumentHint, isMCP: hint?.isMCP == true,
-            unavailableReason: hint?.unavailableReason), file.scope
+            unavailableReason: hint?.unavailableReason, sourceID: file.sourceID), file.scope
         ))
     }
     return rows.enumerated().sorted { left, right in
@@ -197,7 +211,7 @@ extension OrcaComposerCommand {
       category, name: name, description: description ?? text, path: path, token: token,
       argumentHint: argumentHint ?? hint,
       isBuiltin: isBuiltin, isUnclassified: isUnclassified, isMCP: isMCP,
-      unavailableReason: unavailableReason)
+      unavailableReason: unavailableReason, sourceID: sourceID)
   }
 }
 

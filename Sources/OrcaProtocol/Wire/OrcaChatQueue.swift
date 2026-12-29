@@ -63,6 +63,26 @@ public struct OrcaFollowUps: Equatable, Sendable {
   }
 }
 
+/// Absolute times are milliseconds. A scheduled continuation can differ from the provider reset.
+public struct OrcaUsageLimit: Equatable, Sendable {
+  public let turnItemID: String?
+  public let date: Date?
+  public let scheduled: Bool
+
+  init?(_ status: JSONValue) {
+    guard let turn = status.nonemptyString("turnItemId") else { return nil }
+    turnItemID = turn
+    scheduled = status["state"] == "scheduled"
+    date = status.date("continueAt") ?? status.date("resetsAt")
+  }
+
+  init(failure: JSONValue) {
+    turnItemID = failure.nonemptyString("usageLimitTurnItemId")
+    date = failure["failure"]?["usageLimit"]?.date("resetsAt")
+    scheduled = false
+  }
+}
+
 public struct OrcaQueueCard: Sendable, Equatable, Identifiable {
   public enum State: String, Sendable { case waiting, returned, dispatched, withdrawn }
   public let id: String
@@ -76,6 +96,7 @@ public struct OrcaQueueCard: Sendable, Equatable, Identifiable {
       && (isPersonal || waitingAgentMail)
   }
   private let held: Bool
+  public let limitHeld: Bool
   public let steering: Bool
   public let fromAgent: Bool
   public let waitingAgentMail: Bool
@@ -159,7 +180,8 @@ public struct OrcaQueueCard: Sendable, Equatable, Identifiable {
     } else {
       editText = nil
     }
-    held = value["limitHeld"] == true || value["queuePaused"] == true
+    limitHeld = value["limitHeld"] == true
+    held = limitHeld || value["queuePaused"] == true
     steering = value["steers"]?.boolValue == true && !fromAgent
   }
 }

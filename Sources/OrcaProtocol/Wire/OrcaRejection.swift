@@ -53,6 +53,8 @@ public struct OrcaRejection: Equatable, Sendable {
       self.init(reason: "Antigravity couldn’t reach Google to verify your sign-in.", advice: again)
     case "accountSwitchInProgress":
       self.init(reason: "The agent’s account is changing on this host.", advice: later)
+    case "usageLimitReached":
+      self.init(reason: "Usage limit reached.", advice: "Wait for the limit to reset or switch Agents.")
     case "queueFull":
       self.init(reason: "The chat queue is full.", advice: later)
     case "conversationOpenElsewhere":

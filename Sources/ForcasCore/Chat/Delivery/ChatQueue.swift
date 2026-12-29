@@ -151,6 +151,23 @@ extension ForcasStore {
       })
   }
 
+  /// A staged provider can take the next message. A held card keeps its own destination
+  /// until the host republishes the queue.
+  public var usageLimitNotice: String? {
+    guard !isActiveSessionWorking, nextAgent == nil else { return nil }
+    let held = activeDraft.queue.cards.contains { $0.limitHeld && $0.state == .waiting }
+    let status = activeSessionStatus?.usageLimitContinue
+    let cut = chatItems.last { $0.detail.usageLimit != nil || $0.detail.chatSwitch != nil }?.detail.usageLimit
+    let matched =
+      cut?.turnItemID != nil && cut?.turnItemID == chatItems.last(where: { $0.detail.lifecycle != nil })?.id
+    let when = status?.date ?? (held || matched ? cut?.date : nil)
+    guard held || (when.map { $0 > Date() } == true) else { return nil }
+    let message = held ? "Queue paused at usage limit." : "Usage limit reached."
+    guard let when, when > Date() else { return message }
+    let time = when.formatted(date: .abbreviated, time: .shortened)
+    return message + (status?.scheduled == true ? " Resumes at " : " Resets at ") + time + "."
+  }
+
   public var replyActions: ChatReplyActions {
     ChatReplyActions(
       working: isActiveSessionWorking, permissions: followUps, compacting: compacting || typedCompact != nil,

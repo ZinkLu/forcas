@@ -103,7 +103,24 @@ struct ItemDetail: View {
 
   private func openOrca(_ item: BotItem) { ui.openItem(item.number, of: bot.id) }
 
+  private func answerSession(_ page: BotItemPageView) -> String? {
+    let session = source.session
+    guard session.selectedBotId == bot.id else { return nil }
+    return page.answerTarget?.session(for: bot.id, chats: session.activeBotChats)
+  }
+
   @ViewBuilder private func question(_ page: BotItemPageView) -> some View {
+    if let chat = answerSession(page), chat != source.session.activeSessionId {
+      Button("Go to chat") {
+        Task {
+          guard store.drawerBot?.source.id == source.id, store.drawerBot?.bot.id == bot.id,
+            items.openItem(of: bot.id) == uid, let current = items.page(of: uid),
+            current.question?.eventId == page.question?.eventId, answerSession(current) == chat
+          else { return }
+          await store.select(.bot(source: source.id, bot: bot.id, chat: chat))
+        }
+      }.buttonStyle(ChatActionStyle(.compact)).padding(.horizontal, 8)
+    }
     if let question = page.question {
       ItemQuestionForm(
         question: question, context: page.questionContext, status: status(of: question),

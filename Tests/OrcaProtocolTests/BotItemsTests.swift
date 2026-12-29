@@ -6,6 +6,46 @@ final class BotItemsTests: XCTestCase {
   private typealias Decision = BotItemQuestion.Decision
   private typealias Reply = BotItemQuestion.Reply
 
+  func testAnswerTargetFollowsTheAskingChatThenOwnerThenHome() throws {
+    func row(_ id: String, closed: Bool = false) -> OrcaBotChatRow {
+      OrcaBotChatRow(
+        id: id, title: nil, lastActivityAt: 0, lastAsked: nil, lastSaid: nil,
+        home: id == "home", closed: closed, liveSessionID: id + "-live")
+    }
+    let item: JSONValue = [
+      "uid": "u1", "number": 12, "title": "Ship", "status": "needs_you",
+      "owner": ["botId": "bot"], "chat": ["id": "old", "kind": "chat", "wasHome": true],
+      "question": [
+        "eventId": "e41", "text": "Ship?",
+        "asked": [
+          "actor": [
+            "kind": "bot", "botId": "bot", "chatId": "ask"
+          ]
+        ]
+      ]
+    ]
+    let target = try XCTUnwrap(BotItemDetail(["item": item, "events": []])?.answerTarget)
+    let chats = [row("home"), row("old"), row("ask")]
+    XCTAssertNil(target.session(for: "other", chats: chats))
+    XCTAssertNil(target.session(for: "bot", chats: [row("home")]))
+    XCTAssertEqual(target.session(for: "bot", chats: chats), "ask-live")
+    XCTAssertEqual(target.session(for: "bot", chats: [row("ask", closed: true), row("old")]), "old-live")
+    XCTAssertEqual(
+      target.session(
+        for: "bot",
+        chats: [
+          row("ask", closed: true), row("old", closed: true), row("home")
+        ]), "home-live")
+    let reassigned = try XCTUnwrap(
+      BotItemDetail([
+        "item": item,
+        "events": [
+          ["id": "e42", "kind": "reassigned", "data": ["to": ["kind": "bot"]]]
+        ]
+      ])?.answerTarget)
+    XCTAssertEqual(reassigned.session(for: "bot", chats: chats), "old-live")
+  }
+
   private var waiting: JSONValue {
     [
       "uid": "u1", "number": 12, "title": "Ship the scroll fix", "status": "needs_you",
