@@ -11,9 +11,9 @@ struct ContextActions: View {
 
   static let width: CGFloat = 176
 
-  static func height(for target: CompanionTarget) -> CGFloat {
+  static func height(for target: CompanionTarget, canRename: Bool = false) -> CGFloat {
     16 + 28 + (target.mode == .projects ? 32 : 0) + (target.isLeaf ? 40 : 0)
-      + (target.botHeader == target ? 72 : 0)
+      + (target.botHeader == target ? 72 : 0) + (canRename ? 32 : 0)
   }
 
   private var parent: CompanionTarget {
@@ -44,6 +44,10 @@ struct ContextActions: View {
       case .term: ContextRow(title: "New Terminal", icon: "plus", isMain: true) { ui.create(parent) }
       }
       if target.isLeaf {
+        if let item = ui.store.renameItem(for: target) {
+          ContextRow(title: "Rename…", icon: "pencil") { ui.show(.rename(RenameForm(item))) }
+            .disabled(ui.store.busy)
+        }
         PanelRule(width: 1)
         ContextRow(
           title: target.isTerminal ? "Close Terminal" : "Close Chat", icon: "x-close", isDestructive: true

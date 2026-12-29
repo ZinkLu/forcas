@@ -116,7 +116,7 @@ public struct OrcaBotListSnapshot: Equatable, Sendable {
 
 public struct OrcaBotChatRow: Identifiable, Equatable, Sendable {
   public let id: String
-  public let title: String?
+  public var title: String?
   public let lastActivityAt: Double
   public let lastAsked: String?
   public let lastSaid: String?
@@ -181,7 +181,7 @@ public struct OrcaBotChatRow: Identifiable, Equatable, Sendable {
     guard let id = (value["chatId"] ?? value["id"])?.stringValue?.nonEmpty else { return nil }
     let live = value["live"]?.stringValue
     return OrcaBotChatRow(
-      id: id, title: value["title"]?.stringValue,
+      id: id, title: value.nonemptyString("conversationName") ?? value["title"]?.stringValue,
       lastActivityAt: value["lastActiveAt"]?.doubleValue ?? value["lastActivityAt"]?.doubleValue ?? 0,
       lastAsked: value["lastAsked"]?.stringValue, lastSaid: value["lastSaid"]?.stringValue,
       home: value["origin"] == "home" || value["home"] == true,
@@ -247,7 +247,7 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
   public let toolName: String?
   public let toolInput: String?
   public let lastAssistantMessage: String?
-  public let conversationName: String?
+  public var conversationName: String?
   public let awaitsApprovalTool: String?
   public let awaitsApprovalInput: String?
   public let awaitsQuestionText: String?

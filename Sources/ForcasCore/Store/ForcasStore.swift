@@ -943,11 +943,36 @@ public final class ForcasStore: ObservableObject {
     let outcome = roster.applyStatusFrame(
       frame, outline: outline, drivesSidebar: drivesSidebar,
       active: chatReady ? activeSessionId.map { ($0, currentFence) } : nil)
+    updateNavigationNames(outcome.conversationNames)
     runtimeChanged(from: previous)
     if outcome.removedSessions {
       if !outcome.affectedBotIDs.isEmpty { scheduleBotRefresh(ids: outcome.affectedBotIDs) }
       if drivesSidebar { scheduleCatalogRefresh(metadata: false) }
     }
+  }
+
+  /// Treat the confirmed write like a name push, including on a Unix-only connection.
+  func applyConversationNames(_ names: [String: String]) {
+    for (id, name) in names where sessionStatuses[id] != nil && sessionStatuses[id]?.conversationName != name
+    {
+      sessionStatuses[id]?.conversationName = name
+    }
+    outline.applyConversationNames(names)
+    updateNavigationNames(names)
+  }
+
+  private func updateNavigationNames(_ names: [String: String]) {
+    guard !names.isEmpty else { return }
+    let chats = WorkspaceTitles.applying(names, to: activeBotChats)
+    if chats != activeBotChats { activeBotChats = chats }
+    var updated = navigation
+    updated.currentTabs = WorkspaceTitles.applying(names, to: navigation.currentTabs)
+    updated.catalog?.applyConversationNames(names)
+    if let previous = navigation.catalog, updated.catalog != previous {
+      outline.rememberSummaryNames(names, in: previous)
+      scheduleCatalogRefresh(metadata: false)
+    }
+    if navigation != updated { navigation = updated }
   }
 
   private func handleClientEventFrame(_ frame: OrcaRpcStreamFrame) {

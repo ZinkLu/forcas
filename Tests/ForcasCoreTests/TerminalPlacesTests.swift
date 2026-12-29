@@ -39,6 +39,150 @@ final class TerminalPlacesTests: XCTestCase {
     XCTAssertEqual(terminals(shown.bots), [rig.east.botTerminal("luna")])
   }
 
+  func testProjectTerminalRenameWinsOverCommandsAndLiveTabResetRestoresThem() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    try await rig.start()
+    let app = rig.app
+    let peer = rig.east.peer
+    let row = rig.east.target(.pane("t:leaf"))
+    let tty = terminal("edit", in: "main", ["tabId": "t", "leafId": "leaf"])
+    let fields: [String: JSONValue] = [
+      "id": "t::leaf", "type": "terminal", "parentTabId": "t", "leafId": "leaf",
+      "terminal": "edit", "title": "vim", "customTitle": "Original"
+    ]
+    await peer.on("session.tabs.list") { _ in ["worktree": "main", "tabs": [.object(fields)]] }
+    await peer.on("terminal.inspectProcess") { _ in
+      ["process": ["foregroundProcess": "vim", "runningWork": "running"]]
+    }
+    await peer.on("terminal.rename") { params in
+      ["rename": ["handle": "edit", "tabId": "t", "title": params?["title"] ?? false]]
+    }
+    try await list(tty, on: rig)
+    await app.loadChildren(rig.east.tree)
+    await app.select(row)
+    XCTAssertEqual(app.selected?.title, "Original")
+    XCTAssertEqual(app.selected?.icon, .asset("pencil"))
+    let item = try XCTUnwrap(app.renameItem(for: row))
+    let problem = await app.rename(item, to: "Build logs")
+    XCTAssertNil(problem)
+    XCTAssertEqual(app.session.navigation.terminalTab?.title, "Build logs")
+    XCTAssertEqual(app.selected?.title, "Build logs")
+    XCTAssertEqual(app.selected?.icon, .asset("pencil"))
+    let method = "session.tabs.subscribe"
+    try await until { await peer.subscribedMethods.contains(method) }
+    await peer.emit(
+      method: method,
+      result: [
+        "type": "updated", "worktree": "main",
+        "tabs": [.object(fields.merging(["customTitle": .null]) { $1 })]
+      ])
+    try await until { app.selected?.title == "vim" }
+    XCTAssertEqual(app.selected?.icon, .asset("pencil"))
+    XCTAssertEqual(app.selection, row)
+    await peer.on("session.tabs.list") { _ in ["worktree": "main", "tabs": []] }
+    await app.loadChildren(rig.east.tree)
+    XCTAssertEqual(app.selected?.title, "vim")
+  }
+
+  func testHandleOnlyTerminalKeepsConfirmedTitleOnReloadAndReselection() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    try await rig.start()
+    let app = rig.app
+    let row = rig.east.target(.handle("tty"))
+    await rig.east.peer.on("terminal.rename") { params in
+      ["rename": ["handle": "tty", "tabId": nil, "title": params?["title"] ?? false]]
+    }
+    let item = try XCTUnwrap(app.renameItem(for: row))
+    let saved = await app.rename(item, to: "Runner")
+    XCTAssertNil(saved)
+    XCTAssertEqual(app.snapshot.row(row)?.title, "Runner")
+    await app.loadChildren(rig.east.tree)
+    await app.select(row)
+    XCTAssertEqual(app.selected?.title, "Runner")
+    await app.select(rig.west.session)
+    await app.select(row)
+    XCTAssertEqual(app.selected?.title, "Runner")
+    let reset = await app.rename(item, to: "")
+    XCTAssertNil(reset)
+    XCTAssertEqual(app.selected?.title, "app")
+  }
+
+  func testBotTerminalTitleSurvivesInventoryAndClearsBackToDirectory() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    try await rig.start()
+    let app = rig.app
+    let row = rig.east.botTerminal("shell-bot")
+    let tty = terminal(
+      "shell-bot", in: "folder:home",
+      [
+        "tabId": "t", "leafId": "l", "title": "Pinned", "worktreePath": "/srv/tools"
+      ])
+    await rig.east.peer.on("session.tabs.list") { _ in
+      [
+        "worktree": "folder:home",
+        "tabs": [
+          [
+            "type": "terminal", "terminal": "shell-bot", "parentTabId": "t", "leafId": "l",
+            "title": "Pinned", "customTitle": "Pinned"
+          ]
+        ]
+      ]
+    }
+    await rig.east.peer.on("terminal.rename") { params in
+      ["rename": ["handle": "shell-bot", "tabId": "t", "title": params?["title"] ?? false]]
+    }
+    try await list(tty, on: rig)
+    await app.select(row)
+    let item = try XCTUnwrap(app.renameItem(for: row))
+    XCTAssertEqual(item.title, "Pinned")
+    XCTAssertTrue(item.accepts("   "))
+    let problem = await app.rename(item, to: "Dev shell")
+    XCTAssertNil(problem)
+    try await list(tty, on: rig)
+    XCTAssertEqual(app.selected?.title, "Dev shell")
+    let reset = await app.rename(item, to: " \n")
+    XCTAssertNil(reset)
+    XCTAssertEqual(app.selected?.title, "tools")
+    XCTAssertEqual(app.selected?.icon, .asset("terminal"))
+    XCTAssertEqual(app.group?.header.title, "East bot")
+    await rig.east.peer.on("terminal.rename") { _ in throw OrcaRpcError.timeout }
+    let failed = await app.rename(item, to: "Not saved")
+    XCTAssertNotNil(failed)
+    XCTAssertEqual(app.selected?.title, "tools")
+  }
+
+  func testManualTerminalTitleDoesNotChangeOSCActivityOrIcon() throws {
+    var tty = try XCTUnwrap(OrcaTerminal(terminal("edit", in: "main")))
+    let target = CompanionTarget.terminal(host: "test", handle: tty.id)
+    var live = TerminalLiveState()
+    live.setTitle("vim", source: .osc)
+    live.startCommand("vim main.swift")
+    func row() -> CompanionRow {
+      live.row(target, terminal: tty, inspection: nil, agent: nil, worktree: "/srv/project")
+    }
+    tty.customTitle = "Notes"
+    XCTAssertEqual(row().title, "Notes")
+    XCTAssertEqual(row().icon, .asset("pencil"))
+    live.setTitle("git", source: .osc)
+    live.startCommand("git status")
+    XCTAssertEqual(row().title, "Notes")
+    XCTAssertEqual(row().icon, .asset("branch"))
+    tty.customTitle = nil
+    XCTAssertEqual(row().title, "git")
+    live.prompt()
+    XCTAssertEqual(row().title, "project")
+
+    let ssh = try XCTUnwrap(OrcaTerminal(terminal("ssh", in: "main", ["title": "vim", "customTitle": "vim"])))
+    let remote = TerminalLiveState().row(
+      target, terminal: ssh, inspection: nil, agent: nil, worktree: nil, sshAlias: "server")
+    XCTAssertEqual(remote.title, "vim")
+    XCTAssertEqual(remote.icon, .asset("terminal"))
+    XCTAssertEqual(remote.activity, .idle)
+  }
+
   func testDeletingABotClosesItsSelectedTerminalWithoutClosingOtherWorkspaces() async throws {
     let rig = try await Rig()
     defer { rig.stop() }

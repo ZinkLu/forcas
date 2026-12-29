@@ -136,6 +136,7 @@ public final class BotRoster {
   public struct StatusFrameOutcome: Sendable, Equatable {
     public let removedSessions: Bool
     public let affectedBotIDs: [String]
+    public internal(set) var conversationNames: [String: String] = [:]
   }
 
   @discardableResult
@@ -165,17 +166,28 @@ public final class BotRoster {
 
     switch type {
     case "snapshot":
-      guard let sessions = result["sessions"]?.arrayValue else {
-        return .init(removedSessions: false, affectedBotIDs: [])
-      }
-      var next: [String: OrcaSessionStatus] = [:]
-      for raw in sessions {
-        if let parsed = OrcaSessionStatus.parse(raw) {
-          next[parsed.sessionId] = stale(parsed) ? sessionStatuses[parsed.sessionId] : parsed
+      // Orca publishes naming changes as separate snapshots with sessions: []. Only a
+      // nonempty baseline or explicit "removed" frame can retire existing statuses.
+      var next = sessionStatuses
+      if let sessions = result["sessions"]?.arrayValue, !sessions.isEmpty {
+        next = [:]
+        for raw in sessions {
+          if let parsed = OrcaSessionStatus.parse(raw) {
+            next[parsed.sessionId] = stale(parsed) ? sessionStatuses[parsed.sessionId] : parsed
+          }
         }
       }
+      var names: [String: String] = [:]
+      for entry in result["conversationNames"]?.arrayValue ?? [] {
+        guard let id = entry["sessionId"]?.stringValue, !id.isEmpty,
+          let name = entry["conversationName"]?.stringValue.flatMap(CompanionRPC.chatName)
+        else { continue }
+        names[id] = name
+        if next[id] != nil { next[id]?.conversationName = name }
+      }
       if sessionStatuses != next { sessionStatuses = next }
-      return .init(removedSessions: false, affectedBotIDs: [])
+      outline.applyConversationNames(names)
+      return .init(removedSessions: false, affectedBotIDs: [], conversationNames: names)
 
     case "status":
       if let raw = result["session"], let parsed = OrcaSessionStatus.parse(raw),
@@ -259,6 +271,7 @@ public final class BotRoster {
     {
       detail.publishedAgent = next[sid]?.publishedAgent
       detail.stagedPick = next[sid]?.stagedPick
+      detail.conversationName = next[sid]?.conversationName ?? detail.conversationName
       next[sid] = detail
     }
     if sessionStatuses != next { sessionStatuses = next }

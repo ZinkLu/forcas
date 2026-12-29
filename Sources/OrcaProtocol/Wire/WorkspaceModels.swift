@@ -45,7 +45,7 @@ public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
   public let path: String?
   public let branch: String?
   public let isFolder: Bool
-  public let sessions: [OrcaBotChatRow]
+  public fileprivate(set) var sessions: [OrcaBotChatRow]
 
   /// Freshly created or sleeping native chats may have a tab without a worktree.ps agent row.
   /// Ignore terminal tabs and reject replies for another worktree or execution host.
@@ -65,7 +65,7 @@ public struct OrcaWorkspace: Identifiable, Equatable, Sendable {
       else { return nil }
       let tabAgent = tab.agentIdentifier()
       return OrcaBotChatRow(
-        id: session, title: tab["title"]?.stringValue?.nonEmpty ?? tabAgent,
+        id: session, title: tab.nonemptyString("conversationName") ?? tab.nonemptyString("title") ?? tabAgent,
         lastActivityAt: tab["unreadAt"]?.doubleValue ?? tab["chatStatus"]?["updatedAt"]?.doubleValue ?? 0,
         lastAsked: nil, lastSaid: nil, home: false, closed: false,
         agent: tabAgent, unread: tab["unread"] == true,
@@ -161,7 +161,7 @@ public enum OrcaProjectIcon: Equatable, Sendable {
 public struct OrcaProject: Identifiable, Equatable, Sendable {
   public let id: String
   public let name: String
-  public let workspaces: [OrcaWorkspace]
+  public fileprivate(set) var workspaces: [OrcaWorkspace]
   public let icon: OrcaProjectIcon?
   public let badgeColor: String?
   public let iconID: String?
@@ -171,8 +171,8 @@ public struct OrcaProject: Identifiable, Equatable, Sendable {
 }
 
 public struct WorkspaceCatalog: Equatable, Sendable {
-  public let projects: [OrcaProject]
-  public let workspaces: [OrcaWorkspace]
+  public private(set) var projects: [OrcaProject]
+  public private(set) var workspaces: [OrcaWorkspace]
   public let truncated: Bool
 
   public init(projects result: JSONValue?, processes: JSONValue, repositories: JSONValue? = nil) {
@@ -243,6 +243,29 @@ public struct WorkspaceCatalog: Equatable, Sendable {
       $0.isFolder && $0.id.host == bot.hostId && ($0.id.worktree == id || $0.id.worktree == "folder:\(id)")
     }
   }
+
+  /// The flat index and the grouped project index must agree even before the next worktree.ps.
+  public mutating func applyConversationNames(_ names: [String: String]) {
+    guard !names.isEmpty else { return }
+    var changed: [OrcaWorkspace.Key: OrcaWorkspace] = [:]
+    for (index, tree) in workspaces.enumerated() where tree.id.host == "local" {
+      var updated = tree
+      for (offset, row) in tree.sessions.enumerated() {
+        guard let name = names[row.sessionID], name != row.title else { continue }
+        updated.sessions[offset].title = name
+      }
+      if updated != tree {
+        workspaces[index] = updated
+        changed[tree.id] = updated
+      }
+    }
+    guard !changed.isEmpty else { return }
+    for (index, project) in projects.enumerated() {
+      for (offset, tree) in project.workspaces.enumerated() {
+        if let updated = changed[tree.id] { projects[index].workspaces[offset] = updated }
+      }
+    }
+  }
 }
 
 public struct OrcaTerminal: Identifiable, Equatable, Sendable {
@@ -258,6 +281,14 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
   }
   public let workspace: OrcaWorkspace.Key
   public private(set) var title: String
+  /// Only an explicit tab label is allowed to override live OSC or foreground command titles.
+  public var customTitle: String? {
+    didSet { knowsCustomTitle = true }
+  }
+  /// An explicit reset and a handle-only listing that omits this field are different.
+  public private(set) var knowsCustomTitle: Bool
+  /// A change to this label in terminal.list can signal a rename, but it can also be an OSC title.
+  public let tabTitle: String?
   public let agentIdentity: String?
   public private(set) var currentDirectory: String?
   public let worktreePath: String?
@@ -286,7 +317,10 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
     leafID = place("leafId", 1)
     ptyID = raw["ptyId"]?.stringValue?.nonEmpty
     incarnation = raw["incarnationId"]?.stringValue?.nonEmpty ?? ptyID
-    title = raw["paneTitle"]?.stringValue?.nonEmpty ?? raw["title"]?.stringValue?.nonEmpty ?? "Terminal"
+    tabTitle = raw.nonemptyString("title")
+    title = raw.nonemptyString("paneTitle") ?? tabTitle ?? "Terminal"
+    customTitle = raw["customTitle"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
+    knowsCustomTitle = raw["customTitle"] != nil
     agentIdentity = raw["agentIdentity"]?.stringValue ?? raw["agentIdentity"]?["agent"]?.stringValue
     worktreePath = raw["worktreePath"]?.stringValue?.nonEmpty
     unverifiable = raw["verdict"] == "unverifiable"
@@ -313,6 +347,14 @@ public struct OrcaTerminal: Identifiable, Equatable, Sendable {
     id == other.id && workspace == other.workspace && ptyID != nil && ptyID == other.ptyID
       && incarnation != nil && incarnation == other.incarnation
       && (paneKey == nil || other.paneKey == nil || paneKey == other.paneKey)
+  }
+
+  /// A manual title belongs to the tab, including its other panes, but never to an
+  /// orphan that happens to have started in that pane.
+  public func sharesTab(with other: Self) -> Bool {
+    if id == other.id { return isSameProcess(as: other) }
+    return !orphaned && !other.orphaned && workspace == other.workspace && tabID != nil
+      && tabID == other.tabID
   }
 }
 

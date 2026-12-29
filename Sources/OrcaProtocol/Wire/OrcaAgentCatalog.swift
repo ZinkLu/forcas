@@ -33,7 +33,9 @@ public enum OrcaAgentCatalog {
       let rowAgent = entry.agentIdentifier()
       rows[id] = .init(
         sessionId: id, workspaceId: workspace, agent: rowAgent ?? "",
-        status: status, conversationName: entry["title"]?.stringValue?.nonEmpty, updatedAt: stamp,
+        status: status,
+        conversationName: entry.nonemptyString("conversationName") ?? entry.nonemptyString("title"),
+        updatedAt: stamp,
         publishedAgent: rowAgent)
     }
     return rows

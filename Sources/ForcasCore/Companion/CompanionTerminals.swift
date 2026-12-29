@@ -49,7 +49,16 @@ extension CompanionStore {
     guard let next = await raw, inventoryTickets[item.id] == ticket, epoch == item.session.connectionID,
       !Task.isCancelled
     else { return }
-    let instances = next.filter(\.connected)
+    var instances = next.filter(\.connected)
+    let known = Dictionary(uniqueKeysWithValues: (inventory(item.id, epoch: epoch) ?? []).map { ($0.id, $0) })
+    var changedTitles: [OrcaWorkspace.Key: [OrcaTerminal]] = [:]
+    for (index, tty) in instances.enumerated() where !tty.knowsCustomTitle {
+      let prior = known[tty.id].flatMap { tty.isSameProcess(as: $0) ? $0 : nil }
+      if let prior, prior.knowsCustomTitle { instances[index].customTitle = prior.customTitle }
+      if tty.tabTitle != prior?.tabTitle, item.session.navigation.routeIssue(for: tty.workspace) == nil {
+        changedTitles[tty.workspace, default: []].append(tty)
+      }
+    }
     if item.isLocal {
       let restored = sshLinks.restore(instances, runtime: item.session.localRuntimeID)
       for tty in instances {
@@ -79,6 +88,11 @@ extension CompanionStore {
     rebuild()
     reconcileRoute()
     guard visible else { return }
+    if !changedTitles.isEmpty {
+      await refreshTerminalTitles(changedTitles, on: item, client: client, ticket: ticket, epoch: epoch)
+      guard inventoryTickets[item.id] == ticket, epoch == item.session.connectionID, !Task.isCancelled
+      else { return }
+    }
     let selected = source?.id == item.id ? shownTerminal : nil
     let visibleRows = instances.filter { tty in
       selected?.isSameProcess(as: tty) == true || (!minimal && isOnPage(tty, of: item.id))
@@ -114,6 +128,60 @@ extension CompanionStore {
       }
     }
     if changed { rebuild() }
+  }
+
+  /// terminal.list combines manual and automatic titles. Ask for the distinction only
+  /// where the reported tab title changed, including terminals outside the active project.
+  private func refreshTerminalTitles(
+    _ changes: [OrcaWorkspace.Key: [OrcaTerminal]], on item: WorkspaceSource,
+    client: any OrcaUnaryRpcTransport, ticket: UUID, epoch: UUID
+  ) async {
+    await withTaskGroup(of: (OrcaWorkspace.Key, OrcaTabSnapshot?).self) { tasks in
+      var remaining = changes.keys.makeIterator()
+      func enqueue(_ key: OrcaWorkspace.Key) {
+        tasks.addTask {
+          let result = try? await client.call(
+            method: "session.tabs.list", params: ["worktree": .string(key.worktree)], timeoutSeconds: 5)
+          return (key, result.flatMap { OrcaTabSnapshot($0, in: key) })
+        }
+      }
+      for _ in 0..<3 { if let key = remaining.next() { enqueue(key) } }
+      for await (key, snapshot) in tasks {
+        guard inventoryTickets[item.id] == ticket, epoch == item.session.connectionID, !Task.isCancelled
+        else {
+          tasks.cancelAll()
+          return
+        }
+        if let next = remaining.next() { enqueue(next) }
+        guard let snapshot else { continue }
+        for tty in changes[key] ?? [] {
+          guard let tab = snapshot.surface(for: tty) else { continue }
+          let title = tab["customTitle"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+          setTerminalTitle(title?.isEmpty == false ? title : nil, for: tty, on: item.id)
+        }
+      }
+    }
+    rebuild()
+  }
+
+  func setTerminalTitle(_ title: String?, for tty: OrcaTerminal, on sourceID: String) {
+    guard let store = source(sourceID)?.session else { return }
+    for (index, process) in (inventories[sourceID] ?? []).enumerated() where process.sharesTab(with: tty) {
+      inventories[sourceID]?[index].customTitle = title
+    }
+    if var tabs = store.outline.tabs[tty.workspace] {
+      for index in tabs.indices { tabs[index].setCustomTitle(title, for: tty) }
+      if tabs != store.outline.tabs[tty.workspace] {
+        store.outline.install(
+          tabs, tree: tty.workspace, issue: store.outline.issues[.worktree(tty.workspace)])
+      }
+    }
+    if store.navigation.worktreeID == tty.workspace {
+      var updated = store.navigation
+      for index in updated.currentTabs.indices { updated.currentTabs[index].setCustomTitle(title, for: tty) }
+      updated.terminalTab?.setCustomTitle(title, for: tty)
+      if updated != store.navigation { store.navigation = updated }
+    }
   }
 
   /// Inspect uninspected live terminals under a newly expanded or hovered sidebar group.

@@ -1,6 +1,11 @@
 import Foundation
 import OrcaProtocol
 
+private extension OrcaTerminal {
+  /// Without paneTitle, terminal.list can report the user's label in place of a command.
+  var shellTitle: String? { title == customTitle ? nil : title }
+}
+
 /// In-band shell facts belong to one PTY incarnation. Host observations supplement shells
 /// without markers and OSC 133 C events which omit the command (including Orca's wrapper).
 public struct TerminalLiveState: Equatable, Sendable {
@@ -88,7 +93,7 @@ public struct TerminalLiveState: Equatable, Sendable {
     }
     let remoteSignal =
       isRemoteSSH && effectiveInspection == nil
-      ? CommandIcons.remoteTitleSignal(title ?? terminal.title) : nil
+      ? CommandIcons.remoteTitleSignal(title ?? terminal.shellTitle) : nil
     let titleCommand: String?
     let titleIdle: Bool
     let titleDirectory: String?
@@ -144,7 +149,7 @@ public struct TerminalLiveState: Equatable, Sendable {
   ) -> CompanionRow {
     let signal =
       CommandIcons.remoteTitleSignal(title, sshAlias: alias)
-      ?? CommandIcons.remoteTitleSignal(terminal.title, sshAlias: alias)
+      ?? CommandIcons.remoteTitleSignal(terminal.shellTitle, sshAlias: alias)
     var titleCommand: String?
     var titleDirectory: String?
     var muxPrompt = false
@@ -179,7 +184,9 @@ public struct TerminalLiveState: Equatable, Sendable {
     let icon = running && known == "terminal" ? (process.flatMap(CommandIcons.utility) ?? "code-2") : known
     let directory = observation?.directory ?? remoteDirectory ?? titleDirectory ?? lastDirectory
     return CompanionRow(
-      id, title: process.flatMap(CommandIcons.executable) ?? CommandIcons.folder(directory) ?? alias,
+      id,
+      title: terminal.customTitle ?? process.flatMap(CommandIcons.executable) ?? CommandIcons.folder(
+        directory) ?? alias,
       icon: .asset(icon), activity: running ? .working : .idle, agent: CommandIcons.agent(icon))
   }
 

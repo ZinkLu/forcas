@@ -188,8 +188,10 @@ extension CompanionStore {
         // agentIdentity, do not resurrect the stale tab-level agent.
         let tabAgent =
           (tty.agentIdentity != nil && current != nil && current?.agentIdentity == nil) ? nil : tab.agent
+        var displayed = current ?? tty
+        if tty.knowsCustomTitle { displayed.customTitle = tty.customTitle }
         return terminalRow(
-          route, tty: current ?? tty, source: source.id, agent: tabAgent, worktree: tree.workspace.path)
+          route, tty: displayed, source: source.id, agent: tabAgent, worktree: tree.workspace.path)
       }
       return nil
     }

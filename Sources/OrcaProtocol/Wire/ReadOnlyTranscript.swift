@@ -13,7 +13,7 @@ extension OrcaWorkspace {
         seen.insert(session).inserted
       else { return nil }
       let rowAgent = row.agentIdentifier()
-      let name = row["title"]?.stringValue ?? rowAgent
+      let name = row.nonemptyString("conversationName") ?? row.nonemptyString("title") ?? rowAgent
       return OrcaBotChatRow(
         id: session, title: name, lastActivityAt: row["updatedAt"]?.doubleValue ?? 0,
         lastAsked: nil, lastSaid: nil, home: false, closed: false,

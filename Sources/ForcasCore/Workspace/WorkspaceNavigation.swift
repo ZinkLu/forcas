@@ -116,7 +116,7 @@ extension ForcasStore {
     if navigation.catalog == nil { navigation.loading = true }
     defer { if request == catalogRequest && navigation.loading { navigation.loading = false } }
     do {
-      let (index, names, repos, catalog) = try await Self.readCatalog(
+      let (index, names, repos, received) = try await Self.readCatalog(
         client, index: catalogIndex, projects: projectMetadata, repos: repoMetadata, metadata: metadata,
         previous: navigation.catalog)
       guard request == catalogRequest, !Task.isCancelled else { return }
@@ -124,10 +124,11 @@ extension ForcasStore {
       catalogIndex = index
       projectMetadata = names
       repoMetadata = repos
-      if catalog.truncated, navigation.catalog != nil {
+      if received.truncated, navigation.catalog != nil {
         navigation.error = "Some worktrees were omitted by Orca."
         return
       }
+      let catalog = outline.mergingNames(received)
       outline.expireKeptTabs()
       if navigation.catalog != catalog {
         if drivesSidebar {

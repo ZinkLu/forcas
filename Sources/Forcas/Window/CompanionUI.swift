@@ -24,6 +24,7 @@ enum CompanionOverlay: Equatable {
   /// Nil edits the picture on the New Bot form.
   case botAvatar(ManagedBot?)
   case deleteBot(ManagedBot)
+  case rename(RenameForm)
   case addProject
   case settings
   case context(CompanionTarget, CGPoint)
@@ -51,7 +52,7 @@ enum CompanionOverlay: Equatable {
 
   var requiresFullWindow: Bool {
     switch self {
-    case .subscriptions, .quickJump, .addBot, .botAvatar, .deleteBot, .addProject, .settings: true
+    case .subscriptions, .quickJump, .addBot, .botAvatar, .deleteBot, .rename, .addProject, .settings: true
     default: false
     }
   }
@@ -161,6 +162,9 @@ final class CompanionUI: ObservableObject {
       // Return works from the start, also when SwiftUI keeps the view of the dialog that was just closed.
       if overlay == .addBot || overlay == .addProject {
         onConfirm = { [weak self] in self?.submitDialog() }
+      }
+      if case .rename(let form) = overlay {
+        onConfirm = { [weak self] in self?.saveRename(form) }
       }
       onOverlayChange(oldValue, overlay)
     }
@@ -322,6 +326,7 @@ final class CompanionUI: ObservableObject {
   }
 
   func show(_ proposed: CompanionOverlay?, from opener: CGRect? = nil) {
+    if case .rename(let form) = overlay, form.saving { return }
     let next = proposed == nil && overlay == .botAvatar(nil) ? .addBot : proposed
     // Clearing a rail panel normally drops an untouched form. Its picker still needs that form.
     let botDraft = next == .botAvatar(nil) ? drafts[.add(.bots)] : nil

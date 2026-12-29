@@ -241,7 +241,7 @@ struct OverlayHost: View {
     case .chatMenu: return .init(width: max(8, right - ChatMenu.width), height: top)
     case .quickJump: return .init(width: max(8, (size.width - 528) / 2), height: 96)
     case .context(let target, let point):
-      let height = ContextActions.height(for: target)
+      let height = ContextActions.height(for: target, canRename: store.renameItem(for: target) != nil)
       return .init(
         width: max(8, min(point.x, size.width - 8 - ContextActions.width)),
         height: max(topInset + 8, min(point.y, size.height - 8 - height)))
@@ -273,7 +273,7 @@ struct OverlayHost: View {
         let limit = containerSize == nil ? 348 : max(120, size.height - top - 64)
         SessionList(ui: ui, group: group, maxListHeight: limit)
       }
-    case .settings, .addBot, .botAvatar, .deleteBot, .addProject, .discard, .discardAndQuit:
+    case .settings, .addBot, .botAvatar, .deleteBot, .rename, .addProject, .discard, .discardAndQuit:
       Group {
         switch value {
         case .settings: PreferencesSheet(ui: ui, store: store, primary: store.primary)
@@ -288,6 +288,7 @@ struct OverlayHost: View {
             BotAvatarDialog(ui: ui, form: form)
           }
         case .deleteBot(let bot): DeleteBotDialog(ui: ui, store: store, bot: bot)
+        case .rename(let form): RenameDialog(ui: ui, form: form)
         case .addProject:
           if let form = ui.newProject { AddProjectDialog(ui: ui, store: store, form: form) }
         default: DiscardChanges(ui: ui)

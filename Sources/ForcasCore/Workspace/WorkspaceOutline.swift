@@ -21,6 +21,8 @@ public final class WorkspaceOutline: ObservableObject {
   private var tickets: [Node: UUID] = [:]
   /// Trees whose tabs were listed before a paired host dropped.
   private var keptTabs = Set<OrcaWorkspace.Key>()
+  private var listNames = PendingChatNames()
+  private var summaryNames = PendingChatNames()
 
   @discardableResult
   public func toggle(_ node: Node) -> Bool {
@@ -67,16 +69,71 @@ public final class WorkspaceOutline: ObservableObject {
     if issues[node] != text { issues[node] = text }
   }
 
+  /// A name can arrive without a status or a tab. Never use it to establish membership.
+  func applyConversationNames(_ names: [String: String]) {
+    guard !names.isEmpty else { return }
+    for (bot, rows) in chats {
+      let updated = WorkspaceTitles.applying(names, to: rows)
+      if updated != rows {
+        listNames.remember(names, in: rows)
+        chats[bot] = updated
+      }
+    }
+    for (tree, rows) in tabs where tree.host == "local" {
+      let updated = WorkspaceTitles.applying(names, to: rows)
+      if updated != rows {
+        listNames.remember(names, in: rows.compactMap(\.chat))
+        tabs[tree] = updated
+      }
+    }
+  }
+
+  func rememberSummaryNames(_ names: [String: String], in catalog: WorkspaceCatalog) {
+    for tree in catalog.workspaces where tree.id.host == "local" && !tree.isFolder {
+      summaryNames.remember(names, in: tree.sessions)
+      if tabs[tree.id] == nil { listNames.remember(names, in: tree.sessions) }
+    }
+  }
+
+  func mergingNames(_ catalog: WorkspaceCatalog) -> WorkspaceCatalog {
+    guard !summaryNames.isEmpty else { return catalog }
+    var updated = catalog
+    let summaries = catalog.workspaces.lazy.filter { $0.id.host == "local" && !$0.isFolder }
+    updated.applyConversationNames(summaryNames.corrections(for: summaries.flatMap(\.sessions)))
+    return updated
+  }
+
+  func mergingNames(_ tabs: [OrcaWorkspaceTab]) -> [OrcaWorkspaceTab] {
+    guard !listNames.isEmpty else { return tabs }
+    return WorkspaceTitles.applying(listNames.corrections(for: tabs.compactMap(\.chat)), to: tabs)
+  }
+
+  fileprivate func mergingNames(_ rows: [OrcaBotChatRow]) -> [OrcaBotChatRow] {
+    guard !listNames.isEmpty else { return rows }
+    return WorkspaceTitles.applying(listNames.corrections(for: rows), to: rows)
+  }
+
   /// A newer worktree index supersedes inactive tab snapshots only when
-  /// membership changes. Keep a just-closed tab out of stale ps replies.
+  /// membership changes. Update names in place so a rename never reopens a closed tab.
   func expireTabs(previous: WorkspaceCatalog?, next: WorkspaceCatalog, active: OrcaWorkspace.Key?) {
     guard let previous, !tabs.isEmpty else { return }
-    let prior = Dictionary(
-      uniqueKeysWithValues: previous.workspaces.map { ($0.id, Set($0.sessions.map(\.id))) })
+    let prior = Dictionary(uniqueKeysWithValues: previous.workspaces.map { ($0.id, $0.sessions) })
     for tree in next.workspaces where tree.id != active && tabs[tree.id] != nil {
-      guard prior[tree.id] != Set(tree.sessions.map(\.id)) else { continue }
-      tabs[tree.id] = nil
-      setIssue(nil, for: .worktree(tree.id))
+      guard let old = prior[tree.id], Set(old.map(\.id)) == Set(tree.sessions.map(\.id)) else {
+        tabs[tree.id] = nil
+        setIssue(nil, for: .worktree(tree.id))
+        continue
+      }
+      let before = Dictionary(uniqueKeysWithValues: old.map { ($0.id, $0.title ?? "") })
+      var changes: [String: String] = [:]
+      for row in tree.sessions where row.title != before[row.id] { changes[row.id] = row.title }
+      if !changes.isEmpty, let rows = tabs[tree.id] {
+        let updated = WorkspaceTitles.applying(changes, to: rows)
+        if rows != updated {
+          listNames.remember(changes, in: rows.compactMap(\.chat))
+          tabs[tree.id] = updated
+        }
+      }
     }
   }
 
@@ -105,6 +162,8 @@ public final class WorkspaceOutline: ObservableObject {
   /// A paired host that dropped keeps its last known rows until it answers again.
   func invalidate(reset: Bool = false, keepingRows: Bool = false) {
     tickets.removeAll()
+    listNames = PendingChatNames()
+    summaryNames = PendingChatNames()
     keptTabs = keepingRows ? Set(tabs.keys) : []
     if !keepingRows {
       if !tabs.isEmpty { tabs = [:] }
@@ -132,16 +191,17 @@ extension ForcasStore {
       })
     else { return nil }
     guard let client = transport, let request = outline.begin(node, replacing: replacing) else { return nil }
-    let rows = try? await OrcaSidebarIndex.readBotChats(bot, on: client)
+    let reply = try? await OrcaSidebarIndex.readBotChats(bot, on: client)
     guard outline.complete(node, ticket: request),
       bots.contains(where: {
         $0.id == bot.id && $0.hostId == bot.hostId && $0.folderWorkspaceId == bot.folderWorkspaceId
       })
     else { return nil }
-    guard let rows else {
+    guard let reply else {
       outline.setIssue("Couldn’t load chats", for: node)
       return nil
     }
+    let rows = outline.mergingNames(reply)
     outline.install(rows, botID: bot.id)
     if selectedBotId == bot.id, navigation.sidebar == .bots, activeBotChats != rows {
       let current = activeBotChats.first { $0.sessionID == activeSessionId }
@@ -180,11 +240,12 @@ extension ForcasStore {
       outline.setIssue(result.issue, for: node)
       return false
     }
-    outline.install(result.rows, tree: tree.id, issue: result.issue)
+    let rows = outline.mergingNames(result.rows)
+    outline.install(rows, tree: tree.id, issue: result.issue)
     if navigation.sidebar == .projects, navigation.worktreeID == tree.id {
-      if navigation.currentTabs != result.rows { navigation.currentTabs = result.rows }
+      if navigation.currentTabs != rows { navigation.currentTabs = rows }
       if navigation.sessionIssue != result.issue { navigation.sessionIssue = result.issue }
-      reconcileSelection(in: result.rows, complete: result.issue == nil)
+      reconcileSelection(in: rows, complete: result.issue == nil)
     }
     return true
   }

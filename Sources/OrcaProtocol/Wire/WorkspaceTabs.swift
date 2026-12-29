@@ -17,8 +17,9 @@ public struct OrcaWorkspaceTab: Identifiable, Equatable, Sendable {
   }
 
   public let id: Key
-  public let content: Content
-  public let title: String
+  public private(set) var content: Content
+  private let label: String
+  public var title: String { terminal?.customTitle ?? label }
   public let agent: String?
   public let isActive: Bool
   /// The colours Orca draws this terminal with, in the mode Orca uses now.
@@ -27,7 +28,7 @@ public struct OrcaWorkspaceTab: Identifiable, Equatable, Sendable {
   public init(chat: OrcaBotChatRow, active: Bool = false) {
     id = .chat(chat.id)
     content = .chat(chat)
-    title = Self.title(chat.displayTitle, fallback: chat.agent ?? "Chat", excluding: [chat.id])
+    label = Self.title(chat.displayTitle, fallback: chat.agent ?? "Chat", excluding: [chat.id])
     agent = chat.agent
     isActive = active
     palette = nil
@@ -39,7 +40,7 @@ public struct OrcaWorkspaceTab: Identifiable, Equatable, Sendable {
   ) {
     id = key
     content = .terminal(terminal)
-    title = Self.title(
+    self.label = Self.title(
       label ?? terminal?.title ?? "", fallback: agent?.capitalized ?? "Terminal",
       excluding: identifiers)
     self.agent = agent
@@ -67,6 +68,12 @@ public struct OrcaWorkspaceTab: Identifiable, Equatable, Sendable {
     if case .terminal = content { return true }
     return false
   }
+
+  public mutating func setCustomTitle(_ title: String?, for process: OrcaTerminal) {
+    guard var tty = terminal, tty.sharesTab(with: process) else { return }
+    tty.customTitle = title
+    content = .terminal(tty)
+  }
 }
 
 /// A partial inventory can still describe terminals, but cannot establish chat identity.
@@ -82,6 +89,19 @@ public struct OrcaTabSnapshot: Sendable {
     else { return nil }
     self.tabs = tabs
     agentSessionsUnverifiable = raw["agentSessionsUnverifiable"] == true
+  }
+
+  /// Match a terminal even when its workspace is not open, as in a Bot folder.
+  public func surface(for tty: OrcaTerminal) -> JSONValue? {
+    tabs.first { tab in
+      guard tab["type"] == "terminal", tab["status"] != "pending-handle", OrcaSidebarIndex.isOpen(tab),
+        (tab["ptyId"]?.stringValue ?? tty.ptyID) == tty.ptyID,
+        (tab["incarnationId"]?.stringValue ?? tty.incarnation) == tty.incarnation
+      else { return false }
+      if let handle = tab.nonemptyString("terminal") { return handle == tty.id }
+      return !tty.orphaned && tty.paneKey != nil && tab.nonemptyString("parentTabId") == tty.tabID
+        && tab.nonemptyString("leafId") == tty.leafID
+    }
   }
 }
 
@@ -169,7 +189,7 @@ extension OrcaWorkspace {
       let row =
         handle.flatMap { processes[$0]?.count == 1 ? processes[$0]?.first : nil }
         ?? pane.flatMap { panes[$0] }
-      let process: OrcaTerminal?
+      var process: OrcaTerminal?
       if let row, handle == nil || handle == row.id,
         pane == nil || row.paneKey == nil || pane == row.paneKey,
         (surface?["ptyId"]?.stringValue ?? row.ptyID) == row.ptyID,
@@ -177,12 +197,16 @@ extension OrcaWorkspace {
         surface?["status"]?.stringValue != "pending-handle"
       {
         process = row
+        if let surface {
+          process?.customTitle =
+            surface["customTitle"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
+        }
         handles.insert(row.id)
       } else {
         process = nil
       }
       let title =
-        surface?["customTitle"]?.stringValue?.nonEmpty
+        (process == nil ? surface?["customTitle"]?.stringValue?.nonEmpty : nil)
         ?? surface?["title"]?.stringValue?.nonEmpty
         ?? agent?["title"]?.stringValue?.nonEmpty
       // `launchAgent` is historical tab-creation metadata that stays set after a TUI agent exits.

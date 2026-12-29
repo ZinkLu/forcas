@@ -40,8 +40,15 @@ extension CompanionStore {
         guard tree.acceptsTabSnapshot(raw) else { continue }
         let terminals =
           inventory(id, epoch: epoch) ?? store.navigation.currentTabs.compactMap(\.terminal)
-        let rows = tree.tabs(snapshot: raw, agents: nil, terminals: terminals)
+        let rows = store.outline.mergingNames(tree.tabs(snapshot: raw, agents: nil, terminals: terminals))
         if rows != store.navigation.currentTabs || store.outline.tabs[key] != rows {
+          // Keep the last observed label (including a reset) if a later list only has a PTY handle.
+          let reported = Dictionary(uniqueKeysWithValues: rows.compactMap(\.terminal).map { ($0.id, $0) })
+          for (index, tty) in (inventories[id] ?? []).enumerated() where tty.workspace == key {
+            if let tab = reported[tty.id], tab.knowsCustomTitle, tty.isSameProcess(as: tab) {
+              inventories[id]?[index].customTitle = tab.customTitle
+            }
+          }
           store.outline.install(rows, tree: key)
           store.navigation.currentTabs = rows
           store.navigation.sessionIssue = nil

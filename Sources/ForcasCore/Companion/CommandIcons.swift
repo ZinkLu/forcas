@@ -586,6 +586,7 @@ public enum CommandIcons {
     _ terminal: OrcaTerminal, process: String? = nil, cwd: String? = nil, worktree: String? = nil,
     includeWorktreePath: Bool = true
   ) -> String {
+    if let title = terminal.customTitle { return title }
     if let command = process ?? terminal.command, let name = executable(command) { return name }
     return folder(cwd) ?? folder(terminal.currentDirectory) ?? folder(promptDirectory(terminal.title))
       ?? (includeWorktreePath ? folder(terminal.worktreePath) : nil) ?? folder(worktree) ?? "Terminal"
