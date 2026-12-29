@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from "react";
 import s from "./ActivityStack.module.css";
-import type { Entry, Timeline } from "./activity";
+import { type Entry, isLinkedEntry, stepTime, type Timeline } from "./activity";
 import { post, store } from "./bridge";
 import { Diff } from "./Diff";
 import { fold } from "./fold";
@@ -76,7 +76,7 @@ export function StripBody({ strip, base }: { strip: Timeline; base: number }) {
           <span
             key={x.id}
             className={s.step}
-            data-linked={(!!x.row && !x.folded) || undefined}
+            data-linked={isLinkedEntry(x) || undefined}
             data-step={x.id}
             data-state={x.state}
             data-enter={i + hidden >= base || undefined}
@@ -141,7 +141,7 @@ function Output({ text, failed }: { text: string; failed?: boolean }) {
 }
 
 // elyx: blocks/activity-stack.elyx#activityThoughtOpen, #activityTasks, #activityEditOpen
-function Detail({ body, failed }: { body: Body; failed?: boolean }) {
+export function Detail({ body, failed }: { body: Body; failed?: boolean }) {
   switch (body.type) {
     case "output":
       return <Output text={body.text} failed={failed} />;
@@ -174,11 +174,10 @@ function Detail({ body, failed }: { body: Body; failed?: boolean }) {
 /** One step. A failed command shows its output at once, everything else waits for a click. */
 export const Event = memo(function Event({ x, ms }: { x: Step; ms?: number }) {
   const key = `step:${x.id}`,
-    failed = x.state === "failed",
-    note = x.body?.type === "text";
+    failed = x.state === "failed";
   const [chosen, setOpen] = useState<boolean | undefined>(() => store.isOpen(key) || undefined);
   const open = chosen ?? (failed && x.body?.type === "output");
-  const can = !note && !!(x.body || x.more || x.images?.length);
+  const can = !!(x.body || x.more || x.images?.length);
   const missing = open && !!x.more && !x.body;
   useEffect(() => {
     if (missing) post({ action: "detail", itemId: x.id });
@@ -206,27 +205,25 @@ export const Event = memo(function Event({ x, ms }: { x: Step; ms?: number }) {
         )}
       </span>
       <div>
-        {!note && (
-          <button
-            type="button"
-            className={`${s.line} chrome`}
-            disabled={!can && !x.agentId}
-            aria-expanded={can ? open : undefined}
-            onClick={toggle}
-          >
-            <span className={s.now}>
-              <span>{x.verb}</span>
-              {x.target && (x.kind === "thought" ? <em>{x.target}</em> : <code>{x.target}</code>)}
-            </span>
-            <span className={s.result}>
-              {x.add !== undefined && <small className={s.add}>+{x.add}</small>}
-              {x.del !== undefined && <small className={s.del}>−{x.del}</small>}
-              {ms === undefined ? x.detail && <small>{x.detail}</small> : <Clock ms={ms} />}
-              {(can || x.agentId) && <Glyph name="chevron-right" tone="ink-tertiary" />}
-            </span>
-          </button>
-        )}
-        {x.body && (open || note) && <Detail body={x.body} failed={failed} />}
+        <button
+          type="button"
+          className={`${s.line} chrome`}
+          disabled={!can && !x.agentId}
+          aria-expanded={can ? open : undefined}
+          onClick={toggle}
+        >
+          <span className={s.now}>
+            <span>{x.verb}</span>
+            {x.target && (x.kind === "thought" ? <em>{x.target}</em> : <code>{x.target}</code>)}
+          </span>
+          <span className={s.result}>
+            {x.add !== undefined && <small className={s.add}>+{x.add}</small>}
+            {x.del !== undefined && <small className={s.del}>−{x.del}</small>}
+            {ms === undefined ? x.detail && <small>{x.detail}</small> : <Clock ms={ms} />}
+            {(can || x.agentId) && <Glyph name="chevron-right" tone="ink-tertiary" />}
+          </span>
+        </button>
+        {x.body && open && <Detail body={x.body} failed={failed} />}
         {open && !!x.images?.length && (
           <div className={s.pictures}>
             <Images images={x.images} />
@@ -249,11 +246,12 @@ export const Event = memo(function Event({ x, ms }: { x: Step; ms?: number }) {
 // elyx: blocks/activity-stack.elyx#activityStackOpen, #activityEvent, #activityThought, #activityEdit, #activityNote
 /** Its own memo, so a toggle never walks the rows again.
  *  The first screen mounts at once, the rest after the slide. */
-export const Events = memo(function Events({ steps, ms = 0, all }: { steps: Step[]; ms?: number; all: boolean }) {
+export const Events = memo(function Events({ strip, all }: { strip: Strip; all: boolean }) {
+  const { steps } = strip;
   return (
     <div className={s.rows}>
       {(all ? steps : steps.slice(0, Math.ceil(innerHeight / 28) + 8)).map((x) => (
-        <Event key={x.id} x={x} ms={x.state === "running" && x === steps.at(-1) ? ms : undefined} />
+        <Event key={x.id} x={x} ms={stepTime(strip, x)} />
       ))}
     </div>
   );

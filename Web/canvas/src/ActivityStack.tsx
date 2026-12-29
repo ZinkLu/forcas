@@ -2,11 +2,11 @@ import * as Collapsible from "@radix-ui/react-collapsible";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { type FocusEvent, memo, type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import s from "./ActivityStack.module.css";
-import type { Timeline } from "./activity";
+import { isLinkedEntry, stepTime, type Timeline } from "./activity";
 import { store } from "./bridge";
 import { fold } from "./fold";
 import { menu } from "./menus";
-import { CardBody, Event, Events, Mark, StripBody, spoken } from "./Strip";
+import { CardBody, Detail, Event, Events, Mark, StripBody, spoken } from "./Strip";
 import type { Row } from "./types";
 
 /** One card per strip. Radix gives the timing, the portal and the edge flip; focus and clicks never open it. */
@@ -52,6 +52,7 @@ type Props = { strip: Timeline; live?: boolean; renderRow?: (row: Row, rail: boo
 export const ActivityStack = memo(function ActivityStack({ strip, live, renderRow }: Props) {
   const [open, setOpen] = useState(() => store.isOpen(strip.id)),
     [all, setAll] = useState(false);
+  const timeline = !!renderRow || strip.steps.some(isLinkedEntry);
   const timelineId = useId();
   const base = useRef(live ? 0 : strip.steps.length),
     card = useCard();
@@ -62,7 +63,7 @@ export const ActivityStack = memo(function ActivityStack({ strip, live, renderRo
   return (
     <Collapsible.Root
       className={s.row}
-      data-row={renderRow ? undefined : ""}
+      data-row={timeline ? undefined : ""}
       data-id={strip.id}
       data-kind="stack"
       open={open}
@@ -71,7 +72,7 @@ export const ActivityStack = memo(function ActivityStack({ strip, live, renderRo
       <HoverCard.Root {...card.root}>
         <HoverCard.Trigger asChild {...card.trigger}>
           <Collapsible.Trigger
-            {...(renderRow && { "aria-controls": timelineId, "data-row": "" })}
+            {...(timeline && { "aria-controls": timelineId, "data-row": "" })}
             className={`${s.strip} chrome`}
             aria-label={spoken(strip)}
           >
@@ -90,20 +91,23 @@ export const ActivityStack = memo(function ActivityStack({ strip, live, renderRo
           </HoverCard.Content>
         </HoverCard.Portal>
       </HoverCard.Root>
-      {renderRow ? (
-        // The same keyed card stays mounted across both layouts, preserving form drafts and previews.
+      {timeline ? (
+        // Keep notes and linked cards mounted in both layouts, including during a toggle.
         <div id={timelineId} className={s.timeline} data-open={open}>
           {strip.steps.map((x) => {
-            if (!x.row) return open && <Event key={x.id} x={x} ms={x.ms} />;
-            if (x.folded && !open) return null;
+            if (!open && !isLinkedEntry(x)) return null;
+            let content: ReactNode;
+            if (x.row && renderRow) content = renderRow(x.row, open);
+            else if (x.body?.type === "text") content = <Detail body={x.body} />;
+            else return <Event key={x.id} x={x} ms={renderRow ? x.ms : stepTime(strip, x)} />;
             return (
-              <div key={x.id} className={s.slot} data-row data-id={x.row.id} data-kind={x.row.kind}>
+              <div key={x.id} className={s.slot} data-row data-id={x.row?.id ?? x.id} data-kind={x.row?.kind ?? "text"}>
                 {open && (
                   <span className={s.rail}>
                     <Mark x={x} />
                   </span>
                 )}
-                <div className="row">{renderRow(x.row, open)}</div>
+                <div className="row">{content}</div>
               </div>
             );
           })}
@@ -115,7 +119,7 @@ export const ActivityStack = memo(function ActivityStack({ strip, live, renderRo
             if (e.target === e.currentTarget) setAll(open);
           }}
         >
-          <Events steps={strip.steps} ms={strip.ms} all={all} />
+          <Events strip={strip} all={all} />
         </Collapsible.Content>
       )}
     </Collapsible.Root>

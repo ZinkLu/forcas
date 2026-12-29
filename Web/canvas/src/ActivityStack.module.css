@@ -157,6 +157,10 @@
   border-bottom: 1px solid var(--wire);
   border-bottom-left-radius: 8px;
 }
+.timeline[data-open="false"] .slot[data-kind="text"]::before {
+  /* Unlike a card, the first letter has no inset from the end of the wire. */
+  width: 12px;
+}
 .timeline[data-open="false"] .slot:not(:last-child)::after {
   top: 14px;
   bottom: 0;
@@ -167,6 +171,9 @@
 .timeline[data-open="true"] .slot {
   padding-block: 4px;
   min-height: 28px;
+}
+.timeline[data-open="true"] .slot[data-kind="text"] {
+  padding-block: 0;
 }
 .slot > .rail {
   position: absolute;

@@ -303,6 +303,7 @@ describe("messages from Swift", { concurrency: 6 }, () => {
     assert.deepEqual(await ids(page), [
       "m1",
       "k1",
+      "s5",
       "x1",
       "activity:c1",
       "m2",
@@ -552,7 +553,7 @@ describe("messages from Swift", { concurrency: 6 }, () => {
     assert.deepEqual(await page.taken("loadOlder"), request);
     await page.apply({ op: "prepend", rows: [user("start")], older: false });
     await wheelUp();
-    assert.deepEqual(await ids(page), ["start", "tools", "end"]);
+    assert.deepEqual(await ids(page), ["start", "tools", "s5", "end"]);
     assert.deepEqual(await page.taken("loadOlder"), []);
   });
   on("a cold upward scroll and a short prepend can both reach the next page", async (page) => {
@@ -1082,6 +1083,51 @@ describe("text", { concurrency: 6 }, () => {
 });
 
 describe("activity", { concurrency: 6 }, () => {
+  const note = (id, text) => ({ id, kind: "text", verb: "Note", body: { type: "text", text } });
+  on("consecutive text steps stay visible when only the tools and thoughts fold", async (page) => {
+    const paragraphs = Array.from({ length: 14 }, (_, i) => `Paragraph ${i + 1}`);
+    const notes = [note("one", paragraphs.join("\n\n")), note("two", "Next **step**")];
+    const edit = { ...steps[2], verb: "Editing", state: "running" };
+    const strip = stack("k", { steps: [...steps.slice(0, 2), ...notes, edit] });
+    await page.reset([strip, text("end", "Done")]);
+    const toggle = page.locator("[data-id=k] > button");
+    const check = async () => {
+      assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+      assert.deepEqual(await page.locator("#stream p").allInnerTexts(), [...paragraphs, "Next step", "Done"]);
+      assert.doesNotMatch(await page.innerText("#stream"), /Thought|Read|Editing|ChatTranscript/);
+    };
+    await check();
+    const bold = await page.locator("[data-id=k] strong").elementHandle();
+    await toggle.click();
+    assert.match(await page.innerText("[data-id=k]"), /Editing\s*ChatTranscript\.swift.*0:0\d/s);
+    assert.equal(await page.getByText("Next step", { exact: true }).count(), 1);
+    await toggle.click();
+    await check();
+    assert.ok(await bold.evaluate((e) => e.isConnected));
+    assert.deepEqual(await page.taken("detail"), []);
+  });
+  on("streamed text stays visible once when it joins a mixed activity run and replays", async (page) => {
+    const writing = { id: "x", kind: "text", verb: "Writing", state: "running" };
+    const first = stack("k", { steps: [steps[1], writing] });
+    const notice = { id: "status", kind: "notice", text: "Internal status" };
+    await page.reset([first, text("x", "In", { streaming: true })]);
+    await page.apply({ op: "append", id: "x", base: 2, text: " progress" });
+    const check = async () => {
+      assert.equal(await page.innerText("#stream"), "In progress");
+      assert.equal(await page.locator("#stream p").count(), 1);
+    };
+    await check();
+    const next = stack("k", { steps: [steps[1], note("x", "In progress"), steps[0]] });
+    await page.apply({ op: "remove", id: "x" }, { op: "upsert", row: next }, { op: "upsert", row: notice });
+    await check();
+    await page.apply({ op: "prepend", rows: [stack("prior", { steps: [steps[2]] })], older: false });
+    await check();
+    page.sync("other", 0);
+    await page.reset([text("other", "Other conversation")]);
+    page.sync("s", 0);
+    await page.apply({ op: "reset", rows: [next, notice] }, environment("dark"));
+    await check();
+  });
   on("a strip opens, its steps open, and Swift hears about both", async (page) => {
     await page.reset([stack("k")]);
     await page.click("[data-id=k] button[aria-expanded=false]");

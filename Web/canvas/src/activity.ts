@@ -7,6 +7,16 @@ import type { Card, Row } from "./types";
 export type Entry = Step & { row?: Row; glyph?: EventIcon; folded?: boolean; ms?: number };
 export type Timeline = Omit<Strip, "steps"> & { steps: Entry[] };
 
+/** Linked entries stay below a closed strip. A bodyless Writing step already has a separate streaming answer. */
+export function isLinkedEntry(step: Entry) {
+  return step.row ? !step.folded : step.body?.type === "text";
+}
+
+/** A single strip times its last running step. Merged timelines carry each strip's clock on its entries. */
+export function stepTime(strip: Strip, step: Step) {
+  return step.state === "running" && step === strip.steps.at(-1) ? (strip.ms ?? 0) : undefined;
+}
+
 function entry(row: Row): Entry {
   const card = (glyph: EventIcon, verb: string, mark?: string, agent?: string, fallbackAgent?: string): Entry => ({
     id: `row:${row.id}`,

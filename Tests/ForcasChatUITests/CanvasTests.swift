@@ -181,6 +181,29 @@ final class CanvasTests: XCTestCase {
 
   // MARK: - Rows
 
+  func testWritingBecomesAFullTextStepWithoutADisclosureOrDuplicateAnswer() throws {
+    let start = try [message("thought", "Checking", role: "reasoning"), message("one", "First")]
+    let words = "Second\n\n**More**"
+    let live = OrcaChatItem(
+      itemId: "two", sequence: 2, kind: .assistantMessage(text: words, isStreaming: true))
+    let writing = CanvasProjection(source(start + [live], working: true)).rows
+    XCTAssertEqual(writing.map(\.id), ["stack:thought", "one", "two"])
+    let marker = try XCTUnwrap(writing.first?.fields["steps"]?.arrayValue?.last)
+    XCTAssertEqual(marker["id"], "two")
+    XCTAssertEqual(marker["state"], "running")
+    XCTAssertNil(marker["body"])
+    XCTAssertEqual(writing.last?.fields["markdown"], .string(words))
+
+    let read = try item("read", ["kind": "tool-call", "name": "Read", "state": "completed"])
+    let settled = CanvasProjection(source(start + [try message("two", words), read])).rows
+    XCTAssertEqual(settled.map(\.id), ["stack:thought"])
+    let steps = try XCTUnwrap(settled.first?.fields["steps"]?.arrayValue)
+    XCTAssertEqual(steps.map { $0["kind"] }, ["thought", "text", "text", "read"])
+    XCTAssertEqual(steps.compactMap { $0["body"]?["text"] }, ["First", .string(words)])
+    let ops = CanvasDiff.ops(from: writing, to: settled, older: false, now: 0)
+    XCTAssertEqual(try apply(ops, to: writing.map { $0.json(now: 0) }), settled.map { $0.json(now: 0) })
+  }
+
   func testAnAnswerIsSplitAroundItsPagesAndHidesAnUnfinishedOne() {
     let page = "::orca-visual{file=\"plot.html\" title=\"Plot\"}"
     XCTAssertEqual(
@@ -243,6 +266,38 @@ final class CanvasTests: XCTestCase {
       XCTAssertGreaterThan(size ?? 0, 0, name)
     }
     XCTAssertTrue(try String(contentsOf: page, encoding: .utf8).contains("Content-Security-Policy"))
+  }
+
+  func testConsecutiveAssistantMessagesStayVisibleBetweenCollapsedSteps() async throws {
+    let items = try [
+      message("lead", "First answer"), message("next", "Second answer"),
+      item("read", ["kind": "tool-call", "name": "Read", "state": "completed"]),
+      message("one", "First **note**\n\nAnother paragraph"), message("two", "Second note"),
+      message("thought", "Hidden reasoning", role: "reasoning"), message("three", "Third note"),
+      item("run", ["kind": "tool-call", "name": "Bash", "state": "completed"]),
+      message("end", "Final answer")
+    ]
+    _ = NSApplication.shared
+    let bridge = CanvasBridge(screen: CanvasScreen())
+    let view = bridge.makeView()
+    let window = window(around: view)
+    defer {
+      bridge.dismantle(view)
+      window.close()
+    }
+    bridge.show(
+      .init(
+        session: "one", isLoaded: true, source: source(items), look: .init(), visuals: .init(),
+        details: .init()))
+    for _ in 0..<500 where !bridge.isPainted { try await Task.sleep(for: .milliseconds(20)) }
+    XCTAssertTrue(bridge.isPainted)
+    let visible = try await view.evaluateJavaScript("document.querySelector('#stream').innerText") as? String
+    XCTAssertEqual(
+      visible?.split(whereSeparator: \.isNewline),
+      [
+        "First answer", "Second answer", "First note", "Another paragraph", "Second note", "Third note",
+        "Final answer"
+      ])
   }
 
   func testFindAcrossFormattedMessagesTracksNewRowsAndClearsWhenParked() async throws {
