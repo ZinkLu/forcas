@@ -64,7 +64,9 @@ public final class ChatDraft {
   public internal(set) var modelPickerRequest: UUID?
   @ObservationIgnored public private(set) var chosenSkills: [OrcaComposerCommand] = []
   public func selectSkill(_ command: OrcaComposerCommand) {
-    guard command.category == .skill, commands.contains(command) else { return }
+    guard command.category == .skill || command.isMCP, command.isAvailable, commands.contains(command) else {
+      return
+    }
     inputChanged()
     chosenSkills.removeAll { $0.name == command.name }
     if chosenSkills.count < 16 { chosenSkills.append(command) }
@@ -158,6 +160,7 @@ public final class ChatDraft {
   }
 
   private func inputChanged() {
+    awaitingProof = false
     restoredAfterUncertainty = nil
     deliveryWarning = nil
     sendError = nil
@@ -232,6 +235,8 @@ public final class ChatDraft {
   @ObservationIgnored private(set) var pendingOnHost = false
   /// The last message, if its answer went down with the connection and nobody could ask about it.
   @ObservationIgnored var unasked: String?
+  /// A host with an unreadable journal can be asked again on a new connection.
+  @ObservationIgnored var inconclusiveEpoch: UUID?
   /// There was a warning about the last message. Every page repeats what it says, and one is enough.
   @ObservationIgnored private var hasWarned = false
   @ObservationIgnored var lastInput: Input?
@@ -263,6 +268,7 @@ public final class ChatDraft {
     if !awaitingDispatch && lastOperation == nil && restoredAfterUncertainty == nil { deliveryWarning = nil }
   }
   public func acknowledgeDeliveryWarning() {
+    guard !awaitingProof else { return }
     deliveryWarning = nil
   }
   /// Take over a message that is about to go out.
@@ -277,6 +283,7 @@ public final class ChatDraft {
     awaitingDispatch = false
     lastOperation = operation
     unasked = nil
+    inconclusiveEpoch = nil
     hasWarned = false
     lastFields = fields
     lastInput = input
@@ -320,6 +327,7 @@ public final class ChatDraft {
 
   /// Take back what `uncertain` left behind, unless someone has changed it since.
   private func withdrawCopy() {
+    awaitingProof = false
     hasWarned = false
     deliveryWarning = nil
     if let later = restoredAfterUncertainty?.later {
@@ -344,7 +352,20 @@ public final class ChatDraft {
     }
   }
 
-  func uncertain() {
+  /// A closed ID cannot be reused, even with exactly the same body. A provisional copy
+  /// might already be in the composer (or edited), so never prepend it a second time.
+  func neverAdmitted() {
+    recoverDraft()
+    restoredAfterUncertainty = nil
+    awaitingProof = false
+    deliveryWarning = nil
+    lastOperation = nil
+    sendError = "Not sent. Review the draft before sending again."
+  }
+
+  public private(set) var awaitingProof = false
+
+  func uncertain(requiresProof: Bool = false) {
     pendingOnHost = false
     awaitingDispatch = false
     pendingResponse = false
@@ -354,6 +375,7 @@ public final class ChatDraft {
       recoverDraft()
       restoredAfterUncertainty = (sent, later)
     }
+    awaitingProof = requiresProof && restoredAfterUncertainty != nil
     hasWarned = true
     deliveryWarning = ChatConfigurationError.ambiguous.localizedDescription
   }
@@ -428,6 +450,7 @@ public final class ChatDraft {
       pendingResponse = false
       let refusal = ChatDispatchRefusal(submission, agent: followUpAgent)
       markRecovered(submission)
+      awaitingProof = false
       restoredAfterUncertainty = nil
       models.accepted = nil
       deliveryWarning = nil

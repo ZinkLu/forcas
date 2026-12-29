@@ -60,8 +60,15 @@ struct ChatProjection {
           }
         }
       })?.id : nil
+    // A workflow can finish under a later turn than the one that launched it.
+    var limits: [String: OrcaWorkflowLimit] = [:]
     // Command outcomes and dividers can be revisions of rows far from the tail.
     for item in items {
+      for block in item.blocks {
+        if let limit = block.card?.workflowLimit, let turn = limit.turnItemID, turn != item.scope.turn {
+          limits[turn] = limit
+        }
+      }
       if case .compactCommand = item.annotation { compactCommands.insert(item.id) }
       if case .notice(let note) = item.annotation, let turn = item.scope.turn,
         [.compacted, .skipped, .failure, .stopped].contains(note)
@@ -95,6 +102,10 @@ struct ChatProjection {
         switch item.annotation {
         case .tool(let data): integrate(item, data)
         case .turn(_, let state, let outcome):
+          if let limit = limits[item.id], state != "running" {
+            appendNotice(item, .warning, limit.message)
+            continue
+          }
           guard compactTurns.contains(item.id), !settled.contains(item.id) else { continue }
           // A completed turn without an explicit success verdict is not proof
           // that the provider compacted anything.

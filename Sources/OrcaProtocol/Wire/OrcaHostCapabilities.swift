@@ -32,6 +32,7 @@ public struct OrcaHostCapabilities: Sendable, Equatable {
     case launchSurface = "agent.launch.surface.v1"
     case launchReplay = "agent.launch.replay-required.v1"
     case launchChatOptions = "agent.launch.chat-options.v1"
+    case launchOpenCode2Model = "agent.launch.opencode2-model.v1"
     case launchPiModel = "agent.launch.pi-model.v1"
     case hostedTerminalAgents = "agent-session.host-authority.v1"
     case fileMutations = "files.mutation-ownership.v1"

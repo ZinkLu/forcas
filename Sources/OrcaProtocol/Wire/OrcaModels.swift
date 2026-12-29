@@ -260,6 +260,7 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
   public let rewindBlockedReason: String?
   public var runtime: OrcaSessionRuntime?
   public var keepRunningOnClose = false
+  public private(set) var usageLimitContinue: OrcaUsageLimit?
 
   public init(
     sessionId: String,
@@ -372,6 +373,7 @@ public struct OrcaSessionStatus: Identifiable, Equatable, Sendable {
       publishedAgent: parsedAgent,
       stagedPick: OrcaStagedPick(value["stagedTargetSelection"])
     )
+    parsed.usageLimitContinue = value["usageLimitContinue"].flatMap { OrcaUsageLimit($0) }
     parsed.runtime = OrcaSessionRuntime(value)
     parsed.keepRunningOnClose = value["keepRunningOnClose"] == true
     return parsed

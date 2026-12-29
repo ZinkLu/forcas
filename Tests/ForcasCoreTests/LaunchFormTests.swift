@@ -540,6 +540,39 @@ final class LaunchFormTests: XCTestCase {
     XCTAssertEqual(sent, [["name": "Release", "agent": "goose"]])
   }
 
+  func testUnavailableBotChoicesCannotFallThroughToTheHostDefault() async throws {
+    let rig = try await rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("bots.agentChoices") { _ in
+      [
+        "defaultAgent": "muse",
+        "newChatAgents": [
+          ["agent": "muse", "unavailable": "too-old"], ["agent": "codex"], ["agent": "zcode"]
+        ],
+        "unavailable": ["codex": "off"]
+      ]
+    }
+    let form = BotForm(in: rig.app)
+    form.choose(host: rig.east.id)
+    await load(form.pick)
+    form.name = "Test"
+    XCTAssertFalse(form.canCreate)
+    for agent in ["muse", "codex"] {
+      form.pick.choose(agent: agent)
+      XCTAssertFalse(form.canCreate)
+      let bot = await form.create()
+      XCTAssertNil(bot)
+    }
+    form.pick.choose(agent: "zcode")
+    XCTAssertTrue(form.canCreate)
+    XCTAssertEqual(form.permissions, [.ask, .acceptEdits, .fullAccess])
+    let sent = await calls(rig.east, "bots.create")
+    XCTAssertTrue(sent.isEmpty)
+    XCTAssertFalse(rig.app.takesModel("opencode2", in: .chat, newWorktree: true, on: rig.east.id))
+    XCTAssertTrue(rig.app.takesModel("opencode2", in: .chat, newWorktree: false, on: rig.east.id))
+    XCTAssertFalse(rig.app.takesModel("opencode2", in: .terminal, newWorktree: false, on: rig.east.id))
+  }
+
   func testAPermissionThatTheAgentLacksIsNotSent() async throws {
     let rig = try await rig()
     defer { rig.stop() }

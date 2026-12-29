@@ -1610,7 +1610,12 @@ extension ForcasStoreTests {
     XCTAssertEqual(form.error, "Orca denied access to chat agents.")
     XCTAssertTrue(form.agents.isEmpty)
     await session.createChat(form)
-    await ws.on("bots.agentChoices") { _ in ["newChatAgents": [["agent": "other"]]] }
+    await ws.on("bots.agentChoices") { _ in
+      [
+        "newChatAgents": [["agent": "test", "unavailable": "too-old"], ["agent": "off"], ["agent": "other"]],
+        "unavailable": ["off": "off"]
+      ]
+    }
     await session.loadAgents(for: form)
     XCTAssertEqual(form.agents, ["other"])
     XCTAssertEqual(form.models.choice, choice)

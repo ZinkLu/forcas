@@ -240,7 +240,10 @@ public final class BotRoster {
     var next = completions
     next.record(bots: bots, edges: pendingCompletions)
     pendingCompletions.removeAll(keepingCapacity: true)
-    if completions != next { completions = next }
+    if completions != next {
+      completions = next
+      sidebarChanged.send()
+    }
   }
 
   public func scheduleRefresh(

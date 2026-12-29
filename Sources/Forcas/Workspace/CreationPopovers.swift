@@ -348,7 +348,8 @@ struct AgentRows: View {
     let rows = pick.models.map { model in
       let efforts = pick.surface == .chat ? model.efforts : model.terminalEfforts
       let note =
-        model.id == pick.lastModel ? "Last used" : model.effortsKnown && efforts.isEmpty ? "No effort" : nil
+        model.id == pick.lastModel
+        ? "Last used" : model.legacy ? "Legacy" : model.effortsKnown && efforts.isEmpty ? "No effort" : nil
       return ChoiceItem(
         id: model.id, title: model.label, note: note, isSelected: model.id == pick.model?.id
       ) { pick.choose(model: model.id) }

@@ -67,7 +67,8 @@ extension CompanionStore {
           let raw = chatsByID[sessionID]
           return StickyDockMemory.BotChatSignal(
             bot: id, chat: entry.id, activity: entry.activity, updated: entry.updated,
-            completedAt: raw?.completedAt, lastSaid: raw?.lastSaid)
+            completedAt: raw?.completedAt,
+            lastSaid: raw.flatMap { store.completions.preview(for: $0, of: bot, updated: entry.updated) })
         }
         botSignals.append(
           StickyDockMemory.BotGroupSignal(

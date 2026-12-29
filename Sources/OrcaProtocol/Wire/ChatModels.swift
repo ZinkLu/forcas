@@ -26,6 +26,8 @@ public struct OrcaModel: Identifiable, Sendable, Equatable {
   public let id: String
   public let label: String
   public let isDefault: Bool
+  public let hidden: Bool
+  public let legacy: Bool
   public let defaultEffort: String?
   public let effortsKnown: Bool
   public let efforts: [Effort]
@@ -39,6 +41,8 @@ public struct OrcaModel: Identifiable, Sendable, Equatable {
     self.id = id
     label = raw["label"]?.identifier ?? id
     isDefault = raw["isDefault"]?.boolValue == true
+    hidden = raw["hidden"] == true
+    legacy = raw["legacy"] == true || raw["isLegacy"] == true
     defaultEffort = raw["declaredDefaultEffort"]?.identifier ?? raw["defaultEffort"]?.identifier
     supportsFastMode = raw["supportsFastMode"]?.boolValue
     serviceTiers = raw["serviceTiers"]?.arrayValue?.compactMap { $0["value"]?.identifier }
@@ -122,6 +126,27 @@ public struct OrcaModelCatalog: Sendable, Equatable {
     }
   }
 
+  /// Only the picker is filtered. The full directory still validates explicit picks and send options.
+  public func pickerModels(selected: String? = nil, matching query: String = "") -> [OrcaModel] {
+    let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    var regular: [OrcaModel] = []
+    var legacy: [OrcaModel] = []
+    for row in models {
+      let current = row.id == (selected ?? currentModel)
+      if !current {
+        if query.isEmpty {
+          if row.hidden { continue }
+        } else if !row.id.localizedCaseInsensitiveContains(query)
+          && !row.label.localizedCaseInsensitiveContains(query)
+        {
+          continue
+        }
+      }
+      if row.legacy { legacy.append(row) } else { regular.append(row) }
+    }
+    return regular + legacy
+  }
+
   public func model(_ id: String?) -> OrcaModel? {
     models.first { $0.id == id }
   }
@@ -174,7 +199,9 @@ public struct OrcaModelCapabilities: Sendable, Equatable {
   public let fork: Bool
   public let reorder: Bool
   public let promptCancel: Bool
+  public let permissionOwn: Bool
   public let questionAnswers: Bool
+  public let questionLimit: Int
   public let editQueuedMessages: Bool
   public let queuedCommands: Bool
   public let itemDetail: Bool
@@ -193,6 +220,7 @@ public struct OrcaModelCapabilities: Sendable, Equatable {
   public let stagedTarget: Bool
   /// The host can say whether it has a message whose answer was lost.
   public let sendRecorded: Bool
+  public let closeLostSend: Bool
   /// A message sent again under its old ID is looked up in the journal before anything else.
   public let answersRepeats: Bool
 
@@ -200,6 +228,7 @@ public struct OrcaModelCapabilities: Sendable, Equatable {
     let flags = Set(status["capabilities"]?.stringArrayValue ?? [])
     switchProvider = flags.contains("agent-session.switch-provider.v2")
     stagedTarget = flags.contains("agent-session.staged-target-selection.v1")
+    closeLostSend = flags.contains("agent-session.close-lost-send.v1")
     sendRecorded = flags.contains("agent-session.send-recorded.v1")
     answersRepeats = flags.contains("agent-session.send-answers-proof.v1")
     pairedWorkerApprovals = flags.contains("orchestration.paired-worker-approvals.v1")
@@ -215,7 +244,16 @@ public struct OrcaModelCapabilities: Sendable, Equatable {
     fork = flags.contains("agentSession.create.fork.v1")
     reorder = flags.contains("agent-session.queued-message-reorder.v1")
     promptCancel = flags.contains("agent-session.prompt-cancel.v1")
+    permissionOwn = flags.contains("agent-session.permission-own.v1")
     questionAnswers = flags.contains("agent-session.question-answers.v1")
+    // The answers schema changed in 1.4.324 without a new capability. Never probe by submitting.
+    let version =
+      status.nonemptyString("appVersion")?.split(separator: ".", omittingEmptySubsequences: false) ?? []
+    let numbers = version.compactMap { Int($0) }
+    let expanded =
+      questionAnswers && version.count == 3 && numbers.count == 3
+      && numbers.allSatisfy { $0 >= 0 } && !numbers.lexicographicallyPrecedes([1, 4, 324])
+    questionLimit = expanded ? OrcaQuestion.maximumCount : OrcaQuestion.legacyCount
     editQueuedMessages = flags.contains("agent-session.queued-message-edit.v1")
     queuedCommands = queuedMessages && flags.contains("agent-session.queued-commands.v1")
     itemDetail = flags.contains("agent-session.item-detail.v1")

@@ -300,7 +300,10 @@ struct CanvasProjection {
     let asks = item.detail.questions
     let shown = self.phase(row)
     let phase = asks.isEmpty ? "host" : shown.phase
-    let note = shown.failed ? "Couldn’t send your answer" : shown.note
+    let fallback =
+      phase == "host" && (asks.isEmpty || asks.count > OrcaQuestion.legacyCount)
+      ? "Answer in Orca." : nil
+    let note = shown.failed ? "Couldn’t send your answer" : shown.note ?? fallback
     if phase == "open" { keyboard = row.id }
     let pages = asks.map { ask in
       JSONValue.record([

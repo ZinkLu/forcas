@@ -33,7 +33,12 @@ final class PastChatTests: XCTestCase {
   func testWhichChatsCanBeOpenedHere() {
     XCTAssertTrue(opens(row()))
     XCTAssertFalse(opens(row(), on: host([.agentHistory])), "this host can't resume")
-    XCTAssertFalse(opens(row("cursor")), "this Agent can't be resumed")
+    for agent in ["cursor", "muse", "zcode", "future-agent"] {
+      XCTAssertTrue(opens(row(agent)))
+      XCTAssertFalse(opens(row(agent), on: host([.agentHistory])))
+      XCTAssertTrue(
+        opens(row(agent, "p", ["structuredSession": ["sessionId": "s"]]), on: host([.agentHistory])))
+    }
     XCTAssertFalse(opens(row(cwd: nil)))
     XCTAssertFalse(opens(row(cwd: "/Users/dev/forcas-two")), "a similar name is another folder")
     XCTAssertFalse(opens(row("claude", "p", ["messageCount": 0])), "nothing was said")
@@ -122,6 +127,22 @@ final class PastChatTests: XCTestCase {
       ["limit": 200, "scopePaths": ["/Users/dev/forcas"], "scopeOnly": true, "afterFingerprint": nil])
     XCTAssertEqual(calls.last?.params["afterFingerprint"], .string(stamp))
     XCTAssertNil(AgentHistoryClient(transport, capabilities: host([.resumeHistory])))
+  }
+
+  func testHostValidatesMuseAndZCodeHistory() async throws {
+    for agent in ["muse", "zcode"] {
+      let transport = CompanionRPCFixture([
+        "aiVault.listSessions": [["sessions": .array([row(agent)])]],
+        "agentSession.create": [["ok": true, "value": ["sessionId": "new-chat"]]]
+      ])
+      let client = try XCTUnwrap(AgentHistoryClient(transport, capabilities: full))
+      let history = try await client.chats(in: workspace)
+      let past = try XCTUnwrap(history?.rows(agent: agent).first)
+      try await client.resume(past, agent: agent, worktree: "id:w", session: "new-chat", operation: "op")
+      let sent = await transport.calls.last?.params
+      XCTAssertEqual(sent?["agent"], .string(agent))
+      XCTAssertEqual(sent?["resumeFrom"], ["providerSessionId": "p1"])
+    }
   }
 
   func testResumeNamesTheOldConversationOnce() async throws {
@@ -219,6 +240,17 @@ final class PastChatTests: XCTestCase {
     ])
     XCTAssertEqual(
       unsaved?.text(agent: "codex"), "Codex hasn’t saved this chat yet. Try again after it replies.")
+    let unsupported = try await failure(["code": "structured_agent_session_unsupported"])
+    XCTAssertEqual(
+      unsupported?.text(agent: "muse"), "This host can’t open this chat with the selected agent.")
+    let declined = try await failure([
+      "code": "structured_agent_session_unsupported", "message": "Update Muse."
+    ])
+    XCTAssertEqual(declined?.text(agent: "muse"), "Update Muse.")
+    let unreadable = try await failure([
+      "code": "agent_session_identity_required", "details": ["reason": "transcriptUnreadable"]
+    ])
+    XCTAssertEqual(unreadable?.text(agent: "zcode"), "Orca couldn’t read the saved chat.")
     let other = try await failure(["code": "agent_session_conflict", "message": "internal words"])
     XCTAssertEqual(other?.text(agent: "claude"), "Couldn’t open this chat. Try again.")
   }

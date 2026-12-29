@@ -73,6 +73,15 @@ public final class AgentPick {
     return agents.first { $0.id == id }.map(canStart) ?? false
   }
 
+  /// A refusal must not silently turn an explicit Bot pick into the host default.
+  var botAgentAvailable: Bool {
+    guard let known else { return true }
+    if let chosenAgent, let row = known.rows.first(where: { $0.id == chosenAgent }) {
+      return row.canStart(in: .chat)
+    }
+    return !known.defaultUnavailable
+  }
+
   /// Nil leaves it to the host, or says that nothing can start there.
   public var agent: String? {
     if let chosenAgent, canStart(chosenAgent) { return chosenAgent }
@@ -136,7 +145,7 @@ public final class AgentPick {
   }
 
   private var catalog: OrcaModelCatalog? { listing.flatMap { $0.value.listed ? $0.value : nil } }
-  public var models: [OrcaModel] { catalog?.models ?? [] }
+  public var models: [OrcaModel] { catalog?.pickerModels(selected: model?.id) ?? [] }
 
   /// The start uses a model that is named here. Orca drops it without a word otherwise.
   public var takesModel: Bool {

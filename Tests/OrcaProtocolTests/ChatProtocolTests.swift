@@ -3,6 +3,24 @@ import OrcaProtocol
 import XCTest
 
 final class ChatProtocolTests: XCTestCase {
+  func testClaudePickerRetainsSelectedAndSearchedAliasesWithoutChangingValidation() {
+    let catalog = OrcaModelCatalog([
+      "current": ["model": "old"],
+      "models": [
+        ["id": "old", "hidden": true, "legacy": true],
+        ["id": "alias", "label": "Sonnet alias", "hidden": true],
+        ["id": "previous", "isLegacy": true], ["id": "current"],
+        ["id": "claude-3-5-sonnet"], ["id": "next", "legacy": false]
+      ]
+    ])
+    XCTAssertEqual(
+      catalog.pickerModels().map(\.id), ["current", "claude-3-5-sonnet", "next", "old", "previous"])
+    XCTAssertEqual(catalog.pickerModels(selected: "alias").first?.id, "alias")
+    XCTAssertEqual(catalog.pickerModels(matching: "SONNET").map(\.id), ["alias", "claude-3-5-sonnet", "old"])
+    XCTAssertEqual(catalog.pickerModels(selected: "current", matching: "old").map(\.id), ["current", "old"])
+    XCTAssertTrue(catalog.accepts(.init(model: "alias")))
+  }
+
   func testCatalogOnlyOffersListedModelsWithTheirAdvertisedEfforts() throws {
     let raw: JSONValue = [
       "current": [

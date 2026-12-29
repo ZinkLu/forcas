@@ -103,6 +103,7 @@ extension ForcasStore {
   public func canSendNow(_ card: OrcaQueueCard) -> Bool {
     guard canChange(card), !waitingForAction, !compacting else { return false }
     if card.hasImages && !acceptsImages { return false }
+    if !isActiveSessionWorking && card.limitHeld { return false }
     // A message for another Agent never joins this Agent's turn.
     let isForeign = card.targetAgent.map { $0 != activeSessionStatus?.publishedAgent } == true
     return !isActiveSessionWorking || (card.steerable && !isForeign && replyActions.steer)

@@ -90,6 +90,28 @@ final class ComposerCatalogTests: XCTestCase {
     XCTAssertNil(OrcaComposerCommand(.command, name: "x").unavailableNote)
   }
 
+  func testInvocationNamesAndCopiesKeepIdentitiesSeparate() {
+    let skills = scan([
+      [
+        "id": "a", "name": "audit", "invocationName": "audit-local", "skillFilePath": "/r/a",
+        "description": "Local", "copies": [["id": "c", "skillFilePath": "/copy/a"]]
+      ],
+      ["id": "b", "name": "audit", "invocationName": "audit-team", "skillFilePath": "/r/b"]
+    ])
+    let rows = OrcaComposerCatalog(agent: "opencode2", reported: [], scanned: skills).entries
+    XCTAssertEqual(rows.map(\.token), ["/audit-local", "/audit-team"])
+    XCTAssertEqual(Set(rows.map(\.id)).count, 2)
+    let reported = commands([["name": "audit-local", "kind": "skill", "path": "/copy/a"]])
+    let merged = OrcaComposerCatalog(agent: "opencode2", reported: reported, scanned: skills)
+    XCTAssertEqual(merged.entries.first?.description, "Local")
+    XCTAssertEqual(merged.entries.first?.id, reported.first?.id)
+    let ids = commands([
+      ["id": "a", "name": "review", "kind": "skill"],
+      ["id": "b", "name": "review", "kind": "skill"]
+    ])
+    XCTAssertEqual(Set(ids.map(\.id)).count, 2)
+  }
+
   // MARK: - Merging
 
   func testAScanFillsInOnlyWhileTheChatReportsNoSkills() {

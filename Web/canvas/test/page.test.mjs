@@ -1409,6 +1409,24 @@ describe("decisions", { concurrency: 6 }, () => {
     );
     assert.equal((await page.taken("answerItem")).length, 0);
   });
+  on("64 session questions page through a single submission and keep the draft across fallback", async (page) => {
+    const asks = Array.from({ length: 64 }, (_, i) => ({ ...ask, id: String(i), prompt: `Pick ${i}` }));
+    const row = { kind: "question", id: "many", phase: "open", asks };
+    await page.reset([row]);
+    await page.apply({ op: "focus", id: row.id });
+    await page.keyboard.press("1");
+    await page.apply({ op: "upsert", row: { ...row, phase: "host" } });
+    await page.apply({ op: "upsert", row });
+    assert.equal(await page.locator("input:checked").count(), 1);
+    await page.apply({ op: "focus", id: row.id });
+    for (let i = 0; i < 64; i++) {
+      if (i) await page.keyboard.press("1");
+      await page.keyboard.press("Enter");
+    }
+    assert.deepEqual(await page.taken("answerQuestion"), [
+      { action: "answerQuestion", itemId: row.id, answers: asks.map(() => ({ picks: [0] })) },
+    ]);
+  });
   on("Permission and questions send only the ids Swift gave", async (page) => {
     await page.reset(rows.filter((r) => ["approval", "question"].includes(r.kind)));
     await page.click("text=Always Allow");

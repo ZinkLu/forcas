@@ -224,8 +224,12 @@ public struct ChatComposerState: Equatable, Sendable {
   var permissions: OrcaPermissionState {
     permissionState ?? OrcaPermissionState(options: currentOptions, runtime: nil)
   }
+  public var supportsOwnPermission = false
+  var permissionChoices: [String] {
+    OrcaComposerOptions.permissions(agent, supportsOwn: supportsOwnPermission)
+  }
   var writablePermissions: [String] {
-    currentOptions.permission == nil || !changeOptions ? [] : OrcaComposerOptions.permissions(agent)
+    currentOptions.permission == nil || !changeOptions ? [] : permissionChoices
   }
   public var changeModel = false
   public var working = false
@@ -257,11 +261,12 @@ public struct ChatComposerState: Equatable, Sendable {
   public init() {}
   /// The models to choose from: those of the Agent that takes the next message.
   var shownCatalog: OrcaModelCatalog? { harness?.next == nil ? catalog : harness?.catalog }
+  var pickerModels: [OrcaModel] { shownCatalog?.pickerModels(selected: currentModel?.id) ?? [] }
   public var currentModel: OrcaModel? { shownCatalog?.model(model ?? shownCatalog?.currentModel) }
   /// A read-only chat has nothing to open. The control keeps its words.
   var opensHarness: Bool {
     guard editable else { return false }
-    return harness.map { $0.canSwitch || $0.note != nil } == true || shownCatalog?.models.isEmpty == false
+    return harness.map { $0.canSwitch || $0.note != nil } == true || !pickerModels.isEmpty
   }
   public var currentOptions: OrcaComposerOptions { catalog?.options ?? .init() }
   public func delivery(command: Bool) -> OrcaChatDelivery? {

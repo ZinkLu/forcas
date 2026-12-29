@@ -64,6 +64,42 @@ final class CanvasTests: XCTestCase {
     XCTAssertEqual(labels(working: true), [], "Nothing to do here is no reason to leave for Orca")
   }
 
+  func testQuestionBridgeAccepts64AnswersWithoutChangingItemLimit() throws {
+    for count in [4, 5, 8, 9, 64, 65] {
+      let picks = JSONValue.array(Array(repeating: ["picks": [0]], count: count))
+      let action = CanvasAction(["action": "answerQuestion", "itemId": "q", "answers": picks])
+      XCTAssertEqual(action != nil, count <= 64)
+      let item = CanvasAction(["action": "answerItem", "uid": "u", "questionId": "q", "answers": picks])
+      XCTAssertEqual(item != nil, count <= 8)
+    }
+    XCTAssertEqual(BotItemQuestion.mostDecisions, 5)
+    let asks: [JSONValue] = (0..<65).map { i in
+      ["id": .string("q" + String(i)), "question": "Pick", "options": [["id": "a", "label": "A"]]]
+    }
+    let group = try item("group", ["kind": "question", "questions": .array(asks)])
+    let row = try XCTUnwrap(CanvasProjection(source([group])).rows.first)
+    XCTAssertEqual(row.fields["phase"], "host")
+    XCTAssertEqual(row.fields["note"], "Answer in Orca.")
+  }
+
+  func testWorkflowLimitReplacesDoneOnlyOnWorkflowCards() throws {
+    func card(_ kind: String, count: Int64?) throws -> CanvasRow {
+      let task: JSONValue = [
+        "type": "background-task", "kind": .string(kind), "state": "done", "taskId": "w", "label": "Review",
+        "usageLimitedAgents": count.map(JSONValue.int) ?? .null, "usageLimitTurnItemId": "turn"
+      ]
+      let row = try item("task", ["kind": "message", "role": "assistant", "blocks": [task]])
+      return try XCTUnwrap(CanvasProjection(source([row])).rows.first)
+    }
+    let shown = try card("workflow", count: 1)
+    XCTAssertEqual(shown.fields["state"]?["label"], "Usage Limit")
+    XCTAssertEqual(shown.fields["state"]?["mark"], "failed")
+    XCTAssertEqual(shown.fields["lines"], ["1 agent stopped at the usage limit."])
+    XCTAssertEqual(try card("command", count: 2).fields["state"]?["label"], "Done")
+    XCTAssertEqual(try card("workflow", count: nil).fields["state"]?["label"], "Done")
+    XCTAssertEqual(try card("workflow", count: 0).fields["state"]?["label"], "Done")
+  }
+
   // MARK: - Differences
 
   /// The page's side of the protocol, as far as the order of the rows goes.

@@ -448,7 +448,7 @@ public struct ChatComposer: View {
     guard let candidate, command.isAvailable,
       (command.category == .file) == (candidate.category == .file), editor.insert(command, for: candidate)
     else { return }
-    if command.category == .skill { actions.selectSkill(command) }
+    if command.category == .skill || command.isMCP { actions.selectSkill(command) }
     if command == OrcaComposerCatalog.resume, candidate.isLeading { actions.openPastChats() }
     files = []
   }

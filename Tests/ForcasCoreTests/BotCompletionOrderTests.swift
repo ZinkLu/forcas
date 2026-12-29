@@ -163,6 +163,39 @@ final class BotCompletionOrderTests: XCTestCase {
     XCTAssertEqual(order.event, 1)
   }
 
+  func testCompletionPreviewUsesOnlyTheNewestMatchingTurnAndHonorsSilence() throws {
+    var order = BotCompletionOrder()
+    let bot = bots[0]
+    let chat = OrcaBotChatRow(
+      id: "old", title: nil, lastActivityAt: 1, lastAsked: nil, lastSaid: "earlier", home: true,
+      closed: false,
+      liveSessionID: "session")
+    func edge(_ turn: String, _ at: Int64, text: String? = nil, silent: Bool = false) throws
+      -> OrcaTurnCompletion
+    {
+      try XCTUnwrap(
+        OrcaTurnCompletion([
+          "scope": ["executionHostId": "local", "workspaceId": "folder:ws-nova"],
+          "sessionId": "session", "turnId": .string(turn), "completedAt": .int(at), "outcome": "success",
+          "lastAssistantMessage": text.map(JSONValue.string) ?? .null,
+          "withoutAssistantMessage": .bool(silent)
+        ]))
+    }
+    let reply = try edge("one", 2, text: "this turn")
+    order.record(bots: bots, edges: [reply])
+    XCTAssertEqual(order.preview(for: chat, of: bot, updated: 2), "this turn")
+    XCTAssertEqual(order.preview(for: chat, of: bots[1], updated: 2), "earlier")
+    XCTAssertEqual(order.preview(for: chat, of: bot, updated: 3), "earlier")
+    let silent = try edge("two", 4, text: "stale", silent: true)
+    order.record(bots: bots, edges: [silent, try edge("delayed", 3, text: "late"), reply])
+    XCTAssertNil(order.preview(for: chat, of: bot, updated: 4))
+    order.record(bots: bots, edges: [try edge("legacy", 5)])
+    XCTAssertEqual(order.preview(for: chat, of: bot, updated: 5), "earlier")
+    order.record(bots: bots, edges: [try edge("new", 6, text: "now")])
+    order.resetBaseline()
+    XCTAssertEqual(order.preview(for: chat, of: bot, updated: 6), "earlier")
+  }
+
   func testCommittedTurnsAreScopedDeduplicatedAndDistinctFromStatus() throws {
     var order = BotCompletionOrder()
     func edge(

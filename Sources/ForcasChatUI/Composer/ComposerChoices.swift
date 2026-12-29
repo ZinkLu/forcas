@@ -15,6 +15,7 @@ enum ComposerMenu: Equatable {
 
 func permissionLabel(_ mode: String) -> String {
   switch mode {
+  case "own": OrcaPermissionMode.own.label
   case "ask": "Ask"
   case "auto": "Auto"
   case "full-access": "Full access"
@@ -82,7 +83,7 @@ struct ComposerChoices: View {
   }
 
   private var permissions: some View {
-    let modes = OrcaComposerOptions.permissions(state.agent)
+    let modes = state.permissionChoices
     return VStack(spacing: 0) {
       ForEach(state.permissions.observations, id: \.self) { line in
         Text(verbatim: line).font(.chat(11, medium: true)).foregroundStyle(glass.secondary)

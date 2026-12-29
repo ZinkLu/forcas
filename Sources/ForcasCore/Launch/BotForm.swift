@@ -50,7 +50,7 @@ public final class BotForm {
   public var isUnfinished: Bool { isCreating || problem != nil || !name.isEmpty || avatar.changed }
 
   public var canCreate: Bool {
-    !isCreating && !store.busy && host?.availability.isUsable == true
+    !isCreating && !store.busy && host?.availability.isUsable == true && pick.botAgentAvailable
       && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 

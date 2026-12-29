@@ -308,6 +308,7 @@ public struct BotItemPageView: Equatable, Sendable {
   /// The question to answer now.
   public let question: BotItemQuestion?
   public let questionContext: String?
+  public let answerTarget: BotItemDetail.AnswerTarget?
   /// It waits on a question only Orca can show.
   public let asksElsewhere: Bool
   public let chips: [BotItemChip]
@@ -318,6 +319,7 @@ public struct BotItemPageView: Equatable, Sendable {
     item = detail.item
     question = detail.waiting
     questionContext = detail.waitingContext
+    answerTarget = detail.answerTarget
     asksElsewhere = detail.asksElsewhere
     chips = BotItemChip.list(detail.item)
     activity = BotItemTrace.list(detail.item, detail.events, waiting: question?.eventId)

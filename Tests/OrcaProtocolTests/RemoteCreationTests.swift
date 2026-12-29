@@ -320,6 +320,35 @@ final class RemoteCreationTests: XCTestCase {
 
   // MARK: - Starting
 
+  func testOpenCode2CombinedChatLaunchRequiresTheHostFeatureAndNeverEnablesTUI() async throws {
+    func sent(_ surface: AgentSurface, _ enabled: Bool, model: String? = "m") async throws -> JSONValue? {
+      let caps = host(.agentLaunch, .launchSurface, more: enabled ? ["agent.launch.opencode2-model.v1"] : [])
+      let transport = CompanionRPCFixture([
+        "agent.launch": [["outcome": ["kind": "structured", "sessionId": "s", "handle": "x"]]]
+      ])
+      var choice = draft(surface, agent: "opencode2", new: true)
+      choice.model = model
+      _ = try await AgentLaunchClient(transport, capabilities: caps).launch(choice)
+      let params = await transport.calls[0].params
+      XCTAssertEqual(params["surface"], .string(surface.rawValue))
+      XCTAssertNil(params["chatOptions"])
+      return params["sessionOptions"]
+    }
+    let modernChat = try await sent(.chat, true)
+    let oldChat = try await sent(.chat, false)
+    let variant = try await sent(.chat, true, model: "m#high")
+    let noModel = try await sent(.chat, true, model: nil)
+    XCTAssertEqual(modernChat, ["model": "m", "effort": "high"])
+    XCTAssertNil(oldChat)
+    XCTAssertEqual(variant, ["model": "m#high"])
+    XCTAssertNil(noModel)
+    for enabled in [true, false] {
+      let terminal = try await sent(.terminal, enabled)
+      XCTAssertNil(terminal)
+    }
+    XCTAssertEqual(draft(.chat, agent: "opencode2").options(host()), ["model": "m", "effort": "high"])
+  }
+
   func testATerminalAgentStartsWithItsModelInOneField() async throws {
     let transport = CompanionRPCFixture([
       "agent.launch": [
@@ -504,6 +533,12 @@ final class RemoteCreationTests: XCTestCase {
     XCTAssertEqual(ChatAgentSupport.permissions(of: "hermes"), [.ask, .acceptEdits, .fullAccess])
     XCTAssertEqual(ChatAgentSupport.permissions(of: "opencode"), [.ask, .fullAccess])
     XCTAssertEqual(ChatAgentSupport.permissions(of: "pi"), [])
+    for agent in ["muse", "minimax-code"] {
+      XCTAssertEqual(ChatAgentSupport.permissions(of: agent), [.ask, .auto, .fullAccess])
+      XCTAssertEqual(OrcaComposerOptions.permissions(agent), ["ask", "auto", "full-access"])
+    }
+    XCTAssertEqual(OrcaComposerOptions.permissions("mimo-code"), ["ask", "full-access"])
+    XCTAssertEqual(OrcaComposerOptions.permissions("zcode"), ["ask", "accept-edits", "full-access"])
   }
 
   // MARK: - Bots

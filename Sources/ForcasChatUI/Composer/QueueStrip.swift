@@ -136,6 +136,7 @@ public struct QueueStrip: View {
   static func state(of row: OrcaQueueCard) -> String {
     if row.failed { return "Failed" }
     if row.state == .returned { return "Returned" }
+    if row.limitHeld { return "Usage limit" }
     if row.fromAgent { return "Agent mail" }
     return row.steering ? "Steer" : "Queued"
   }

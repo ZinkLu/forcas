@@ -25,10 +25,11 @@ public enum OrcaPermissionMode: String, Sendable, CaseIterable {
 /// gets a mode the Agent lacks.
 public enum ChatAgentSupport {
   private static let edits: Set<String> = [
-    "claude", "antigravity", "qwen-code", "devin", "codebuddy", "hermes"
+    "claude", "antigravity", "qwen-code", "devin", "codebuddy", "hermes", "zcode"
   ]
   private static let reviews: Set<String> = [
-    "claude", "codex", "copilot", "kimi", "goose", "droid", "antigravity", "qwen-code", "devin", "codebuddy"
+    "claude", "codex", "copilot", "kimi", "goose", "droid", "antigravity", "qwen-code", "devin", "codebuddy",
+    "muse", "minimax-code"
   ]
   /// These never ask, so there is nothing to choose.
   private static let unlimited: Set<String> = ["pi", "aug"]
@@ -136,6 +137,16 @@ public struct AgentLaunchDraft: Equatable, Sendable {
   var isNew: Bool {
     if case .new = target { return true }
     return false
+  }
+
+  /// agent.launch has a separate gate from agentSession.create in an existing workspace.
+  func launchOptions(_ capabilities: OrcaHostCapabilities) -> [String: String] {
+    var result = options(capabilities)
+    if agent == "opencode2", surface == .chat {
+      if !capabilities.has(.launchOpenCode2Model) { result["model"] = nil }
+      if result["model"]?.contains("#") != false { result["effort"] = nil }
+    }
+    return result
   }
 
   /// The options this surface really takes.

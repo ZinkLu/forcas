@@ -64,7 +64,7 @@ enum CanvasAction: Equatable {
     case "decide":
       if let item, let option = word("optionId") { result = .decide(item: item, option: option) }
     case "answerQuestion":
-      if let item, let answers = Self.picks(raw["answers"]) {
+      if let item, let answers = Self.picks(raw["answers"], limit: OrcaQuestion.maximumCount) {
         result = .answerQuestion(item: item, answers: answers)
       }
     case "cancelPrompt": result = item.map { .cancelPrompt(item: $0) }
@@ -191,8 +191,8 @@ enum CanvasAction: Equatable {
     return path
   }
 
-  private static func picks(_ raw: JSONValue?) -> [Pick]? {
-    guard let list = raw?.arrayValue, (1...8).contains(list.count) else { return nil }
+  private static func picks(_ raw: JSONValue?, limit: Int = 8) -> [Pick]? {
+    guard let list = raw?.arrayValue, (1...limit).contains(list.count) else { return nil }
     var result: [Pick] = []
     for entry in list {
       guard let chosen = entry["picks"]?.arrayValue, chosen.count <= 64 else { return nil }

@@ -111,12 +111,14 @@ extension ForcasStore {
     var tempID: String { "orca:\(operation)" }
     var repeats = false
     var handedOff = false
+    var canCloseLostSend = false
     do {
       // A choice that is still on its way decides which Agent answers.
       _ = await draft.staging?.value
       // Never guess what the host can parse. A failed read ends here, before anything is sent.
       let capabilities = try await modelService.capabilities(client, epoch: epoch)
       try checkRecipient()
+      canCloseLostSend = capabilities.closeLostSend
       var fields = delivery.fields(text)
       if let pick {
         let (key, value) = try await modelService.validatedFields(
@@ -179,7 +181,7 @@ extension ForcasStore {
       if let composer, !composer.chosenSkills.isEmpty, var body = fields["body"]?.objectValue {
         let commands = currentCommandRows
         let refs: [JSONValue] = composer.chosenSkills.compactMap { command in
-          guard let path = command.path, text.contains(command.token),
+          guard !command.isMCP, let path = command.path, text.contains(command.token),
             commands.contains(where: { $0.id == command.id })
           else { return nil }
           return ["name": .string(command.name), "path": .string(path)]
@@ -293,13 +295,14 @@ extension ForcasStore {
       return draft.dispatchConfirmed
     } catch {
       let isRefused = isDefinitiveRefusal(error, repeats: repeats)
-      var isUnasked = false
+      var check: SendCheck?
       if handedOff, !isRefused, draft.observedOperation != operation, !draft.pendingOnHost {
         // The answer got lost, or it proves nothing. Orca knows whether it has the message.
-        let answer = epoch == connectionID ? await isRecorded(operation, in: sessionId) : nil
-        isUnasked = answer == nil
+        check = epoch == connectionID ? await checkSend(operation, in: sessionId) : nil
         // The journal may have shown the message meanwhile.
-        if answer == true, epoch == connectionID, draft.observedOperation != operation, !draft.pendingOnHost {
+        if check == .recorded, epoch == connectionID, draft.observedOperation != operation,
+          !draft.pendingOnHost
+        {
           keepRecorded(operation, of: draft)
         }
       }
@@ -311,12 +314,17 @@ extension ForcasStore {
       if handedOff {
         draft.pendingResponse = false
         draft.awaitingDispatch = false
-        if isRefused {
+        if check == .neverAdmitted {
+          draft.neverAdmitted()
+        } else if isRefused {
           draft.recoverDraft()
           draft.lastOperation = nil
         } else {
-          draft.uncertain()
-          if isUnasked { draft.unasked = operation }
+          draft.uncertain(requiresProof: canCloseLostSend)
+          if check == nil || canCloseLostSend {
+            draft.unasked = operation
+            draft.inconclusiveEpoch = check == nil ? nil : epoch
+          }
           // The host knows a repeated ID and still can’t say how it ended. Asking once more changes nothing.
           if (error as? OrcaSendRefusal)?.idIsSpent == true || (repeats && error is ChatConfigurationError) {
             draft.spendOperation()
@@ -328,6 +336,7 @@ extension ForcasStore {
           submissionProblems = draft.submissions.problems
         }
       }
+      if check == .neverAdmitted { return false }
       if !handedOff {
         guard selection == selectionID else { return false }
         guard !Task.isCancelled, epoch == connectionID, draft === activeDraft, allowsChatActions else {
@@ -369,19 +378,29 @@ extension ForcasStore {
       params: ["sessionId": .string(session), "direction": "tail", "limit": 1], timeoutSeconds: 5)["page"]
   }
 
-  /// Ask Orca whether it has a message whose answer was lost. Only `true` proves anything: the message can
-  /// still be on its way. Nil when the question got no answer either.
-  private func isRecorded(_ operation: String, in session: String) async -> Bool? {
+  private enum SendCheck { case recorded, neverAdmitted, unknown }
+
+  /// A plain negative can also mean an unreadable journal. Only closing an absent ID
+  /// proves the original send cannot arrive later. Nil defers the check until reconnect.
+  private func checkSend(_ operation: String, in session: String) async -> SendCheck? {
     guard let client = transport else { return nil }
+    let epoch = connectionID
     do {
-      let capabilities = try await modelService.capabilities(client, epoch: connectionID)
-      guard capabilities.sendRecorded else { return false }
+      let capabilities = try await modelService.capabilities(client, epoch: epoch)
+      guard epoch == connectionID else { return nil }
+      guard capabilities.sendRecorded || capabilities.closeLostSend else { return .unknown }
+      var params: [String: JSONValue] = ["sessionId": .string(session), "clientMessageId": .string(operation)]
+      if capabilities.closeLostSend { params["closeIfAbsent"] = true }
       let reply = try await client.call(
-        method: "agentSession.sendRecorded",
-        params: ["sessionId": .string(session), "clientMessageId": .string(operation)], timeoutSeconds: 10)
-      return reply["recorded"]?.boolValue == true
+        method: "agentSession.sendRecorded", params: params, timeoutSeconds: 10)
+      guard epoch == connectionID else { return nil }
+      if reply["recorded"] == true { return .recorded }
+      if capabilities.closeLostSend, reply["recorded"] == false, reply["neverAdmitted"] == true {
+        return .neverAdmitted
+      }
+      return .unknown
     } catch {
-      return (error as? OrcaRpcError)?.code == nil ? nil : false
+      return (error as? OrcaRpcError)?.code == nil ? nil : .unknown
     }
   }
 
@@ -396,17 +415,23 @@ extension ForcasStore {
   /// doesn’t show the message, ask once.
   func settleLostAnswer(in session: String) {
     let draft = activeDraft
-    guard let operation = draft.unasked, draft.lastOperation == operation, !draft.submitting else { return }
+    guard let operation = draft.unasked, draft.lastOperation == operation, !draft.submitting,
+      draft.inconclusiveEpoch != connectionID
+    else { return }
     draft.unasked = nil
     let epoch = connectionID
     Task { [weak self] in
-      let answer = await self?.isRecorded(operation, in: session)
-      guard let self, draft.lastOperation == operation, draft.observedOperation != operation,
+      guard let self else { return }
+      let answer = self.connectionID == epoch ? await self.checkSend(operation, in: session) : nil
+      guard draft.lastOperation == operation, draft.observedOperation != operation,
         !draft.pendingOnHost, !draft.submitting
       else { return }
-      if answer == true {
+      if answer == .recorded {
         self.keepRecorded(operation, of: draft)
-      } else if answer == nil, epoch != self.connectionID {
+      } else if answer == .neverAdmitted {
+        draft.neverAdmitted()
+      } else {
+        draft.inconclusiveEpoch = epoch
         draft.unasked = operation
       }
     }

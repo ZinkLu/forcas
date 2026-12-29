@@ -33,7 +33,9 @@ extension ForcasStore {
       let choice: OrcaChatSelection
       func matches(_ value: String) -> Bool { value.caseInsensitiveCompare(argument) == .orderedSame }
       if command == .model,
-        let row = models.catalog?.models.first(where: { matches($0.id) || matches($0.label) })
+        let row = models.catalog?.pickerModels(matching: argument).first(where: {
+          matches($0.id) || matches($0.label)
+        })
       {
         choice = .init(model: row.id)
       } else if command == .effort, let row = models.row,

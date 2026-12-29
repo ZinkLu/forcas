@@ -1,6 +1,8 @@
 import Foundation
 
 public struct OrcaQuestion: Identifiable, Equatable, Sendable {
+  public static let maximumCount = 64
+  public static let legacyCount = 4
   public let id: String
   public let title: String
   public let header: String?
@@ -40,8 +42,9 @@ public struct OrcaQuestion: Identifiable, Equatable, Sendable {
     guard body["kind"] == "question" else { return [] }
     let grouped = body["questions"] != nil
     let raw = body["questions"]?.arrayValue ?? [body]
+    guard (1...maximumCount).contains(raw.count) else { return [] }
     let questions = raw.compactMap { Self($0, grouped: grouped) }
-    guard questions.count <= 4, questions.count == raw.count, Set(questions.map(\.id)).count == raw.count
+    guard questions.count == raw.count, Set(questions.map(\.id)).count == raw.count
     else { return [] }
     return questions
   }
@@ -76,7 +79,8 @@ public struct OrcaQuestionAnswer: Equatable, Sendable {
     return count == 0 ? question.skippable : (question.multiple || count == 1)
   }
   public static func valid(_ answers: [Self], for questions: [OrcaQuestion]) -> Bool {
-    answers.count == questions.count && answers.contains { !$0.optionIDs.isEmpty || $0.other != nil }
+    answers.count <= OrcaQuestion.maximumCount && answers.count == questions.count
+      && answers.contains { !$0.optionIDs.isEmpty || $0.other != nil }
       && zip(answers, questions).allSatisfy { $0.valid(for: $1) }
   }
   static func receipts(_ body: JSONValue) -> [Self] {
@@ -134,6 +138,7 @@ public enum OrcaApprovalSubject: Equatable, Sendable {
 }
 
 public struct OrcaChatDetail: Equatable, Sendable {
+  public let usageLimit: OrcaUsageLimit?
   public let questions: [OrcaQuestion]
   public let answers: [OrcaQuestionAnswer]
   public let completedAt: Double?
@@ -172,6 +177,9 @@ public struct OrcaChatDetail: Equatable, Sendable {
   public let restricted: Bool
   public init(_ raw: JSONValue = .null, shortened: Bool = false) {
     questions = OrcaQuestion.parse(raw)
+    usageLimit =
+      raw["kind"] == "status" && raw["failure"]?["kind"] == "usageLimitReached"
+      ? OrcaUsageLimit(failure: raw) : nil
     self.shortened = shortened
     answers = OrcaQuestionAnswer.receipts(raw)
     grouped = raw["questions"]?.arrayValue != nil
@@ -209,14 +217,32 @@ public struct OrcaChatDetail: Equatable, Sendable {
   }
 }
 
+/// A workflow can settle successfully while a subset of its agents ran out of quota.
+public struct OrcaWorkflowLimit: Equatable, Sendable {
+  public let agents: Int
+  public let turnItemID: String?
+  public var message: String {
+    agents == 1 ? "1 agent stopped at the usage limit." : "\(agents) agents stopped at the usage limit."
+  }
+
+  init?(_ value: JSONValue) {
+    guard value["kind"] == "workflow", let count = value["usageLimitedAgents"]?.intValue, count > 0
+    else { return nil }
+    agents = count
+    turnItemID = value.nonemptyString("usageLimitTurnItemId")
+  }
+}
+
 public struct OrcaChatCard: Equatable, Sendable {
   public let name: String
   public let title: String?
   public let detail: String?
   public let state: String?
   public let body: JSONValue
+  public let workflowLimit: OrcaWorkflowLimit?
 
   public init(_ name: String, _ payload: JSONValue) {
+    workflowLimit = name == "background-task" ? OrcaWorkflowLimit(payload) : nil
     self.name = name
     body = payload
     title =
@@ -246,8 +272,10 @@ public struct OrcaChatCard: Equatable, Sendable {
     if let card = raw["botCard"] ?? raw["card"], let kind = card["kind"]?.stringValue {
       cards.append(Self(kind, card["value"] ?? card))
     }
-    if raw["usageLimitTurnItemId"] != nil || raw["presentation"] == "usage-limit"
-      || raw["failure"]?["kind"] == "usage-limit"
+    // On a background task this field links its own workflow card to a turn.
+    if (raw["usageLimitTurnItemId"] != nil && raw["type"] != "background-task")
+      || raw["presentation"] == "usage-limit"
+      || raw["failure"]?["kind"] == "usage-limit" || raw["failure"]?["kind"] == "usageLimitReached"
     {
       cards.append(Self("usageLimit", raw))
     }

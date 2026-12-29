@@ -25,7 +25,9 @@ extension ForcasStore {
     let options = catalog.options
     switch key {
     case "permissionMode":
-      guard options.permission != nil, OrcaComposerOptions.permissions(followUpAgent).contains(value) else {
+      let modes = OrcaComposerOptions.permissions(
+        followUpAgent, supportsOwn: followUps?.capabilities?.permissionOwn == true)
+      guard options.permission != nil, modes.contains(value) else {
         return false
       }
     case "fastMode":

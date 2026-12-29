@@ -10,7 +10,9 @@ extension SessionComposerDock {
     }
     if let issue = draft.deliveryWarning {
       return .init(
-        issue, error: true, actions: [.init("Dismiss", perform: draft.acknowledgeDeliveryWarning), open])
+        issue, error: true,
+        actions: draft.awaitingProof
+          ? [open] : [.init("Dismiss", perform: draft.acknowledgeDeliveryWarning), open])
     }
     if let error = draft.sendError {
       return .init(error, error: true, actions: [.init("Dismiss", perform: draft.dismissSendError)])
@@ -30,6 +32,7 @@ extension SessionComposerDock {
     if let error = session.lastErrorMessage {
       return .init(error, error: true, actions: [.init("Dismiss") { session.lastErrorMessage = nil }])
     }
+    if let note = session.usageLimitNotice { return .init(note) }
     if draft.queue.pause != nil, draft.queue.cards.allSatisfy(\.waitingAgentMail) {
       let resume = ChatFeedback.Action("Resume") { Task { await session.resumeQueue(draft) } }
       return .init("Queue paused.", actions: [session.canResumeQueue ? resume : open])

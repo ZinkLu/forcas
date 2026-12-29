@@ -8,7 +8,11 @@ public struct OrcaComposerCommand: Identifiable, Equatable, Sendable, Hashable {
     case skill = "$"
     case file = "@"
   }
-  public var id: String { category.rawValue + name + "\0" + (path ?? "") }
+  public var id: String {
+    let key = sourceID.map { "id\0" + $0 } ?? (name + "\0" + (path ?? ""))
+    return category.rawValue + (isMCP ? "mcp\0" : "") + key
+  }
+  let sourceID: String?
   public let category: Category
   public let name: String
   /// Exactly what a pick writes. Only Codex runs `$name`; other Agents read that as prose.
@@ -30,8 +34,10 @@ public struct OrcaComposerCommand: Identifiable, Equatable, Sendable, Hashable {
   public init(
     _ category: Category, name: String, description: String? = nil, path: String? = nil,
     token: String? = nil, argumentHint: String? = nil, isBuiltin: Bool = false,
-    isUnclassified: Bool = false, isMCP: Bool = false, unavailableReason: String? = nil
+    isUnclassified: Bool = false, isMCP: Bool = false, unavailableReason: String? = nil,
+    sourceID: String? = nil
   ) {
+    self.sourceID = sourceID
     self.category = category
     self.name = name
     self.token = token ?? category.rawValue + name
@@ -60,7 +66,9 @@ public struct OrcaComposerCommand: Identifiable, Equatable, Sendable, Hashable {
   public static func parse(_ value: JSONValue, agent: String?) -> [Self] {
     var seen = Set<String>()
     return (value["commands"]?.arrayValue ?? []).compactMap { row in
-      guard let name = row["name"]?.stringValue, OrcaDisplayText.isToken(name) else { return nil }
+      guard let reported = row["name"]?.stringValue else { return nil }
+      let name = row["kind"] == "skill" ? row.nonemptyString("invocationName") ?? reported : reported
+      guard OrcaDisplayText.isToken(name) else { return nil }
       // Older OMP sessions classify /skill:name as a command.
       let skill =
         row["kind"] == "skill"
@@ -73,7 +81,8 @@ public struct OrcaComposerCommand: Identifiable, Equatable, Sendable, Hashable {
         argumentHint: OrcaDisplayText.line(row["argumentHint"]?.stringValue, limit: 80),
         isBuiltin: row["builtin"] == true, isUnclassified: !skill && row["kindUnspecified"] == true,
         isMCP: row["mcp"] == true,
-        unavailableReason: OrcaDisplayText.line(row["unavailableReason"]?.stringValue, limit: 240))
+        unavailableReason: OrcaDisplayText.line(row["unavailableReason"]?.stringValue, limit: 240),
+        sourceID: row.nonemptyString("id"))
       return seen.insert(entry.id).inserted ? entry : nil
     }
   }
@@ -183,13 +192,12 @@ public struct OrcaComposerOptions: Equatable, Sendable {
     goal = active?["objective"]?.stringValue?.nonEmpty
     context = OrcaContextFacts(raw["contextUsage"]?["current"])
   }
-  public static func permissions(_ agent: String?) -> [String] {
-    switch agent {
-    case "claude", "qwen-code", "devin", "codebuddy": ["ask", "accept-edits", "auto", "full-access"]
-    case "codex", "kimi", "goose", "droid": ["ask", "auto", "full-access"]
-    case "antigravity", "hermes": ["ask", "accept-edits", "full-access"]
-    case "pi", "aug", nil: []
-    default: ["ask", "full-access"]
-    }
+  /// The options reply reports the current mode, not an enumeration. Only setOption
+  /// on a host advertising permission-own accepts the Agent's own configuration.
+  public static func permissions(_ agent: String?, supportsOwn: Bool = false) -> [String] {
+    guard let agent else { return [] }
+    let modes = ChatAgentSupport.permissions(of: agent)
+    guard !modes.isEmpty else { return [] }
+    return (supportsOwn ? [.own] + modes : modes).map(\.rawValue)
   }
 }
