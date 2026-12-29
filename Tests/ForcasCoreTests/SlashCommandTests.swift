@@ -8,17 +8,18 @@ import XCTest
 final class SlashCommandTests: XCTestCase {
   private func open(
     _ rig: Rig, agent: String = "gemini", bot: Bool = false, options: JSONValue = [:],
-    commands: [JSONValue] = []
+    commands: [JSONValue] = [], permissionOwn: Bool = false
   ) async throws -> ForcasStore {
     let peer = rig.east.peer
     await peer.on("status.get") { _ in
       [
         "runtimeId": "East",
-        "capabilities": [
-          "agent-session.structured.registered-agents.v1", "agent-session.send-selection.v1",
-          "agent-session.queued-messages.v2", "agent-session.queued-commands.v1",
-          "agentSession.create.fork.v1", "aiVault.v1"
-        ]
+        "capabilities": .array(
+          [
+            "agent-session.structured.registered-agents.v1", "agent-session.send-selection.v1",
+            "agent-session.queued-messages.v2", "agent-session.queued-commands.v1",
+            "agentSession.create.fork.v1", "aiVault.v1"
+          ] + (permissionOwn ? ["agent-session.permission-own.v1"] : []))
       ]
     }
     await peer.on("agentSession.history") { params in
@@ -194,6 +195,21 @@ final class SlashCommandTests: XCTestCase {
     XCTAssertFalse(store.composerCommands.contains { $0.name == "fork" })
   }
 
+  func testHostCanOfferAgentSettingsForChatOnly() async throws {
+    let rig = try await Rig()
+    defer { rig.stop() }
+    await rig.east.peer.on("agentSession.setOption") { params in
+      ["ok": true, "value": ["key": params?["key"] ?? ""]]
+    }
+    let store = try await open(
+      rig, agent: "muse", options: ["current": ["permissionMode": "auto"]], permissionOwn: true)
+    let changed = await store.setComposerOption("permissionMode", value: "own", for: store.activeDraft)
+    XCTAssertTrue(changed)
+    let changes = await calls(rig, "agentSession.setOption")
+    XCTAssertEqual(changes.map { $0["value"] }, ["own"])
+    XCTAssertFalse(ChatAgentSupport.permissions(of: "muse").contains(.own))
+  }
+
   func testPermissionReportsAreScopedToTheCurrentRuntime() async throws {
     let rig = try await Rig()
     defer { rig.stop() }
@@ -226,6 +242,8 @@ final class SlashCommandTests: XCTestCase {
     XCTAssertEqual(store.chatPermissions.effective, "external")
     let accepted = await store.setComposerOption("permissionMode", value: "external", for: store.activeDraft)
     XCTAssertFalse(accepted)
+    let unsupported = await store.setComposerOption("permissionMode", value: "own", for: store.activeDraft)
+    XCTAssertFalse(unsupported)
     await publish(6, "full-access", time + 1)
     await rig.east.peer.emit(
       method: "runtime.clientEvents.subscribe",
@@ -572,7 +590,10 @@ final class SlashCommandTests: XCTestCase {
         "current": ["model": "first", "interactionMode": "default"], "forkSupport": "supported",
         "models": [
           ["id": "first", "efforts": [["value": "low"]]],
-          ["id": "second", "label": "Model Two", "efforts": [["value": "high", "label": "High"]]]
+          [
+            "id": "second", "label": "Model Two", "hidden": true,
+            "efforts": [["value": "high", "label": "High"]]
+          ]
         ]
       ])
     let draft = store.activeDraft

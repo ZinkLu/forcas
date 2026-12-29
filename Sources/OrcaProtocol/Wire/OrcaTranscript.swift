@@ -102,9 +102,10 @@ public struct OrcaToolBlock: Equatable, Sendable {
     outputPaths = allowPreviews ? raw["outputImagePaths"]?.stringArrayValue ?? [] : []
     exitCode = raw["exitCode"]?.intValue
     duration = raw["durationMs"]?.intValue
+    let partial = raw["taskInputShortened"] == true
     tasks =
-      allowPreviews && !result && !shortened
-      ? OrcaTaskList(name: raw["name"]?.stringValue ?? "", input: raw["input"]) : nil
+      allowPreviews && !result && (!shortened || partial)
+      ? OrcaTaskList(name: raw["name"]?.stringValue ?? "", input: raw["input"], shortened: partial) : nil
   }
 }
 
@@ -323,15 +324,19 @@ public struct OrcaChatBlock: Equatable, Sendable {
 
   private static func task(_ value: JSONValue) -> Self? {
     guard let label = value["label"]?.stringValue, let state = value["state"]?.stringValue else { return nil }
+    let card = OrcaChatCard(value["type"]?.stringValue ?? "subagent", value)
     let text = [
-      "\(label) · \(state)", value["lastMessage"]?.stringValue, value["summary"]?.stringValue,
+      "\(label) · \(card.workflowLimit?.message ?? state)", value["lastMessage"]?.stringValue,
+      value["summary"]?.stringValue,
       value["error"]?.stringValue
     ]
     .compactMap { $0 }.joined(separator: "\n")
     return Self(
       .systemNote(text: text),
-      .notice(state == "failed" || value["error"]?.stringValue != nil ? .failure : .information),
-      card: .init(value["type"]?.stringValue ?? "subagent", value))
+      .notice(
+        state == "failed" || value["error"]?.stringValue != nil
+          ? .failure : card.workflowLimit == nil ? .information : .warning),
+      card: card)
   }
 
   private static func tool(

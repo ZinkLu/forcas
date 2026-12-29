@@ -192,13 +192,12 @@ public struct OrcaComposerOptions: Equatable, Sendable {
     goal = active?["objective"]?.stringValue?.nonEmpty
     context = OrcaContextFacts(raw["contextUsage"]?["current"])
   }
-  public static func permissions(_ agent: String?) -> [String] {
-    switch agent {
-    case "claude", "qwen-code", "devin", "codebuddy": ["ask", "accept-edits", "auto", "full-access"]
-    case "codex", "kimi", "goose", "droid": ["ask", "auto", "full-access"]
-    case "antigravity", "hermes": ["ask", "accept-edits", "full-access"]
-    case "pi", "aug", nil: []
-    default: ["ask", "full-access"]
-    }
+  /// The options reply reports the current mode, not an enumeration. Only setOption
+  /// on a host advertising permission-own accepts the Agent's own configuration.
+  public static func permissions(_ agent: String?, supportsOwn: Bool = false) -> [String] {
+    guard let agent else { return [] }
+    let modes = ChatAgentSupport.permissions(of: agent)
+    guard !modes.isEmpty else { return [] }
+    return (supportsOwn ? [.own] + modes : modes).map(\.rawValue)
   }
 }

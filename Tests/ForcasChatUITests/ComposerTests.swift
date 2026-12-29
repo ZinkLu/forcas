@@ -116,6 +116,28 @@ final class ComposerTests: XCTestCase {
       [.agent("codex"), .agent("claude"), .model("opus"), .model("sonnet")])
   }
 
+  func testPickerKeysFollowSelectedHiddenAndLegacyModels() {
+    var state = ChatComposerState()
+    state.changeModel = true
+    state.agent = "muse"
+    state.changeOptions = true
+    state.catalog = OrcaModelCatalog([
+      "models": [["id": "alias", "hidden": true], ["id": "old", "isLegacy": true], ["id": "regular"]]
+    ])
+    XCTAssertTrue(state.writablePermissions.isEmpty)
+    XCTAssertEqual(HarnessMenu.stops(state, more: false), [.model("regular"), .model("old")])
+    state.model = "alias"
+    XCTAssertEqual(HarnessMenu.stops(state, more: false), [.model("alias"), .model("regular"), .model("old")])
+    state.catalog = OrcaModelCatalog(["current": ["permissionMode": "auto", "reportedPermissionMode": "ask"]])
+    XCTAssertEqual(state.permissions.effective, "ask")
+    XCTAssertEqual(state.writablePermissions, ["ask", "auto", "full-access"])
+    state.supportsOwnPermission =
+      OrcaModelCapabilities(status: ["capabilities": ["agent-session.permission-own.v1"]]).permissionOwn
+    XCTAssertEqual(state.writablePermissions, ["own", "ask", "auto", "full-access"])
+    state.agent = "pi"
+    XCTAssertTrue(state.writablePermissions.isEmpty)
+  }
+
   func testAnAgentThatCannotStartIsPassedOver() {
     var state = ChatComposerState()
     var agents = harness(["codex", "claude"])

@@ -48,11 +48,6 @@ public struct OrcaPastChat: Identifiable, Equatable, Sendable {
     codexHome = raw.nonemptyString("codexHome")
   }
 
-  private static let resumable: Set<String> = [
-    "antigravity", "claude", "codex", "copilot", "droid", "dsh", "grok", "hermes", "kimi", "omp", "opencode",
-    "opencode2", "pi"
-  ]
-
   /// These Agents find a chat from any folder. The others look only where it was saved.
   private static let roaming: Set<String> = ["codex", "copilot", "antigravity"]
 
@@ -61,7 +56,8 @@ public struct OrcaPastChat: Identifiable, Equatable, Sendable {
   ) -> Bool {
     let file = raw["filePath"]?.stringValue ?? ""
     let previews = raw.entries("previewMessages") { $0["role"]?.stringValue }
-    guard resumable.contains(agent), capabilities.has(.resumeHistory),
+    // aiVault lists the providers this host knows. Creation validates the selected transcript.
+    guard capabilities.has(.resumeHistory),
       agent != "copilot" || capabilities.has(.resumeCopilot),
       (raw["messageCount"]?.intValue ?? 0) > 0 || previews.contains("user") || previews.contains("assistant"),
       agent != "grok" || OrcaHostPath.name(file) == "summary.json"
@@ -125,9 +121,11 @@ public enum OrcaResumeFailure: Error, Equatable, Sendable {
   public init(refusal: JSONValue?, usesHostText: Bool = false) {
     let details = refusal?["details"]
     let owner = (details?["owner"] ?? refusal?["owner"])?.nonemptyString("sessionId")
+    let code = refusal?["code"]?.stringValue
+    let userFacing = usesHostText || code == "structured_agent_session_unsupported"
     self.init(
-      code: refusal?["code"]?.stringValue, reason: details?["reason"]?.stringValue, owner: owner,
-      message: usesHostText ? refusal?.nonemptyString("message") : nil)
+      code: code, reason: details?["reason"]?.stringValue, owner: owner,
+      message: userFacing ? refusal?.nonemptyString("message") : nil)
   }
 
   public init(_ error: any Error, usesHostText: Bool = false) {
@@ -140,9 +138,11 @@ public enum OrcaResumeFailure: Error, Equatable, Sendable {
       self = .unconfirmed
       return
     }
+    let code = rpc?.refusal?.code ?? rpc?.code
+    let userFacing = usesHostText || code == "structured_agent_session_unsupported"
     self.init(
-      code: rpc?.refusal?.code ?? rpc?.code, reason: rpc?.refusal?.reason, owner: nil,
-      message: usesHostText ? rpc?.hostMessage : nil)
+      code: code, reason: rpc?.refusal?.reason, owner: nil,
+      message: userFacing ? rpc?.hostMessage : nil)
   }
 
   private init(code: String?, reason: String?, owner: String?, message: String?) {
@@ -150,6 +150,10 @@ public enum OrcaResumeFailure: Error, Equatable, Sendable {
     case ("agent_session_conflict", _) where owner != nil: self = .owned(session: owner ?? "")
     case ("agent_session_conflict", "conversationHeldElsewhere"): self = .heldInTerminal
     case ("agent_session_identity_required", "transcriptNotFound"): self = .notSaved
+    case ("agent_session_identity_required", "transcriptUnreadable"):
+      self = .host("Orca couldn’t read the saved chat.")
+    case ("structured_agent_session_unsupported", _):
+      self = .host(message ?? "This host can’t open this chat with the selected agent.")
     default: self = message.map { .host($0) } ?? .other
     }
   }
@@ -223,7 +227,9 @@ public struct AgentHistoryClient: Sendable {
     _ past: OrcaPastChat, agent: String, worktree: String, session: String, operation: String,
     permission: OrcaPermissionMode? = nil
   ) async throws {
-    guard case .resume(let provider) = past.route else { throw OrcaResumeFailure.other }
+    guard capabilities.has(.resumeHistory), case .resume(let provider) = past.route else {
+      throw OrcaResumeFailure.other
+    }
     var fields: [String: JSONValue] = [
       "worktree": .string(worktree), "agent": .string(agent),
       "resumeFrom": ["providerSessionId": .string(provider)]

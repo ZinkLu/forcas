@@ -101,6 +101,10 @@ public struct ChatCardContent: Equatable, Sendable {
       heading = raw["automation"]?["name"]?.stringValue ?? raw["run"]?["name"]?.stringValue ?? card.title
       line(raw["ending"]?.stringValue, raw["error"]?.stringValue)
     case "subagent", "subagent-group", "background-task":
+      if let limit = card.workflowLimit {
+        status = "usage limit"
+        line(limit.message)
+      }
       // A tool's own output can contain arbitrary exit text. Only the host's one-line
       // background command summary records the exit code for this presentation.
       if descriptor.name == "background-task", raw["kind"] == "command",

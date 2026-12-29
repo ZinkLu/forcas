@@ -76,6 +76,7 @@ extension CanvasProjection {
     case .tasks:
       let tasks = item.acceptedTasks
       if let tasks, !tasks.entries.isEmpty { results.append("\(tasks.completed)/\(tasks.entries.count)") }
+      if tasks?.shortened == true { results.append("List shortened") }
       content = .init(tasks.map { Self.tasks($0) })
     case .edit: content = patches(step)
     case .compaction:
@@ -536,7 +537,8 @@ extension CanvasProjection {
       }
     }
     let state = card.state.map { state -> JSONValue in
-      let hasFailed = state == "failed" || state.hasPrefix("exit ") && state != "exit 0"
+      let hasFailed =
+        state == "failed" || raw?.workflowLimit != nil || state.hasPrefix("exit ") && state != "exit 0"
       let isWorking = ["running", "in_progress", "working"].contains(state)
       let label = state.replacingOccurrences(of: "_", with: " ").capitalized
       let mark = hasFailed ? "failed" : isWorking ? "working" : "idle"

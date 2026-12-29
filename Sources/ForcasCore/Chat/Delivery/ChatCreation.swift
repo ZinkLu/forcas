@@ -34,7 +34,7 @@ public final class ChatCreation {
   public internal(set) var error: String?
   public var isBot: Bool { botID != nil }
   public var ready: Bool {
-    supported && !busy && !models.loading && !models.invalid && agent != nil
+    supported && !busy && !models.loading && !models.invalid && agent.map(agents.contains) == true
       && attachments.ready && (attachments.items.isEmpty || acceptsImages)
   }
   struct Destination: Hashable {
@@ -116,18 +116,13 @@ extension ForcasStore {
       return
     }
     guard valid(form) else { return }
-    let available = roster["newChatAgents"]?.arrayValue?.compactMap { $0["agent"]?.stringValue }
-    let agents = available ?? roster["agents"]?.stringArrayValue ?? []
-    let unavailable = roster["unavailable"]?.objectValue ?? [:]
-    form.useAgentArgument = available != nil
-    let preferred = form.agent ?? form.preferred ?? roster["defaultAgent"]?.stringValue
-    var seen = Set<String>()
-    // An existing chat may have used an agent that has since been removed.
+    let choices = OrcaAgentChoices(roster)
+    form.useAgentArgument = choices.canChoose
+    let preferred = form.agent ?? form.preferred ?? choices.defaultAgent
     // Legacy bot runtimes can only launch the agent configured on this bot.
-    form.agents = agents.filter { id in
-      !id.isEmpty && unavailable[id] == nil && seen.insert(id).inserted
-        && (!form.isBot || available != nil || id == selectedBot?.agent)
-    }
+    form.agents = choices.choices.filter {
+      $0.isAvailable && (!form.isBot || choices.canChoose || $0.id == selectedBot?.agent)
+    }.map(\.id)
     guard let agent = preferred.flatMap({ form.agents.contains($0) ? $0 : nil }) ?? form.agents.first else {
       form.error = "No chat agents available."
       return

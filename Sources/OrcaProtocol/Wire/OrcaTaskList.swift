@@ -21,6 +21,7 @@ public struct OrcaTaskList: Equatable, Sendable {
   }
 
   public let source: Source
+  public let shortened: Bool
   public let explanation: String?
   public let entries: [Entry]
   public var completed: Int { entries.filter { $0.state == .completed }.count }
@@ -28,7 +29,8 @@ public struct OrcaTaskList: Equatable, Sendable {
     entries.first(where: { $0.state == .active }) ?? entries.first(where: { $0.state == .pending })
   }
 
-  public init?(name: String, input: JSONValue?) {
+  public init?(name: String, input: JSONValue?, shortened: Bool = false) {
+    self.shortened = shortened
     guard let source = Source(rawValue: name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
     else { return nil }
     var value = input

@@ -27,7 +27,13 @@ extension CompanionStore {
     do {
       let rpc = CompanionRPC(client)
       // Without a name for it, Orca takes Claude and not the host's default.
-      if draft.agent == nil { draft.agent = try? await rpc.agentChoices().defaultAgent }
+      if draft.agent == nil, let choices = try? await rpc.agentChoices() {
+        draft.agent = choices.defaultAgent
+        guard !choices.defaultUnavailable else {
+          error = "The default agent is unavailable. Choose an agent."
+          return nil
+        }
+      }
       guard connection(of: owner.id) == epoch, !Task.isCancelled else { throw OrcaRpcError.notSent }
       var bot = try await rpc.createBot(draft)
       var notes: [String] = []

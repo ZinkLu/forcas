@@ -82,6 +82,24 @@ final class CanvasTests: XCTestCase {
     XCTAssertEqual(row.fields["note"], "Answer in Orca.")
   }
 
+  func testWorkflowLimitReplacesDoneOnlyOnWorkflowCards() throws {
+    func card(_ kind: String, count: Int64?) throws -> CanvasRow {
+      let task: JSONValue = [
+        "type": "background-task", "kind": .string(kind), "state": "done", "taskId": "w", "label": "Review",
+        "usageLimitedAgents": count.map(JSONValue.int) ?? .null, "usageLimitTurnItemId": "turn"
+      ]
+      let row = try item("task", ["kind": "message", "role": "assistant", "blocks": [task]])
+      return try XCTUnwrap(CanvasProjection(source([row])).rows.first)
+    }
+    let shown = try card("workflow", count: 1)
+    XCTAssertEqual(shown.fields["state"]?["label"], "Usage Limit")
+    XCTAssertEqual(shown.fields["state"]?["mark"], "failed")
+    XCTAssertEqual(shown.fields["lines"], ["1 agent stopped at the usage limit."])
+    XCTAssertEqual(try card("command", count: 2).fields["state"]?["label"], "Done")
+    XCTAssertEqual(try card("workflow", count: nil).fields["state"]?["label"], "Done")
+    XCTAssertEqual(try card("workflow", count: 0).fields["state"]?["label"], "Done")
+  }
+
   // MARK: - Differences
 
   /// The page's side of the protocol, as far as the order of the rows goes.

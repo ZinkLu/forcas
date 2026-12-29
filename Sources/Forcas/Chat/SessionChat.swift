@@ -446,6 +446,7 @@ struct SessionComposerDock: View {
     state.agent = session.followUpAgent
     state.catalog = draft.models.catalog
     state.permissionState = session.chatPermissions
+    state.supportsOwnPermission = session.followUps?.capabilities?.permissionOwn == true
     state.harness = harness
     state.model = menu.displayedID
     state.effort = menu.effort

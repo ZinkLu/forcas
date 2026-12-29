@@ -13,6 +13,7 @@ public extension ChatRow {
       let entries = row.actions.isEmpty ? [row.item] : row.actions
       for item in entries.reversed() where item.scope.agent == nil {
         guard let plan = item.acceptedTasks else { continue }
+        if plan.shortened && plan.entries.isEmpty { continue }
         return plan.entries.isEmpty ? nil : item
       }
     }
@@ -31,6 +32,7 @@ public struct ChatTasks: View {
     self.docked = docked
   }
   private var subtitle: String {
+    if list.shortened { return "List shortened" }
     if list.entries.isEmpty { return "Cleared" }
     guard let current = list.current else { return "Completed" }
     return current.title

@@ -11,6 +11,20 @@ public struct BotCompletionOrder: Equatable, Sendable {
   private var userStops = Set<String>()
   private var seenTurns = Set<OrcaTurnCompletion.Identity>()
   private var recentTurns: [OrcaTurnCompletion.Identity] = []
+  private struct Chat: Hashable {
+    let bot: String
+    let session: String
+  }
+  private var previews: [Chat: OrcaTurnCompletion] = [:]
+
+  func preview(for chat: OrcaBotChatRow, of bot: OrcaBot, updated: Double) -> String? {
+    guard let edge = previews[Chat(bot: bot.id, session: chat.sessionID)],
+      edge.id.host == bot.hostId,
+      edge.id.workspace == bot.folderWorkspaceId || edge.id.workspace == "folder:" + bot.folderWorkspaceId,
+      max(updated, chat.lastActivityAt, chat.completedAt ?? 0) <= edge.completedAt
+    else { return chat.lastSaid }
+    return edge.preview(fallback: chat.lastSaid)
+  }
 
   public init() {}
 
@@ -26,7 +40,15 @@ public struct BotCompletionOrder: Equatable, Sendable {
         continue
       }
       recentTurns.append(edge.id)
-      if recentTurns.count > 512 { seenTurns.remove(recentTurns.removeFirst()) }
+      let chat = Chat(bot: owner.id, session: edge.id.session)
+      if previews[chat].map({ edge.completedAt >= $0.completedAt }) ?? true {
+        previews[chat] = edge
+      }
+      if recentTurns.count > 512 {
+        let expired = recentTurns.removeFirst()
+        seenTurns.remove(expired)
+        previews = previews.filter { $0.value.id != expired }
+      }
       completed[owner.id] = max(completed[owner.id] ?? 0, edge.completedAt)
     }
     promote(completed)
@@ -42,6 +64,7 @@ public struct BotCompletionOrder: Equatable, Sendable {
     userStops = []
     lastSeen = [:]
     completedAt = [:]
+    previews = [:]
   }
 
   public mutating func observe(bots: [OrcaBot], statuses: [String: OrcaSessionStatus], infer: Bool = true) {

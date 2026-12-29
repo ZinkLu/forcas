@@ -50,7 +50,7 @@ public struct AgentLaunchClient: Sendable {
     }
     // One field holds everything. Orca never merges the two: a chat reads only `chatOptions`, and a
     // terminal ignores `chatOptions` as soon as `sessionOptions` is there.
-    let options = draft.options(capabilities)
+    let options = draft.launchOptions(capabilities)
     if !options.isEmpty {
       params[draft.permission == nil ? "sessionOptions" : "chatOptions"] = Self.json(options)
     }

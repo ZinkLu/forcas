@@ -11,6 +11,13 @@ public struct OrcaTurnCompletion: Equatable, Sendable {
 
   public let id: Identity
   public let completedAt: Double
+  public let withoutAssistantMessage: Bool
+  public let lastAssistantMessage: String?
+
+  /// The chat index may still contain the previous reply when the completion arrives.
+  public func preview(fallback: String?) -> String? {
+    withoutAssistantMessage ? nil : lastAssistantMessage ?? fallback
+  }
 
   /// Unknown outcomes, silent turns and requests awaiting a decision must not
   /// appear as a successful completion in the island.
@@ -26,5 +33,7 @@ public struct OrcaTurnCompletion: Equatable, Sendable {
     else { return nil }
     self.id = Identity(host: host, workspace: workspace, session: session, turn: turn)
     completedAt = timestamp
+    withoutAssistantMessage = value["withoutAssistantMessage"] == true
+    lastAssistantMessage = withoutAssistantMessage ? nil : value.nonemptyString("lastAssistantMessage")
   }
 }

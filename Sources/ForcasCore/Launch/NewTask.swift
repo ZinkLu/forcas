@@ -52,6 +52,7 @@ public struct LaunchAgents: Equatable, Sendable {
   /// In the host's own order, then those that only run in a terminal.
   public let rows: [LaunchAgent]
   public let defaultAgent: String?
+  let defaultUnavailable: Bool
 
   init(chats: OrcaAgentChoices?, installed: [String]) {
     let known = Set(installed)
@@ -64,6 +65,7 @@ public struct LaunchAgents: Equatable, Sendable {
     }
     self.rows = rows
     defaultAgent = chats?.defaultAgent
+    defaultUnavailable = chats?.defaultUnavailable == true
   }
 }
 
@@ -171,7 +173,12 @@ extension CompanionStore {
   public func takesModel(_ agent: String, in surface: AgentSurface, newWorktree: Bool, on source: String)
     -> Bool
   {
-    guard surface == .terminal else { return true }
+    if surface == .chat {
+      guard agent == "opencode2", newWorktree else { return true }
+      guard let known = self.source(source)?.session.connection.capabilities else { return false }
+      // Hosts without a combined launch create the worktree and chat separately.
+      return !known.missing([.agentLaunch, .launchSurface]).isEmpty || known.has(.launchOpenCode2Model)
+    }
     guard let known = self.source(source)?.session.connection.capabilities else { return false }
     return TerminalAgentSupport.acceptsModel(agent, newWorktree: newWorktree, capabilities: known)
   }
@@ -179,7 +186,10 @@ extension CompanionStore {
   public func takesEffort(
     _ agent: String, model: String?, in surface: AgentSurface, newWorktree: Bool, on source: String
   ) -> Bool {
-    guard surface == .terminal else { return true }
+    if surface == .chat {
+      guard agent == "opencode2", newWorktree else { return true }
+      return model?.contains("#") == false && takesModel(agent, in: surface, newWorktree: true, on: source)
+    }
     guard let known = self.source(source)?.session.connection.capabilities else { return false }
     return TerminalAgentSupport.acceptsEffort(
       agent, model: model, newWorktree: newWorktree, capabilities: known)

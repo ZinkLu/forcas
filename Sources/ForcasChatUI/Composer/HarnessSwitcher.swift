@@ -128,13 +128,13 @@ struct HarnessMenu: View {
   @State private var showsMore = false
   @Environment(\.glassPalette) private var glass
 
-  private var models: [OrcaModel] { state.shownCatalog?.models ?? [] }
+  private var models: [OrcaModel] { state.pickerModels }
 
   static func stops(_ state: ChatComposerState, more: Bool) -> [Stop] {
     let layout = state.harness?.layout ?? (cells: [], more: [])
     let isOpen: (ComposerHarness.Agent) -> Bool = { allows($0, in: state.harness) }
     if more { return layout.more.filter(isOpen).map { .agent($0.id) } }
-    let models = state.changeModel ? state.shownCatalog?.models ?? [] : []
+    let models = state.changeModel ? state.pickerModels : []
     let agents = layout.cells.filter(isOpen).map { Stop.agent($0.id) }
     let list: [Stop] = layout.more.isEmpty || state.harness?.canSwitch != true ? [] : [.more]
     return agents + list + models.map { .model($0.id) }
@@ -226,7 +226,8 @@ struct HarnessMenu: View {
           ForEach(models) { model in
             let isChosen = model.id == state.currentModel?.id
             HarnessRow(
-              title: model.label, note: model.effortsKnown && model.efforts.isEmpty ? "No effort" : nil,
+              title: model.label,
+              note: model.legacy ? "Legacy" : model.effortsKnown && model.efforts.isEmpty ? "No effort" : nil,
               isChosen: isChosen, isHighlighted: highlighted == .model(model.id),
               isEnabled: state.changeModel, opacity: state.changeModel ? 1 : 0.45, checks: isChosen
             ) {

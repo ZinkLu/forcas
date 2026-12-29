@@ -26,6 +26,8 @@ public struct OrcaModel: Identifiable, Sendable, Equatable {
   public let id: String
   public let label: String
   public let isDefault: Bool
+  public let hidden: Bool
+  public let legacy: Bool
   public let defaultEffort: String?
   public let effortsKnown: Bool
   public let efforts: [Effort]
@@ -39,6 +41,8 @@ public struct OrcaModel: Identifiable, Sendable, Equatable {
     self.id = id
     label = raw["label"]?.identifier ?? id
     isDefault = raw["isDefault"]?.boolValue == true
+    hidden = raw["hidden"] == true
+    legacy = raw["legacy"] == true || raw["isLegacy"] == true
     defaultEffort = raw["declaredDefaultEffort"]?.identifier ?? raw["defaultEffort"]?.identifier
     supportsFastMode = raw["supportsFastMode"]?.boolValue
     serviceTiers = raw["serviceTiers"]?.arrayValue?.compactMap { $0["value"]?.identifier }
@@ -122,6 +126,27 @@ public struct OrcaModelCatalog: Sendable, Equatable {
     }
   }
 
+  /// Only the picker is filtered. The full directory still validates explicit picks and send options.
+  public func pickerModels(selected: String? = nil, matching query: String = "") -> [OrcaModel] {
+    let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    var regular: [OrcaModel] = []
+    var legacy: [OrcaModel] = []
+    for row in models {
+      let current = row.id == (selected ?? currentModel)
+      if !current {
+        if query.isEmpty {
+          if row.hidden { continue }
+        } else if !row.id.localizedCaseInsensitiveContains(query)
+          && !row.label.localizedCaseInsensitiveContains(query)
+        {
+          continue
+        }
+      }
+      if row.legacy { legacy.append(row) } else { regular.append(row) }
+    }
+    return regular + legacy
+  }
+
   public func model(_ id: String?) -> OrcaModel? {
     models.first { $0.id == id }
   }
@@ -174,6 +199,7 @@ public struct OrcaModelCapabilities: Sendable, Equatable {
   public let fork: Bool
   public let reorder: Bool
   public let promptCancel: Bool
+  public let permissionOwn: Bool
   public let questionAnswers: Bool
   public let questionLimit: Int
   public let editQueuedMessages: Bool
@@ -218,6 +244,7 @@ public struct OrcaModelCapabilities: Sendable, Equatable {
     fork = flags.contains("agentSession.create.fork.v1")
     reorder = flags.contains("agent-session.queued-message-reorder.v1")
     promptCancel = flags.contains("agent-session.prompt-cancel.v1")
+    permissionOwn = flags.contains("agent-session.permission-own.v1")
     questionAnswers = flags.contains("agent-session.question-answers.v1")
     // The answers schema changed in 1.4.324 without a new capability. Never probe by submitting.
     let version =

@@ -56,6 +56,31 @@ final class TaskListTests: XCTestCase {
     XCTAssertNil(ChatRow.dockedTasks(in: history + [.init(item: clear)]))
   }
 
+  func testTaskInputShorteningSurvivesAnOuterShortenedJournalItem() throws {
+    func list(_ shortened: Bool, outer: Bool) throws -> OrcaChatItem {
+      try XCTUnwrap(
+        OrcaChatItem.parse([
+          "itemId": "todo", "shortened": .bool(outer),
+          "body": [
+            "kind": "tool-call", "name": "TodoWrite", "state": "completed",
+            "taskInputShortened": .bool(shortened),
+            "input": ["todos": [["content": "first", "status": "completed"]]]
+          ]
+        ]))
+    }
+    let row = try list(true, outer: true)
+    let partial = try XCTUnwrap(ChatRow.dockedTasks(in: [.init(item: row)]))
+    XCTAssertTrue(partial.shortened)
+    XCTAssertEqual(partial.entries.count, 1)
+    XCTAssertFalse(try XCTUnwrap(list(false, outer: false).acceptedTasks).shortened)
+    XCTAssertNil(try list(false, outer: true).acceptedTasks)
+    let incomplete = try parse([
+      "kind": "tool-call", "name": "TodoWrite", "state": "completed", "input": ["todos": []],
+      "taskInputShortened": true
+    ])
+    XCTAssertEqual(ChatRow.dockedTasks(in: [.init(item: row), .init(item: incomplete)]), partial)
+  }
+
   func testCodexFrameOnlyProjectsCompleteSystemPlan() throws {
     func frame(_ role: String, _ clipped: Bool, _ provider: String = "codex") throws -> OrcaChatItem {
       try parse([

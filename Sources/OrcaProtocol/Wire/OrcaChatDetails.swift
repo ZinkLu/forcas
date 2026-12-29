@@ -217,14 +217,32 @@ public struct OrcaChatDetail: Equatable, Sendable {
   }
 }
 
+/// A workflow can settle successfully while a subset of its agents ran out of quota.
+public struct OrcaWorkflowLimit: Equatable, Sendable {
+  public let agents: Int
+  public let turnItemID: String?
+  public var message: String {
+    agents == 1 ? "1 agent stopped at the usage limit." : "\(agents) agents stopped at the usage limit."
+  }
+
+  init?(_ value: JSONValue) {
+    guard value["kind"] == "workflow", let count = value["usageLimitedAgents"]?.intValue, count > 0
+    else { return nil }
+    agents = count
+    turnItemID = value.nonemptyString("usageLimitTurnItemId")
+  }
+}
+
 public struct OrcaChatCard: Equatable, Sendable {
   public let name: String
   public let title: String?
   public let detail: String?
   public let state: String?
   public let body: JSONValue
+  public let workflowLimit: OrcaWorkflowLimit?
 
   public init(_ name: String, _ payload: JSONValue) {
+    workflowLimit = name == "background-task" ? OrcaWorkflowLimit(payload) : nil
     self.name = name
     body = payload
     title =
@@ -254,7 +272,9 @@ public struct OrcaChatCard: Equatable, Sendable {
     if let card = raw["botCard"] ?? raw["card"], let kind = card["kind"]?.stringValue {
       cards.append(Self(kind, card["value"] ?? card))
     }
-    if raw["usageLimitTurnItemId"] != nil || raw["presentation"] == "usage-limit"
+    // On a background task this field links its own workflow card to a turn.
+    if (raw["usageLimitTurnItemId"] != nil && raw["type"] != "background-task")
+      || raw["presentation"] == "usage-limit"
       || raw["failure"]?["kind"] == "usage-limit" || raw["failure"]?["kind"] == "usageLimitReached"
     {
       cards.append(Self("usageLimit", raw))

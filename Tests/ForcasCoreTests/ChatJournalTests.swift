@@ -214,6 +214,25 @@ final class ChatJournalTests: XCTestCase {
     XCTAssertEqual(rows[3].item.annotation, .notice(.warning))
   }
 
+  func testWorkflowInterruptionIsAttachedToTheTurnThatHitTheLimit() throws {
+    let workflow: JSONValue = [
+      "type": "background-task", "taskId": "w", "kind": "workflow", "label": "Review",
+      "state": "done", "usageLimitedAgents": 2, "usageLimitTurnItemId": "second"
+    ]
+    let task = try item("task", 1, message([workflow]), turn: "first")
+    let success: JSONValue = ["kind": "turn", "state": "completed", "outcome": "success"]
+    let first = try item("first", 2, success, turn: "first")
+    let second = try item("second", 3, success, turn: "second")
+    let third = try item("third", 4, success, turn: "third")
+    let result = ChatPresentation.rows([task, first, second, third])
+    XCTAssertEqual(result.map(\.id), ["task", "second"])
+    XCTAssertEqual(result.last?.item.annotation, .notice(.warning))
+    XCTAssertEqual(result.last?.item.kind, .systemNote(text: "2 agents stopped at the usage limit."))
+    XCTAssertEqual(result.first?.item.card?.workflowLimit?.agents, 2)
+    let same = try item("same", 1, message([workflow]), turn: "second")
+    XCTAssertEqual(ChatPresentation.rows([same, second]).map(\.id), ["same"])
+  }
+
   func testCompactionNeedsTypedEvidenceAndFailuresSurviveReplay() throws {
     let command = try item(
       "cmd", 1,

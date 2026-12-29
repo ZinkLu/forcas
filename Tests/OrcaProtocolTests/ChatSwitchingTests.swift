@@ -38,6 +38,15 @@ final class ChatSwitchingTests: XCTestCase {
     XCTAssertNil(choices.choice("cursor"))
   }
 
+  func testRefusedDefaultAndDuplicateRowsCannotBypassHostAvailability() {
+    let choices = OrcaAgentChoices([
+      "defaultAgent": "claude", "unavailable": ["claude": "off"],
+      "newChatAgents": [["agent": "muse"], ["agent": "muse", "unavailable": "too-old"]]
+    ])
+    XCTAssertTrue(choices.defaultUnavailable)
+    XCTAssertEqual(choices.choice("muse")?.reason, "too-old")
+  }
+
   func testAnOlderHostListsAgentsWithoutAChoice() {
     let choices = OrcaAgentChoices(["agents": ["claude", "codex"], "unavailable": ["codex": "off"]])
     XCTAssertFalse(choices.canChoose)

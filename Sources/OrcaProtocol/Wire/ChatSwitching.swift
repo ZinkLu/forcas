@@ -76,6 +76,9 @@ public struct OrcaAgentChoices: Sendable, Equatable {
 
   public let choices: [Choice]
   public let defaultAgent: String?
+  /// A Bot uses Claude when neither the host nor the form names a default. Some
+  /// hosts list refused defaults only in the top-level unavailable table.
+  public let defaultUnavailable: Bool
   /// An older host starts every chat of a Bot with that Bot's own Agent.
   public let canChoose: Bool
 
@@ -88,9 +91,14 @@ public struct OrcaAgentChoices: Sendable, Equatable {
       rows?.compactMap { row in
         row.nonemptyString("agent").map { ($0, row.nonemptyString("unavailable")) }
       } ?? (raw["agents"]?.stringArrayValue ?? []).map { ($0, nil) }
+    var reasons = refused.mapValues { $0.stringValue ?? "check-failed" }
+    for row in listed {
+      if let reason = row.reason { reasons[row.id] = reason }
+    }
+    defaultUnavailable = reasons[defaultAgent ?? "claude"] != nil
     var seen = Set<String>()
     choices = listed.filter { !$0.id.isEmpty && seen.insert($0.id).inserted }.map {
-      Choice(id: $0.id, reason: $0.reason ?? refused[$0.id].map { $0.stringValue ?? "check-failed" })
+      Choice(id: $0.id, reason: reasons[$0.id])
     }
   }
 
