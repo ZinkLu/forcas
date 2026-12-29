@@ -75,8 +75,7 @@ enum CanvasPage {
 }
 
 final class CanvasWebView: WKWebView {
-  /// The companion floats above other apps. WebKit would use up the first click to bring it forward, so
-  /// a link would need two.
+  /// Let the click that brings the companion forward also follow a link.
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
   /// WebKit offers to reload the page or to open pictures in windows. Only what fits text stays.

@@ -182,17 +182,34 @@ final class PreviewWindowTests: XCTestCase {
     XCTAssertTrue(window.styleMask.isSuperset(of: [.titled, .closable, .miniaturizable, .resizable]))
     XCTAssertFalse(window.isReleasedWhenClosed)
     XCTAssertTrue(window.canBecomeKey)
-    XCTAssertEqual(window.level, .floating)
+    XCTAssertEqual(window.level, .normal)
+    XCTAssertFalse(window.hidesOnDeactivate)
 
     window.windowWillEnterFullScreen(Notification(name: NSWindow.willEnterFullScreenNotification))
     XCTAssertTrue(window.model.isFullScreen)
     XCTAssertEqual(window.level, .normal)
     window.windowDidExitFullScreen(Notification(name: NSWindow.didExitFullScreenNotification))
     XCTAssertFalse(window.model.isFullScreen)
-    XCTAssertEqual(window.level, .floating)
+    XCTAssertEqual(window.level, .normal)
+    window.windowWillEnterFullScreen(Notification(name: NSWindow.willEnterFullScreenNotification))
+    window.windowDidFailToEnterFullScreen(window)
+    XCTAssertFalse(window.model.isFullScreen)
+    XCTAssertEqual(window.level, .normal)
 
     let companion = IslandPanel(rect: CGRect(x: 0, y: 0, width: 100, height: 100))
     XCTAssertFalse(companion.collectionBehavior.contains(.fullScreenPrimary))
+  }
+
+  func testModelessFilePickersUseNormalWindowOrdering() {
+    for panel in [NSOpenPanel(), NSSavePanel()] {
+      panel.isFloatingPanel = true
+      panel.level = .modalPanel
+      panel.hidesOnDeactivate = true
+      panel.applyPresentationLevel(.normal)
+      XCTAssertEqual(panel.level, .normal)
+      XCTAssertFalse(panel.isFloatingPanel)
+      XCTAssertFalse(panel.hidesOnDeactivate)
+    }
   }
 
   func testRefreshKeepsTheOldPageAndRetryStartsOver() async throws {

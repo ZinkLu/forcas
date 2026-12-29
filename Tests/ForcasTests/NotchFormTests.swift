@@ -322,7 +322,8 @@ final class NotchFormTests: XCTestCase {
   /// The whole way on a real panel: into the top edge, open with one click, closed by one outside.
   func testOneClickOnTheFoldedNotchOpensThePanelAndItStaysOpen() async throws {
     let ui = try await RenderExamples.window(.bots)
-    let controller = try XCTUnwrap(IslandWindowController(ui: ui))
+    weak var keyWindow: NSWindow?
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui, keyWindow: { keyWindow }))
     defer { controller.stop() }
     let panel = controller.panel
     ui.onMinimize()
@@ -375,10 +376,19 @@ final class NotchFormTests: XCTestCase {
 
     ui.onExpand()
     XCTAssertEqual(controller.presentation, .window)
+    XCTAssertEqual(panel.level, .normal)
+    XCTAssertFalse(panel.isFloatingPanel)
+    ui.onToggle()
+    XCTAssertEqual(controller.presentation, .window, "⌥Space brings back a covered window")
+    keyWindow = panel
     ui.onToggle()
     XCTAssertEqual(controller.presentation, .notch, "⌥Space folds the window")
+    XCTAssertTrue(panel.isFloatingPanel)
+    keyWindow = nil
     ui.onToggle()
     XCTAssertEqual(controller.presentation, .window, "and brings it back")
+    XCTAssertEqual(panel.level, .normal)
+    XCTAssertFalse(panel.isFloatingPanel)
   }
 
   func testOnlyTheFirstMomentForgivesALostKeyboard() {
@@ -386,7 +396,64 @@ final class NotchFormTests: XCTestCase {
     XCTAssertFalse(IslandWindowController.isSettling(since: 100, at: 100.6))
   }
 
+  func testOpeningAFilePickerDuringUnfoldingDoesNotReclaimTheKeyboard() async throws {
+    let picker = NSOpenPanel()
+    let ui = CompanionUI(store: CompanionStore(preferences: WindowPreferences(), preview: .init()))
+    weak var keyWindow: NSWindow?
+    let controller = try XCTUnwrap(IslandWindowController(ui: ui, keyWindow: { keyWindow }))
+    defer { controller.stop() }
+    let panel = controller.panel
+    panel.alphaValue = 0
+    ui.onMinimize()
+    panel.orderFrontRegardless()
+    ui.onSticky()
+    XCTAssertEqual(controller.presentation, .sticky)
+    keyWindow = picker
+    NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: panel)
+    for _ in 0..<20 where controller.sticky { try await Task.sleep(for: .milliseconds(5)) }
+    XCTAssertEqual(controller.presentation, .notch)
+    XCTAssertFalse(panel.acceptsKeyboard)
+    XCTAssertEqual(picker.level, .normal)
+  }
+
   // MARK: - Dragging and the small panel
+
+  func testDraggingTheCapsuleIntoAWindowDropsItsTemporaryLevelOnRelease() throws {
+    let ui = CompanionUI(store: CompanionStore(preferences: WindowPreferences(), preview: .init()))
+    var pointer = CGPoint.zero
+    let display = laptop
+    let controller = try XCTUnwrap(
+      IslandWindowController(
+        ui: ui, dragLocation: { pointer }, mediaTime: { 0 }, displays: { [display] }))
+    defer { controller.stop() }
+    let panel = controller.panel
+    ui.onMove(.left)
+    ui.onMinimize()
+    panel.alphaValue = 0
+    panel.orderFrontRegardless()
+    XCTAssertEqual(panel.level, .floating)
+    let notch = controller.state.sample.pose.frame
+    pointer = CGPoint(x: notch.midX, y: notch.midY)
+    let press = try XCTUnwrap(
+      NSEvent.mouseEvent(
+        with: .leftMouseDown, location: panel.convertPoint(fromScreen: pointer), modifierFlags: [],
+        timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
+        pressure: 1))
+    _ = panel.route?(press)
+    pointer.x += 120
+    ui.onDrag()
+    controller.advanceMotion(at: 1)
+    XCTAssertEqual(controller.state.sample.pose.preview, 1)
+    XCTAssertEqual(panel.level, .aboveMenuBar)
+    XCTAssertTrue(panel.isFloatingPanel)
+    ui.onRelease()
+    XCTAssertEqual(controller.presentation, .window)
+    XCTAssertEqual(panel.level, .normal)
+    XCTAssertFalse(panel.isFloatingPanel)
+    controller.advanceMotion(at: 1)
+    XCTAssertEqual(panel.level, .normal)
+    XCTAssertFalse(panel.hidesOnDeactivate)
+  }
 
   func testADragGoesThroughOneOutline() throws {
     let metrics = DockMetrics(laptop, bar: .opaque)

@@ -60,9 +60,13 @@ final class WindowInteractionTests: XCTestCase {
     // No mouse events between entering the band and the middle of the preview spring.
     controller.advanceMotion(at: 0.249)
     XCTAssertEqual(controller.state.sample.pose, free)
+    XCTAssertEqual(controller.panel.level, .normal)
+    XCTAssertFalse(controller.panel.isFloatingPanel)
     controller.advanceMotion(at: 0.25)
     controller.advanceMotion(at: 0.33)
     let preview = controller.state.sample.pose
+    XCTAssertEqual(controller.panel.level, .normal)
+    XCTAssertFalse(controller.panel.isFloatingPanel)
     let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     if reduced {
       XCTAssertEqual(preview.pull, 1)
@@ -79,6 +83,8 @@ final class WindowInteractionTests: XCTestCase {
     let releasing = controller.state.sample.pose
     controller.ui.onRelease()
     XCTAssertEqual(controller.presentation, .notch)
+    XCTAssertEqual(controller.panel.level, .floating)
+    XCTAssertTrue(controller.panel.isFloatingPanel)
     XCTAssertEqual(controller.ui.store.notchPlace, .first(on: drag.lower))
     if !reduced {
       XCTAssertEqual(controller.state.sample.pose, releasing)
@@ -89,6 +95,7 @@ final class WindowInteractionTests: XCTestCase {
     }
     controller.advanceMotion(at: 1)
     XCTAssertEqual(controller.state.sample.pose.host, .menuBar)
+    XCTAssertEqual(controller.panel.level, .floating)
     XCTAssertEqual(controller.state.sample.pose.frame.maxY, drag.lower.visible.maxY)
     XCTAssertFalse(controller.isMotionClockRunning)
   }
@@ -106,8 +113,24 @@ final class WindowInteractionTests: XCTestCase {
     XCTAssertEqual(controller.presentation, .notch)
     XCTAssertEqual(controller.ui.store.notchPlace, .first(on: drag.lower))
     XCTAssertEqual(controller.state.sample.pose.host, .hardware)
+    XCTAssertEqual(controller.panel.level, .aboveMenuBar)
+    XCTAssertTrue(controller.panel.isFloatingPanel)
     XCTAssertEqual(controller.state.sample.pose.frame.maxY, drag.lower.frame.maxY)
     XCTAssertFalse(controller.isMotionClockRunning)
+
+    let panel = controller.panel
+    panel.alphaValue = 0
+    panel.orderFrontRegardless()
+    controller.toggleSticky()
+    XCTAssertEqual(panel.level, .aboveMenuBar, "The housing stays visible as the panel unfolds")
+    controller.advanceMotion(at: 1)
+    XCTAssertEqual(panel.level, .floating)
+    XCTAssertTrue(panel.isFloatingPanel)
+    controller.collapse()
+    XCTAssertEqual(panel.level, .aboveMenuBar)
+    controller.expand()
+    XCTAssertEqual(panel.level, .normal)
+    XCTAssertFalse(panel.isFloatingPanel)
   }
 
   @MainActor
@@ -141,6 +164,8 @@ final class WindowInteractionTests: XCTestCase {
       drag.time = 1.5
       controller.ui.onRelease()
       XCTAssertEqual(controller.presentation, .window)
+      XCTAssertEqual(controller.panel.level, .normal)
+      XCTAssertFalse(controller.panel.isFloatingPanel)
       XCTAssertNil(controller.ui.store.notchPlace)
     }
   }
@@ -223,7 +248,7 @@ final class WindowInteractionTests: XCTestCase {
     try begin()
     let size = controller.state.sample.pose.frame.size
     let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    pointer.y = top
+    pointer.y = top - 2
     let entry = CACurrentMediaTime()
     try route(.leftMouseDragged)
     XCTAssertEqual(controller.state.sample.pose.frame.size, size, "No jump on contact")
@@ -239,6 +264,8 @@ final class WindowInteractionTests: XCTestCase {
     controller.advanceMotion(at: entry + 1)
     let held = controller.state.sample.pose
     XCTAssertEqual(held.pull, 1)
+    XCTAssertEqual(panel.level, .normal)
+    XCTAssertFalse(panel.isFloatingPanel)
     pointer.y = top - 5
     try route(.leftMouseDragged)
     XCTAssertEqual(controller.state.sample.pose.pull, 1)
@@ -262,6 +289,8 @@ final class WindowInteractionTests: XCTestCase {
     pointer.y = top - 4
     try route(.leftMouseUp)
     XCTAssertEqual(controller.presentation, .window)
+    XCTAssertEqual(panel.level, .normal)
+    XCTAssertFalse(panel.isFloatingPanel)
     XCTAssertEqual(controller.state.sample.pose.pull, 0)
     XCTAssertNil(store.notchPlace)
 
@@ -278,6 +307,8 @@ final class WindowInteractionTests: XCTestCase {
     pointer.y = top
     try route(.leftMouseUp)
     XCTAssertEqual(controller.presentation, .notch)
+    XCTAssertTrue(panel.isFloatingPanel)
+    XCTAssertEqual(panel.level, display.notch == nil ? .floating : .aboveMenuBar)
     XCTAssertEqual(store.notchPlace?.display, display.id)
     XCTAssertEqual(store.notchPlace?.edge, .top)
     XCTAssertEqual(store.notchPlace?.onHousing, display.notch != nil)

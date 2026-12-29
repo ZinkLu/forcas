@@ -109,8 +109,7 @@ extension CompanionUI {
       panel.canCreateDirectories = true
       panel.allowsMultipleSelection = false
       panel.prompt = "Download"
-      // The expanded companion floats above document windows. Never open the panel behind it.
-      panel.level = .modalPanel
+      panel.applyPresentationLevel(.normal)
       panel.begin { reply in
         if reply == .OK, let url = panel.url { _ = download(.folder(url)) }
       }
@@ -120,7 +119,7 @@ extension CompanionUI {
       panel.canCreateDirectories = true
       panel.isExtensionHidden = false
       panel.prompt = "Download"
-      panel.level = .modalPanel
+      panel.applyPresentationLevel(.normal)
       panel.begin { reply in
         // The panel has asked before it lets an existing file be replaced.
         if reply == .OK, let url = panel.url { _ = download(.file(url, replacing: true)) }
@@ -135,7 +134,7 @@ extension CompanionUI {
     panel.canChooseFiles = true
     panel.allowsMultipleSelection = true
     panel.prompt = "Upload"
-    panel.level = .modalPanel
+    panel.applyPresentationLevel(.normal)
     panel.begin { reply in
       if reply == .OK { upload(panel.urls) }
     }

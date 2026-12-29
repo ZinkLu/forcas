@@ -263,7 +263,7 @@ Orca 的桌面端和移动端都保留了箭头，去掉箭头是 Forcas 自己�
 - **`Copy Path`**：复制它在自己那台机器上的绝对路径。
 - **`Clear Cache`**：删掉这台 Mac 上缓存的全部文件副本，不碰服务器上的文件，也不影响有未保存修改的文件。做法见中间栏规范 3.8。
 
-系统面板都要设 `panel.level = .modalPanel`，否则会被悬浮的窗口挡住（`Sources/Forcas/Chat/SessionChat.swift:441-455`）。
+非模态的打开和保存面板与主窗口一样使用 `.normal` 层级，关闭 `isFloatingPanel` 和 `hidesOnDeactivate`，切换应用时允许其他窗口覆盖。
 
 **菜单**和行同宽（192 pt），在行下方 4 pt；下面放不下就翻到上方。外观沿用侧栏的行菜单（`Sources/Forcas/Workspace/ContextActions.swift:6-49`）。空白处的菜单没有单独画，照 `fileMenuRemote` 做，在指针处打开。
 

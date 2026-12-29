@@ -116,6 +116,7 @@ final class IslandWindowController: NSObject {
   private var drag: Drag?
   private let dragLocation: () -> CGPoint
   private let mediaTime: () -> CFTimeInterval
+  private let keyWindow: () -> NSWindow?
   private let displays: () -> [DisplayGeometry]
   private var stretch: Stretch?
   private var dividerDrag: DividerDrag?
@@ -135,6 +136,7 @@ final class IslandWindowController: NSObject {
   private(set) var presentation = IslandPresentation.window
   var expanded: Bool { presentation == .window }
   var sticky: Bool { presentation == .sticky }
+  var isFrontmost: Bool { panel.isVisible && keyWindow() === panel }
   private var outsideClick: Any?
   /// When the small panel opened, in the time of events.
   private var opened: TimeInterval = 0
@@ -152,12 +154,14 @@ final class IslandWindowController: NSObject {
   init?(
     ui: CompanionUI, dragLocation: @escaping () -> CGPoint = { NSEvent.mouseLocation },
     mediaTime: @escaping () -> CFTimeInterval = CACurrentMediaTime,
+    keyWindow: @escaping () -> NSWindow? = { NSApp.isActive ? NSApp.keyWindow : nil },
     displays: @escaping () -> [DisplayGeometry] = { NSScreen.screens.map(\.displayGeometry) }
   ) {
     guard let display = (NSScreen.main ?? NSScreen.screens.first)?.displayGeometry else { return nil }
     self.ui = ui
     self.dragLocation = dragLocation
     self.mediaTime = mediaTime
+    self.keyWindow = keyWindow
     self.displays = displays
     active = display
     let frame = place.frame(
@@ -275,7 +279,8 @@ final class IslandWindowController: NSObject {
     ui.store.stop()
   }
   func toggle() {
-    if panel.isVisible, presentation.toggled == .notch { collapse() } else { expand() }
+    // A window covered by another app still counts as visible to AppKit.
+    if isFrontmost, presentation.toggled == .notch { collapse() } else { expand() }
   }
   /// A drag changes where the window opens. All paths use the same saved columns.
   func expand(from drag: (point: CGPoint, display: DisplayGeometry)? = nil) {
@@ -401,10 +406,12 @@ final class IslandWindowController: NSObject {
   /// leaves the panel key, so keystrokes would still reach a hidden composer, terminal or
   /// editor. Drop the first responder and give activation back to the app the user came from.
   private func releaseKeyboard() {
+    // A preview or file picker taking the keyboard also folds StickyChat. Keep that window active.
+    let wasFrontmost = isFrontmost
     ui.find.close(restoreFocus: false)
     panel.acceptsKeyboard = false
     panel.makeFirstResponder(nil)
-    if NSApp.isActive { NSApp.deactivate() }
+    if wasFrontmost { NSApp.deactivate() }
   }
   func hide() {
     cancelDrag()
@@ -536,18 +543,18 @@ final class IslandWindowController: NSObject {
     }
   }
 
-  /// Only the collapsed physical housing sits above the menu bar.
-  private func settleLevel() {
-    guard animation == nil, drag == nil else { return }
-    let next: NSWindow.Level
-    if expanded || sticky {
-      next = .floating
-    } else if let berth {
-      next = berth.host == .hardware ? .aboveMenuBar : .notch(on: berth.host)
+  /// Follow the destination from the first frame, even when a spring reverses. A small
+  /// panel leaving the camera housing keeps the black strip above the menu bar until it fades.
+  private func updateLevel() {
+    if expanded {
+      panel.applyPresentationLevel(.normal)
+    } else if let animation, animation.start.black > 0 {
+      panel.applyPresentationLevel(.aboveMenuBar)
+    } else if presentation == .notch, let berth {
+      panel.applyPresentationLevel(.notch(on: berth.host))
     } else {
-      next = .floating
+      panel.applyPresentationLevel(.floating)
     }
-    if panel.level != next { panel.level = next }
   }
 
   /// A window shadow also traces the attached edge and leaves a dark seam across the join.
@@ -566,7 +573,7 @@ final class IslandWindowController: NSObject {
     guard panel.isVisible, drag == nil, stretch == nil, dividerDrag == nil else { return }
     let target = expanded ? expandedPose() : foldedPose()
     guard animation?.destination != target, animation != nil || state.sample.pose != target else {
-      settleLevel()
+      updateLevel()
       return
     }
     animate(to: target)
@@ -617,9 +624,6 @@ final class IslandWindowController: NSObject {
       finish(target)
       return
     }
-    if target.companion == 0, origin.black > 0 || target.black > 0 {
-      panel.level = .aboveMenuBar
-    }
     if target.host == .menuBar { barInk.follow(true) }
     if !casts(target) { panel.hasShadow = false }
     // The dragged window can straddle the seam. Its center must not turn this drop into a fade.
@@ -628,6 +632,7 @@ final class IslandWindowController: NSObject {
       display: expanded ? active : berth?.metrics.display ?? active, spring: spring,
       reduced: isReduced || (!fromSharedEdge && crossesDisplays(origin.frame, target.frame)))
     animation = transition
+    updateLevel()
     endSignpost()
     let isPanel = origin.panel > 0 || target.panel > 0
     transitionSignpost = ForcasSignposts.begin(isPanel ? "notch.unfold" : "panel.transition")
@@ -695,12 +700,12 @@ final class IslandWindowController: NSObject {
   private func finish(_ destination: IslandPose) {
     stopClock()
     animation = nil
+    updateLevel()
     endSignpost()
     barInk.follow(destination.host == .menuBar)
     present(.init(pose: destination, canvas: destination.footprint))
     panel.hasShadow = casts(destination)
     panel.invalidateShadow()
-    settleLevel()
     settleSize()
     trackPointer()
   }
@@ -1136,7 +1141,7 @@ final class IslandWindowController: NSObject {
       subject = .window(state.sample.pose, nil)
     } else {
       let berth = moor()
-      panel.level = .aboveMenuBar
+      panel.applyPresentationLevel(.aboveMenuBar)
       let notch = DockDrag(
         berth.rect, at: berth.placement, extent: NotchExtent(ui.store.notch), on: berth.metrics,
         pressed: press.point)
@@ -1402,15 +1407,19 @@ final class IslandWindowController: NSObject {
       clearHoveredDivider()
     }
     ui.resignKey()
-    guard sticky else { return }
+    guard sticky, panel.attachedSheet == nil else { return }
     guard Self.isSettling(since: opened, at: ProcessInfo.processInfo.systemUptime) else {
       collapse()
       return
     }
     Task { [weak self] in
       await Task.yield()
-      guard let self, sticky, panel.isVisible, !panel.isKeyWindow else { return }
-      panel.makeKeyAndOrderFront(nil)
+      guard let self, sticky, panel.isVisible, panel.attachedSheet == nil else { return }
+      if let next = keyWindow() {
+        if next !== panel { collapse() }
+      } else {
+        panel.makeKeyAndOrderFront(nil)
+      }
     }
   }
 

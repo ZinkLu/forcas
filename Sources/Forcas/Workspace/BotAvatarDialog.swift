@@ -182,7 +182,7 @@ struct BotAvatarDialog: View {
     let panel = NSOpenPanel()
     panel.allowedContentTypes = BotAvatarImage.types
     panel.allowsMultipleSelection = false
-    panel.level = .modalPanel
+    panel.applyPresentationLevel(.normal)
     panel.prompt = "Choose"
     panel.begin { response in
       guard response == .OK, let url = panel.url else { return }
